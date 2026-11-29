@@ -27,4 +27,6 @@ public class FirebaseOptions
 {
     public const string Section = "Firebase";
     public string CredentialsPath { get; set; } = string.Empty;
+    // Service account JSON passed as a secret env var (Firebase__CredentialsJson). Wins over the path.
+    public string CredentialsJson { get; set; } = string.Empty;
 }

@@ -27,7 +27,9 @@ public class FcmPushSender : IPushSender
         _logger = logger;
         var app = FirebaseApp.DefaultInstance ?? FirebaseApp.Create(new AppOptions
         {
-            Credential = CredentialFactory.FromFile<ServiceAccountCredential>(options.Value.CredentialsPath).ToGoogleCredential(),
+            Credential = (string.IsNullOrWhiteSpace(options.Value.CredentialsJson)
+                ? CredentialFactory.FromFile<ServiceAccountCredential>(options.Value.CredentialsPath)
+                : CredentialFactory.FromJson<ServiceAccountCredential>(options.Value.CredentialsJson)).ToGoogleCredential(),
         });
         _messaging = FirebaseMessaging.GetMessaging(app);
     }

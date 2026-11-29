@@ -44,7 +44,8 @@ public static class ServiceRegistration
         services.AddHttpClient<IEmailSender, ResendEmailSender>();
 
         var firebasePath = configuration[$"{FirebaseOptions.Section}:CredentialsPath"];
-        if (!string.IsNullOrWhiteSpace(firebasePath))
+        var firebaseJson = configuration[$"{FirebaseOptions.Section}:CredentialsJson"];
+        if (!string.IsNullOrWhiteSpace(firebasePath) || !string.IsNullOrWhiteSpace(firebaseJson))
             services.AddSingleton<IPushSender, FcmPushSender>();
         else
             services.AddSingleton<IPushSender, NoOpPushSender>();

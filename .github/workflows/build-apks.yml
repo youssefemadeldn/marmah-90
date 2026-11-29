@@ -26,6 +26,11 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Add google-services.json (push)
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
+        run: |
+          if [ -n "$GS_JSON" ]; then printf '%s' "$GS_JSON" > android/app/google-services.json; echo "push config added"; else echo "no push config"; fi
       - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
       - uses: actions/upload-artifact@v4
         with:

@@ -29,3 +29,7 @@ GoogleService-Info.plist
 # misc
 .DS_Store
 *.log
+
+google-services.json
+GoogleService-Info.plist
+*-firebase-adminsdk-*.json
