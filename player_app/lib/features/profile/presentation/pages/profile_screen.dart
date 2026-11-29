@@ -13,6 +13,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/error_state_widget.dart';
+import '../../../notifications/data/notifications_repository.dart';
 import '../cubit/profile_cubit/profile_cubit.dart';
 import '../../../../core/widgets/loading_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -111,6 +112,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 }
                               },
                             ),
+                            SizedBox(height: AppSpacing.v16),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(LucideIcons.bell, color: AppColors.primary),
+                                title: Text(l10n.notificationsTitle, style: AppTextStyles.bodyLarge),
+                                trailing: const _UnreadBadge(),
+                                onTap: () => context.push(AppRoutes.notifications),
+                              ),
+                            ),
                             SizedBox(height: AppSpacing.v24),
                             Text(l10n.language, style: AppTextStyles.labelLarge),
                             SizedBox(height: AppSpacing.v8),
@@ -139,4 +149,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
   }
+}
+
+class _UnreadBadge extends StatelessWidget {
+  const _UnreadBadge();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<int>(
+        future: getIt<NotificationsRepository>().unreadCount().then((r) => r.fold((_) => 0, (n) => n)),
+        builder: (_, snap) {
+          final n = snap.data ?? 0;
+          if (n == 0) return const Icon(LucideIcons.chevronLeft, size: 18);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+            child: Text('$n', style: AppTextStyles.labelSmall.copyWith(color: AppColors.onPrimary)),
+          );
+        },
+      );
 }

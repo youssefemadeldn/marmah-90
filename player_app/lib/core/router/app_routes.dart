@@ -8,6 +8,7 @@ class AppRoutes {
   static const String home = '/home';
   static const String myBookings = '/my-bookings';
   static const String profile = '/profile';
+  static const String notifications = '/notifications';
   static const String hold = '/hold';
   static const String bookingDetails = '/booking/:id';
 

@@ -144,4 +144,12 @@ class AppStrings {
   String get bookingDetails => 'bookingDetails'.tr();
   String get bookingHeld => 'bookingHeld'.tr();
   String get profileSaved => 'profileSaved'.tr();
+  String get notificationsTitle => 'notificationsTitle'.tr();
+  String get notificationsMarkAll => 'notificationsMarkAll'.tr();
+  String get notificationsEmpty => 'notificationsEmpty'.tr();
+  String get notificationsSettings => 'notificationsSettings'.tr();
+  String get notificationsSettingsHint => 'notificationsSettingsHint'.tr();
+  String get notifTypeAnnouncements => 'notifTypeAnnouncements'.tr();
+  String get notifTypeOffers => 'notifTypeOffers'.tr();
+  String get notifTypeScheduleChanges => 'notifTypeScheduleChanges'.tr();
 }

@@ -137,5 +137,13 @@
   "cancelledByAdmin": "Cancelled by the admin",
   "bookingDetails": "Booking details",
   "bookingHeld": "Held",
-  "profileSaved": "Profile saved"
+  "profileSaved": "Profile saved",
+  "notificationsTitle": "Notifications",
+  "notificationsMarkAll": "Mark all as read",
+  "notificationsEmpty": "No notifications yet",
+  "notificationsSettings": "Notification types",
+  "notificationsSettingsHint": "Turning a type off stops the alert on your phone. The messages still appear in this list.",
+  "notifTypeAnnouncements": "Announcements",
+  "notifTypeOffers": "Offers",
+  "notifTypeScheduleChanges": "Schedule changes"
 }
