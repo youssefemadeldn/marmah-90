@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 
 import 'core/constants/app_constants.dart';
 import 'core/di/injection_container.dart';
+import 'core/l10n/app_delegates.dart';
 import 'core/l10n/locale_cubit.dart';
 import 'core/push/push_service.dart';
 import 'core/theme/app_theme.dart';
@@ -49,7 +50,7 @@ class MyApp extends StatelessWidget {
             themeMode: ThemeMode.dark,
             locale: context.locale,
             supportedLocales: context.supportedLocales,
-            localizationsDelegates: [...context.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
+            localizationsDelegates: appDelegates(context),
           ),
         ),
       ),

@@ -24,6 +24,8 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
       - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
       - uses: actions/upload-artifact@v4
         with:
@@ -49,6 +51,8 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
       - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
       - uses: actions/upload-artifact@v4
         with:
