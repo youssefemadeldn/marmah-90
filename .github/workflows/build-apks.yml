@@ -9,13 +9,13 @@ on:
 # staging branch: staging APK (staging Firebase project) + production-pointing APK.
 # main branch: production APK only (production Firebase project).
 # google-services.json is injected here from secrets and never committed.
-# Dart symbol upload runs only when FIREBASE_SERVICE_ACCOUNT_JSON is set.
+# Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
 
 jobs:
   player:
     runs-on: ubuntu-latest
     env:
-      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+      HAS_WIF: ${{ secrets.WIF_PROVIDER != '' }}
     defaults:
       run:
         working-directory: player_app
@@ -38,13 +38,12 @@ jobs:
         env:
           GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
-          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           SPLIT=""
-          if [ -n "$FIREBASE_SA" ]; then SPLIT="--split-debug-info=build/symbols"; fi
+          if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
           build() {
             env_name="$1"; json="$2"; out="$3"
             rm -f android/app/google-services.json
@@ -58,18 +57,21 @@ jobs:
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" player-staging; fi
           build prod "$GS_PROD" player-prod
           rm -f android/app/google-services.json
+      - name: Authenticate to Google Cloud (keyless WIF)
+        if: ${{ env.HAS_WIF == 'true' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
       - name: Upload Dart symbols to Crashlytics
-        if: ${{ env.HAS_SA == 'true' }}
+        if: ${{ env.HAS_WIF == 'true' }}
         env:
-          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           npm install -g firebase-tools
-          printf '%s' "$FIREBASE_SA" > /tmp/sa.json
-          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json
           upload() {
             env_name="$1"; json="$2"
             [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
@@ -78,7 +80,6 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
           upload prod "$GS_PROD"
-          rm -f /tmp/sa.json
       - uses: actions/upload-artifact@v4
         if: ${{ github.ref_name != 'main' }}
         with:
@@ -94,7 +95,7 @@ jobs:
   admin:
     runs-on: ubuntu-latest
     env:
-      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+      HAS_WIF: ${{ secrets.WIF_PROVIDER != '' }}
     defaults:
       run:
         working-directory: admin_app
@@ -117,13 +118,12 @@ jobs:
         env:
           GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
-          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           SPLIT=""
-          if [ -n "$FIREBASE_SA" ]; then SPLIT="--split-debug-info=build/symbols"; fi
+          if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
           build() {
             env_name="$1"; json="$2"; out="$3"
             rm -f android/app/google-services.json
@@ -137,18 +137,21 @@ jobs:
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" admin-staging; fi
           build prod "$GS_PROD" admin-prod
           rm -f android/app/google-services.json
+      - name: Authenticate to Google Cloud (keyless WIF)
+        if: ${{ env.HAS_WIF == 'true' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
       - name: Upload Dart symbols to Crashlytics
-        if: ${{ env.HAS_SA == 'true' }}
+        if: ${{ env.HAS_WIF == 'true' }}
         env:
-          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
           BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           npm install -g firebase-tools
-          printf '%s' "$FIREBASE_SA" > /tmp/sa.json
-          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json
           upload() {
             env_name="$1"; json="$2"
             [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
@@ -157,7 +160,6 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
           upload prod "$GS_PROD"
-          rm -f /tmp/sa.json
       - uses: actions/upload-artifact@v4
         if: ${{ github.ref_name != 'main' }}
         with:
