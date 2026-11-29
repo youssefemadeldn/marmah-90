@@ -29,6 +29,13 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // AGP's release lint crashes on firebase_core with JDK 17 (lint bug,
+        // List.removeLast NoSuchMethodError). Analyze-level lint still runs in CI.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

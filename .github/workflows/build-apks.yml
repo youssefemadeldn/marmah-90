@@ -2,6 +2,7 @@ name: Build APKs
 
 on:
   workflow_dispatch:
+
   push:
     branches: [staging, main]
     paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-apks.yml']
@@ -10,6 +11,10 @@ on:
 # main branch: production APK only (production Firebase project).
 # google-services.json is injected here from secrets and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   player:
