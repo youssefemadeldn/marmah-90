@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128182003_InitialCreate";
+    public override string LastMigrationId => "20261129142520_AddAnnouncements";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,77 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Marmah90.Data.Entities.Announcement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Audience")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("BodyAr")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("DeliveredCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("FailedCount")
+                    .HasColumnType("integer");
+
+                b.Property<int>("RecipientCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("ScheduledFor")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("SentAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(12)
+                    .HasColumnType("character varying(12)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("TitleAr")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedByUserId", "CreatedAt");
+
+                b.HasIndex("Status", "ScheduledFor");
+
+                b.ToTable("Announcements");
+            });
 
         modelBuilder.Entity("Marmah90.Data.Entities.AppUser", b =>
             {
@@ -71,6 +142,15 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("NormalizedUserName")
                     .HasMaxLength(256)
                     .HasColumnType("character varying(256)");
+
+                b.Property<bool>("NotifyAnnouncements")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("NotifyOffers")
+                    .HasColumnType("boolean");
+
+                b.Property<bool>("NotifyScheduleChanges")
+                    .HasColumnType("boolean");
 
                 b.Property<string>("PasswordHash")
                     .HasColumnType("text");
@@ -391,6 +471,46 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Slots");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.UserNotification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("AnnouncementId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("ReadAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId", "CreatedAt");
+
+                b.ToTable("UserNotifications");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 var id = b.Property<int>("Id")
@@ -504,6 +624,15 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.UserNotification", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

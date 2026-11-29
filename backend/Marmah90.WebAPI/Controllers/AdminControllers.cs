@@ -1,3 +1,5 @@
+using Marmah90.Services.Services.AnnouncementService;
+using Marmah90.Services.Services.AnnouncementService.Dtos;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.SettingsService;
@@ -94,4 +96,25 @@ public class AdminUsersController(IUserService userService) : ApiControllerBase
     [HttpPut("{id:guid}/block")]
     public async Task<IActionResult> Block(Guid id, BlockUserDto dto)
         => new ResultActionResult<UserProfileDto>(await userService.BlockAsync(id, dto));
+}
+
+[Authorize(Policy = Policies.Admin)]
+[Route("api/v{version:apiVersion}/admin/announcements")]
+public class AdminAnnouncementsController(IAnnouncementService announcementService) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] int? page, [FromQuery] int? pageSize)
+        => PagedResult.From(await announcementService.ListAsync(Paging(page, pageSize)));
+
+    [HttpPost("preview")]
+    public async Task<IActionResult> Preview(AudiencePreviewRequestDto dto)
+        => new ResultActionResult<AudiencePreviewDto>(await announcementService.PreviewAsync(dto));
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateAnnouncementDto dto)
+        => new ResultActionResult<AnnouncementDto>(await announcementService.CreateAsync(User.GetUserId(), dto));
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Cancel(Guid id)
+        => new ResultActionResult<AnnouncementDto>(await announcementService.CancelAsync(id));
 }

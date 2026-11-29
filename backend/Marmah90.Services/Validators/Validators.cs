@@ -2,6 +2,7 @@ using System.Globalization;
 using FluentValidation;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Resources;
+using Marmah90.Services.Services.AnnouncementService.Dtos;
 using Marmah90.Services.Services.AuthService.Dtos;
 using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.DeviceService.Dtos;
@@ -181,4 +182,37 @@ public class UpdateSettingsDtoValidator : AbstractValidator<UpdateSettingsDto>
         RuleFor(x => x.MaxUpcomingBookingsPerPlayer!.Value).InclusiveBetween(1, 50).When(x => x.MaxUpcomingBookingsPerPlayer.HasValue)
             .WithMessage(l["Validation.Range"]);
     }
+}
+
+public class CreateAnnouncementDtoValidator : AbstractValidator<CreateAnnouncementDto>
+{
+    private static bool IsBlank(string? v) => string.IsNullOrWhiteSpace(v);
+
+    public CreateAnnouncementDtoValidator(IStringLocalizer<SharedResource> l)
+    {
+        RuleFor(x => x.Title).MaximumLength(120).WithMessage(l["Validation.TooLong"]);
+        RuleFor(x => x.TitleAr).MaximumLength(120).WithMessage(l["Validation.TooLong"]);
+        RuleFor(x => x.Body).MaximumLength(1000).WithMessage(l["Validation.TooLong"]);
+        RuleFor(x => x.BodyAr).MaximumLength(1000).WithMessage(l["Validation.TooLong"]);
+        // Each language is all or nothing, and at least one language is written.
+        RuleFor(x => x).Must(x => IsBlank(x.Title) == IsBlank(x.Body)).WithName("english").WithMessage(l["Validation.Required"]);
+        RuleFor(x => x).Must(x => IsBlank(x.TitleAr) == IsBlank(x.BodyAr)).WithName("arabic").WithMessage(l["Validation.Required"]);
+        RuleFor(x => x).Must(x => !IsBlank(x.Title) || !IsBlank(x.TitleAr)).WithName("title").WithMessage(l["Validation.Required"]);
+        RuleFor(x => x.Type).Must(v => Enum.TryParse<Marmah90.Data.Enums.AnnouncementType>(v, true, out _))
+            .WithMessage(l["Validation.Range"]);
+        RuleFor(x => x.Audience).Must(v => Enum.TryParse<Marmah90.Data.Enums.AnnouncementAudience>(v, true, out _))
+            .WithMessage(l["Validation.Range"]);
+    }
+}
+
+public class AudiencePreviewRequestDtoValidator : AbstractValidator<AudiencePreviewRequestDto>
+{
+    public AudiencePreviewRequestDtoValidator(IStringLocalizer<SharedResource> l)
+        => RuleFor(x => x.Audience).Must(v => Enum.TryParse<Marmah90.Data.Enums.AnnouncementAudience>(v, true, out _))
+            .WithMessage(l["Validation.Range"]);
+}
+
+public class NotificationSettingsDtoValidator : AbstractValidator<NotificationSettingsDto>
+{
+    public NotificationSettingsDtoValidator() { }
 }

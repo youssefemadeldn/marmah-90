@@ -181,6 +181,15 @@ class _AccountScreenState extends State<AccountScreen> {
                   ),
                 ],
               ),
+              SizedBox(height: AppSpacing.v16),
+              Card(
+                child: ListTile(
+                  leading: const Icon(LucideIcons.megaphone, color: AppColors.primary),
+                  title: Text(l10n.announcementsTitle, style: AppTextStyles.bodyLarge),
+                  trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                  onTap: () => context.push(AppRoutes.announcements),
+                ),
+              ),
               SizedBox(height: AppSpacing.v24),
               Text(l10n.language, style: AppTextStyles.labelLarge),
               SizedBox(height: AppSpacing.v8),

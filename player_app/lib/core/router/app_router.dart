@@ -13,6 +13,8 @@ import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/bookings/presentation/pages/booking_details_screen.dart';
 import '../../features/bookings/presentation/pages/hold_screen.dart';
 import '../../features/bookings/presentation/pages/my_bookings_screen.dart';
+import '../../features/notifications/presentation/cubit/notifications_cubit.dart';
+import '../../features/notifications/presentation/pages/notifications_screen.dart';
 import '../../features/profile/presentation/cubit/profile_cubit/profile_cubit.dart';
 import '../../features/profile/presentation/pages/profile_screen.dart';
 import '../../features/slots/presentation/cubit/hold_cubit/hold_cubit.dart';
@@ -79,6 +81,11 @@ class AppRouter {
                 ),
               ]),
             ],
+          ),
+          GoRoute(
+            path: AppRoutes.notifications,
+            name: AppRoutes.notifications,
+            builder: (_, _) => BlocProvider(create: (_) => getIt<NotificationsCubit>(), child: const NotificationsScreen()),
           ),
           GoRoute(
             path: AppRoutes.hold,

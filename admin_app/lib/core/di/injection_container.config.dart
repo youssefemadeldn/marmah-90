@@ -17,6 +17,16 @@ import 'package:admin_app/core/l10n/locale_cubit.dart' as _i76;
 import 'package:admin_app/core/network/api_manager.dart' as _i79;
 import 'package:admin_app/core/network/dio_factory.dart' as _i115;
 import 'package:admin_app/core/storage/secure_storage_helper.dart' as _i428;
+import 'package:admin_app/features/announcements/data/datasources/announcements_remote_data_source.dart'
+    as _i1012;
+import 'package:admin_app/features/announcements/data/repositories/announcements_repository_impl.dart'
+    as _i304;
+import 'package:admin_app/features/announcements/domain/repositories/announcements_repository.dart'
+    as _i523;
+import 'package:admin_app/features/announcements/presentation/cubit/announcements_list_cubit/announcements_list_cubit.dart'
+    as _i78;
+import 'package:admin_app/features/announcements/presentation/cubit/compose_cubit/compose_cubit.dart'
+    as _i711;
 import 'package:admin_app/features/auth/data/datasources/auth_remote_data_source.dart'
     as _i344;
 import 'package:admin_app/features/auth/data/repositories/auth_repository_impl.dart'
@@ -113,6 +123,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.singleton<_i361.Dio>(() => registerModule.dio(gh<_i115.DioFactory>()));
     gh.lazySingleton<_i79.ApiManager>(() => _i79.ApiManager(gh<_i361.Dio>()));
+    gh.lazySingleton<_i1012.AnnouncementsRemoteDataSource>(
+      () => _i1012.AnnouncementsRemoteDataSource(gh<_i79.ApiManager>()),
+    );
     gh.lazySingleton<_i344.AuthRemoteDataSource>(
       () => _i344.AuthRemoteDataSource(gh<_i79.ApiManager>()),
     );
@@ -130,6 +143,11 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i147.SettingsRepository>(
       () => _i372.SettingsRepositoryImpl(gh<_i178.SettingsRemoteDataSource>()),
+    );
+    gh.lazySingleton<_i523.AnnouncementsRepository>(
+      () => _i304.AnnouncementsRepositoryImpl(
+        gh<_i1012.AnnouncementsRemoteDataSource>(),
+      ),
     );
     gh.factory<_i1033.SettingsCubit>(
       () => _i1033.SettingsCubit(gh<_i147.SettingsRepository>()),
@@ -151,6 +169,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i447.UsersRepository>(
       () => _i862.UsersRepositoryImpl(gh<_i117.UsersRemoteDataSource>()),
+    );
+    gh.factory<_i78.AnnouncementsListCubit>(
+      () => _i78.AnnouncementsListCubit(gh<_i523.AnnouncementsRepository>()),
+    );
+    gh.factory<_i711.ComposeCubit>(
+      () => _i711.ComposeCubit(gh<_i523.AnnouncementsRepository>()),
     );
     gh.lazySingleton<_i571.AuthRepository>(
       () => _i453.AuthRepositoryImpl(

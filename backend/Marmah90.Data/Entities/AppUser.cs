@@ -11,6 +11,11 @@ public class AppUser : IdentityUser<Guid>
     public AppLanguage PreferredLanguage { get; set; } = AppLanguage.Ar;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // Push opt-ins per announcement type. The inbox always keeps the message.
+    public bool NotifyAnnouncements { get; set; } = true;
+    public bool NotifyOffers { get; set; } = true;
+    public bool NotifyScheduleChanges { get; set; } = true;
+
     public ICollection<Booking> Bookings { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];
     public ICollection<DeviceToken> DeviceTokens { get; set; } = [];

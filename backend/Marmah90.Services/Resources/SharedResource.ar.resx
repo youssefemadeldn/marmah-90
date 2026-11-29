@@ -14,6 +14,9 @@
   <data name="USER_BLOCKED" xml:space="preserve"><value>حسابك محظور. تواصل مع الإدارة.</value></data>
   <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>هذا الموعد عليه حجز. ألغِ الحجز أولاً.</value></data>
   <data name="SLOT_OVERLAP" xml:space="preserve"><value>هذا الوقت يتداخل مع موعد آخر.</value></data>
+  <data name="ANNOUNCEMENT_RATE_LIMITED" xml:space="preserve"><value>عدد الإعلانات تجاوز الحد. حاول لاحقًا.</value></data>
+  <data name="ANNOUNCEMENT_COOLDOWN" xml:space="preserve"><value>انتظر بضع ثوانٍ قبل إرسال إعلان آخر.</value></data>
+  <data name="ANNOUNCEMENT_NOT_CANCELLABLE" xml:space="preserve"><value>يمكن إلغاء الإعلان المجدول فقط.</value></data>
   <data name="NOT_FOUND" xml:space="preserve"><value>غير موجود.</value></data>
   <data name="VALIDATION_FAILED" xml:space="preserve"><value>بعض الحقول غير صحيحة.</value></data>
   <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve"><value>البريد الإلكتروني أو كلمة المرور غير صحيحة.</value></data>

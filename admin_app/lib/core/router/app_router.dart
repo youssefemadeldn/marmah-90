@@ -2,6 +2,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/announcements/domain/entities/announcement.dart';
+import '../../features/announcements/presentation/cubit/announcements_list_cubit/announcements_list_cubit.dart';
+import '../../features/announcements/presentation/cubit/compose_cubit/compose_cubit.dart';
+import '../../features/announcements/presentation/pages/announcements_screen/announcements_screen.dart';
+import '../../features/announcements/presentation/pages/compose_screen/compose_screen.dart';
 import '../../features/auth/presentation/cubit/login_cubit/login_cubit.dart';
 import '../../features/auth/presentation/cubit/session_cubit/session_cubit.dart';
 import '../../features/auth/presentation/cubit/splash_cubit/splash_cubit.dart';
@@ -107,6 +112,19 @@ class AppRouter {
                 ),
               ]),
             ],
+          ),
+          GoRoute(
+            path: AppRoutes.announcements,
+            name: AppRoutes.announcements,
+            builder: (_, _) => BlocProvider(create: (_) => getIt<AnnouncementsListCubit>(), child: const AnnouncementsScreen()),
+          ),
+          GoRoute(
+            path: AppRoutes.announcementCompose,
+            name: AppRoutes.announcementCompose,
+            builder: (_, state) => BlocProvider(
+              create: (_) => getIt<ComposeCubit>(),
+              child: ComposeScreen(template: state.extra is AnnouncementTemplate ? state.extra as AnnouncementTemplate : null),
+            ),
           ),
           GoRoute(
             path: AppRoutes.addBooking,

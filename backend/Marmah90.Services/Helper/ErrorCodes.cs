@@ -13,6 +13,9 @@ public static class ErrorCodes
     public const string UserBlocked = "USER_BLOCKED";
     public const string SlotHasActiveBooking = "SLOT_HAS_ACTIVE_BOOKING";
     public const string SlotOverlap = "SLOT_OVERLAP";
+    public const string AnnouncementRateLimited = "ANNOUNCEMENT_RATE_LIMITED";
+    public const string AnnouncementCooldown = "ANNOUNCEMENT_COOLDOWN";
+    public const string AnnouncementNotCancellable = "ANNOUNCEMENT_NOT_CANCELLABLE";
     public const string NotFound = "NOT_FOUND";
     public const string ValidationFailed = "VALIDATION_FAILED";
     public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";

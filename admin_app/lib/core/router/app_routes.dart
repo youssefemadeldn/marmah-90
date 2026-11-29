@@ -12,4 +12,6 @@ class AppRoutes {
   static const String cancelBooking = '/cancel-booking';
   static const String slotEditor = '/slot-editor';
   static const String generatePrices = '/generate-prices';
+  static const String announcements = '/announcements';
+  static const String announcementCompose = '/announcements/compose';
 }

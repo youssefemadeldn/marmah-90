@@ -137,5 +137,13 @@
   "cancelledByAdmin": "تم الإلغاء بواسطة المسؤول",
   "bookingDetails": "تفاصيل الحجز",
   "bookingHeld": "قيد التأكيد",
-  "profileSaved": "تم حفظ البيانات"
+  "profileSaved": "تم حفظ البيانات",
+  "notificationsTitle": "الإشعارات",
+  "notificationsMarkAll": "تعليم الكل كمقروء",
+  "notificationsEmpty": "لا توجد إشعارات بعد",
+  "notificationsSettings": "أنواع الإشعارات",
+  "notificationsSettingsHint": "إيقاف نوع يوقف التنبيه على هاتفك، وتظل الرسائل في هذه القائمة.",
+  "notifTypeAnnouncements": "الإعلانات",
+  "notifTypeOffers": "العروض",
+  "notifTypeScheduleChanges": "تغييرات المواعيد"
 }

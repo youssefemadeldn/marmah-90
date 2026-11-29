@@ -46,6 +46,10 @@ import 'package:player_app/features/bookings/domain/repositories/bookings_reposi
     as _i736;
 import 'package:player_app/features/bookings/presentation/cubit/booking_details/booking_details_cubit.dart'
     as _i922;
+import 'package:player_app/features/notifications/data/notifications_repository.dart'
+    as _i67;
+import 'package:player_app/features/notifications/presentation/cubit/notifications_cubit.dart'
+    as _i420;
 import 'package:player_app/features/profile/data/repositories/profile_repository_impl.dart'
     as _i495;
 import 'package:player_app/features/profile/domain/repositories/profile_repository.dart'
@@ -112,6 +116,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i9.BookingsRemoteDataSource>(
       () => _i9.BookingsRemoteDataSource(gh<_i527.ApiManager>()),
     );
+    gh.lazySingleton<_i67.NotificationsRepository>(
+      () => _i67.NotificationsRepository(gh<_i527.ApiManager>()),
+    );
     gh.lazySingleton<_i1018.SlotsRemoteDataSource>(
       () => _i1018.SlotsRemoteDataSource(gh<_i527.ApiManager>()),
     );
@@ -123,6 +130,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i736.BookingsRepository>(
       () => _i947.BookingsRepositoryImpl(gh<_i9.BookingsRemoteDataSource>()),
+    );
+    gh.factory<_i420.NotificationsCubit>(
+      () => _i420.NotificationsCubit(gh<_i67.NotificationsRepository>()),
     );
     gh.lazySingleton<_i230.SlotsRepository>(
       () => _i557.SlotsRepositoryImpl(gh<_i1018.SlotsRemoteDataSource>()),
