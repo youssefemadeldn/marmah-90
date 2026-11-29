@@ -23,4 +23,7 @@ public interface INotificationService
     Task<ServiceResult> MarkAllReadAsync(Guid userId);
     Task<ServiceResult<NotificationSettingsDto>> GetSettingsAsync(Guid userId);
     Task<ServiceResult<NotificationSettingsDto>> UpdateSettingsAsync(Guid userId, NotificationSettingsDto dto);
+
+    // Sends a push to the caller's own devices, so a player can check that notifications reach the phone.
+    Task<ServiceResult<PushTestResultDto>> SendTestAsync(Guid userId);
 }

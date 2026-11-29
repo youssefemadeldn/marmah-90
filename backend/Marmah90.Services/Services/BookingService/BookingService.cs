@@ -329,13 +329,13 @@ public class BookingService(
 
             var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdAsync(userId);
             var arabic = user?.PreferredLanguage == AppLanguage.Ar;
-            var invalid = await pushSender.SendAsync(
+            var pushResult = await pushSender.SendAsync(
                 devices.Select(d => d.FcmToken).ToList(),
                 arabic ? "تم إلغاء الحجز" : "Booking cancelled",
                 arabic ? "تم إلغاء حجزك من الإدارة." : "Your booking was cancelled by the admin.",
                 new Dictionary<string, string> { ["bookingId"] = booking.Id.ToString(), ["type"] = "cancelled" });
 
-            await PushCleanup.DeleteInvalidAsync(unitOfWork, devices, invalid);
+            await PushCleanup.DeleteInvalidAsync(unitOfWork, devices, pushResult.Invalid);
         }
         catch (Exception ex)
         {

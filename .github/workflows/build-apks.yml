@@ -32,10 +32,19 @@ jobs:
         run: |
           if [ -n "$GS_JSON" ]; then printf '%s' "$GS_JSON" > android/app/google-services.json; echo "push config added"; else echo "no push config"; fi
       - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/player-staging.apk
       - uses: actions/upload-artifact@v4
         with:
           name: marmah90-player-staging
-          path: player_app/build/app/outputs/flutter-apk/app-release.apk
+          path: /tmp/player-staging.apk
+          retention-days: 14
+      - name: Build production-pointing APK (same code, production API)
+        run: flutter build apk --release --dart-define=ENVIRONMENT=prod
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/player-prod.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-player-prod
+          path: /tmp/player-prod.apk
           retention-days: 14
 
   admin:
@@ -59,8 +68,17 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/admin-staging.apk
       - uses: actions/upload-artifact@v4
         with:
           name: marmah90-admin-staging
-          path: admin_app/build/app/outputs/flutter-apk/app-release.apk
+          path: /tmp/admin-staging.apk
+          retention-days: 14
+      - name: Build production-pointing APK (same code, production API)
+        run: flutter build apk --release --dart-define=ENVIRONMENT=prod
+      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/admin-prod.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-admin-prod
+          path: /tmp/admin-prod.apk
           retention-days: 14

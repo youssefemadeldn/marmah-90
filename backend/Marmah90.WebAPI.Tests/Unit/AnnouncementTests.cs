@@ -110,6 +110,24 @@ public class AnnouncementTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Test_push_goes_only_to_the_callers_own_devices()
+    {
+        var r = await _host.Run(sp => sp.GetRequiredService<INotificationService>().SendTestAsync(_p1.Id));
+        r.Data!.Devices.Should().Be(1);
+        _host.Push.Sent.Should().ContainSingle();
+        _host.Push.Sent[0].Tokens.Should().BeEquivalentTo(["tok-p1"]);
+    }
+
+    [Fact]
+    public async Task Test_push_reports_zero_devices_when_none_registered()
+    {
+        var nobody = await _host.AddUserAsync("No Phone");
+        var r = await _host.Run(sp => sp.GetRequiredService<INotificationService>().SendTestAsync(nobody.Id));
+        r.Data!.Devices.Should().Be(0);
+        _host.Push.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Dispatch_never_sends_the_same_announcement_twice()
     {
         await Create(Dto());

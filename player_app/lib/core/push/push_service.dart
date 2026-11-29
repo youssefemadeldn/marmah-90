@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:app_settings/app_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,10 @@ import '../router/app_routes.dart';
 import '../storage/secure_storage_helper.dart';
 
 const _kPushTokenKey = 'push_token';
+const _kPushPromptedKey = 'push_prompted';
+
+/// What the player sees in the diagnostics line.
+enum PushPermission { unavailable, notAsked, granted, denied }
 
 /// Wraps Firebase Cloud Messaging. Every call is a no-op when Firebase is not
 /// configured (no google-services.json / GoogleService-Info.plist yet).
@@ -92,16 +97,38 @@ class PushService {
     _go(id is String ? id : null);
   }
 
-  /// Asks for permission (first time only) and registers the device token.
-  Future<void> requestAndRegister() async {
-    if (!_ready) return;
+  Future<PushPermission> permission() async {
+    if (!_ready) return PushPermission.unavailable;
+    final s = await FirebaseMessaging.instance.getNotificationSettings();
+    return switch (s.authorizationStatus) {
+      AuthorizationStatus.authorized || AuthorizationStatus.provisional => PushPermission.granted,
+      AuthorizationStatus.denied => PushPermission.denied,
+      _ => PushPermission.notAsked,
+    };
+  }
+
+  /// True once the backend accepted this phone's token.
+  Future<bool> isRegistered() async => (await _storage.getString(_kPushTokenKey)) != null;
+
+  Future<bool> wasPrompted() async => (await _storage.getString(_kPushPromptedKey)) != null;
+  Future<void> markPrompted() => _storage.saveString(_kPushPromptedKey, '1');
+
+  /// Asks the system for notification permission (Android 13+ shows its dialog) and registers the token.
+  Future<PushPermission> requestAndRegister() async {
+    if (!_ready) return PushPermission.unavailable;
     try {
       await _local.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
-    } catch (_) {}
-    final settings = await FirebaseMessaging.instance.requestPermission();
-    if (settings.authorizationStatus == AuthorizationStatus.denied) return;
-    await _syncToken();
+    } catch (e) {
+      debugPrint('Local notification permission request failed: $e');
+    }
+    await FirebaseMessaging.instance.requestPermission();
+    final status = await permission();
+    if (status == PushPermission.granted) await _syncToken();
+    return status;
   }
+
+  /// Opens the system notification settings for this app (used after a denial).
+  Future<void> openSystemSettings() => AppSettings.openAppSettings(type: AppSettingsType.notification);
 
   /// Re-registers the token on launch if the user already allowed push.
   Future<void> syncIfGranted() async {
@@ -120,7 +147,11 @@ class PushService {
   Future<void> _register(String token) async {
     final platform = defaultTargetPlatform == TargetPlatform.iOS ? 'iOS' : 'Android';
     final result = await _api.post<bool>(path: '/me/devices', body: {'fcmToken': token, 'platform': platform}, fromJson: (_) => true);
-    if (result.isRight()) await _storage.saveString(_kPushTokenKey, token);
+    if (result.isRight()) {
+      await _storage.saveString(_kPushTokenKey, token);
+    } else {
+      debugPrint('Device token registration failed');
+    }
   }
 
   /// Call before logout, while the access token is still valid.

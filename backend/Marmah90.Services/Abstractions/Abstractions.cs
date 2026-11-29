@@ -5,10 +5,15 @@ public interface IEmailSender
     Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic, CancellationToken ct = default);
 }
 
+/// <summary>Invalid = tokens FCM says are unregistered (safe to delete). Failed = every device that did not get the push.</summary>
+public sealed record PushResult(IReadOnlyList<string> Invalid, int Failed)
+{
+    public static readonly PushResult Empty = new([], 0);
+}
+
 public interface IPushSender
 {
-    // Returns the tokens FCM reported as invalid, so the caller can delete them.
-    Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+    Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
 }
 

@@ -21,6 +21,15 @@ class NotificationsRepository {
 
   Future<Either<Failure, Unit>> markRead(String id) => _api.post<Unit>(path: '/me/notifications/$id/read', fromJson: (_) => unit);
 
+  /// Sends a push to this player's own devices. Returns (devices, delivered, failed).
+  Future<Either<Failure, (int, int, int)>> sendTest() => _api.post<(int, int, int)>(
+        path: '/me/notifications/test',
+        fromJson: (j) => unwrapServiceResult(j, (d) {
+          final m = d as Map<String, dynamic>;
+          return (m['devices'] as int, m['delivered'] as int, m['failed'] as int);
+        }),
+      );
+
   Future<Either<Failure, Unit>> markAllRead() => _api.post<Unit>(path: '/me/notifications/read-all', fromJson: (_) => unit);
 
   Future<Either<Failure, NotificationSettings>> settings() => _api.get<NotificationSettings>(

@@ -23,7 +23,7 @@ import '../cubit/session_cubit/session_state.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-const _appVersion = '0.1.3';
+const _appVersion = '0.1.6';
 
 /// Reads the signed-in admin from the access token claims (no extra request).
 ({String name, String email}) _identityFromToken(String? token) {
