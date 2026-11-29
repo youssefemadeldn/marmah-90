@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "dev (emulator, local API)", "request": "launch", "type": "dart", "args": ["--dart-define=ENVIRONMENT=dev"] },
+    { "name": "staging", "request": "launch", "type": "dart", "args": ["--dart-define=ENVIRONMENT=staging"] },
+    { "name": "prod", "request": "launch", "type": "dart", "args": ["--dart-define=ENVIRONMENT=prod"] }
+  ]
+}

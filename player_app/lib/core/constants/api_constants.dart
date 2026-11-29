@@ -1,11 +1,17 @@
 class ApiConstants {
   const ApiConstants._();
 
+  // Pick the environment at build time: --dart-define=ENVIRONMENT=dev|staging|prod (default: dev).
   static const String _environment = String.fromEnvironment('ENVIRONMENT', defaultValue: 'dev');
   static const String _devUrl = String.fromEnvironment('DEV_API_URL', defaultValue: 'http://10.0.2.2:5000/api/v1');
-  static const String _prodUrl = String.fromEnvironment('PROD_API_URL', defaultValue: 'https://api.marmah90.example/api/v1');
+  static const String _stagingUrl = String.fromEnvironment('STAGING_API_URL', defaultValue: 'https://marmah-staging-api.169.58.64.110.sslip.io/api/v1');
+  static const String _prodUrl = String.fromEnvironment('PROD_API_URL', defaultValue: 'https://marmah-api.169.58.64.110.sslip.io/api/v1');
 
-  static String get baseUrl => _environment == 'prod' ? _prodUrl : _devUrl;
+  static String get baseUrl => switch (_environment) {
+        'prod' => _prodUrl,
+        'staging' => _stagingUrl,
+        _ => _devUrl,
+      };
 
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 20);

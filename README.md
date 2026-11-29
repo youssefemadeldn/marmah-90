@@ -77,3 +77,17 @@ The app already points to `http://10.0.2.2:5000/api/v1`, which is how the emulat
 - Firebase project and its two config files (google-services.json, GoogleService-Info.plist). Needed for push reminders.
 - Where to host the backend and its public URL. Needed for release builds.
 - Email for the second admin, Mostafa, when you want him added.
+
+## Choosing the environment (both apps)
+The apps pick the API at build time with `--dart-define=ENVIRONMENT=...`:
+
+| ENVIRONMENT | API |
+| --- | --- |
+| `dev` (default) | `DEV_API_URL`, default `http://10.0.2.2:5000/api/v1` (local backend from the Android emulator) |
+| `staging` | `https://marmah-staging-api.169.58.64.110.sslip.io/api/v1` |
+| `prod` | `https://marmah-api.169.58.64.110.sslip.io/api/v1` |
+
+    flutter run --dart-define=ENVIRONMENT=staging
+    flutter build apk --release --dart-define=ENVIRONMENT=prod
+
+Each URL can be overridden with `DEV_API_URL`, `STAGING_API_URL` or `PROD_API_URL`. Each app also has `.vscode/launch.json` with dev, staging and prod run configurations. In Android Studio add the same `--dart-define` under Run, Edit Configurations, Additional run args.
