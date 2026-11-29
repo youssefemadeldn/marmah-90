@@ -97,6 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             TextFormField(
                               controller: _phone,
                               keyboardType: TextInputType.phone,
+                              textDirection: TextDirection.ltr,
                               decoration: InputDecoration(labelText: l10n.phone),
                               validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
                             ),

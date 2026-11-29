@@ -78,6 +78,7 @@ class _AddBookingScreenState extends State<AddBookingScreen> {
                   TextFormField(
                     controller: _phone,
                     keyboardType: TextInputType.phone,
+                    textDirection: TextDirection.ltr,
                     decoration: InputDecoration(labelText: l10n.customerPhone),
                     validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
                   ),

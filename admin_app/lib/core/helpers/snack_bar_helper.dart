@@ -12,9 +12,9 @@ class SnackBarHelper {
   SnackBarHelper(this._navigatorKey);
 
   void showSuccess(String message) => _show(message, AppColors.primaryDark, LucideIcons.circleCheck);
-  void showError(String message) => _show(message, const Color(0xFFB91C1C), LucideIcons.circleAlert);
+  void showError(String message) => _show(message, AppColors.errorSurface, LucideIcons.circleAlert);
   void showInfo(String message) => _show(message, AppColors.cardBackground, LucideIcons.info);
-  void showWarning(String message) => _show(message, const Color(0xFFB45309), LucideIcons.triangleAlert);
+  void showWarning(String message) => _show(message, AppColors.warningSurface, LucideIcons.triangleAlert);
 
   void _show(String message, Color color, IconData icon) {
     final context = _navigatorKey.currentContext;

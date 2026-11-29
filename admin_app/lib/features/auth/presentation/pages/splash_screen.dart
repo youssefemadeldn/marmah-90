@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../cubit/splash_cubit/splash_cubit.dart';
 import '../cubit/splash_cubit/splash_state.dart';
 
-const _ink = Color(0xFF0C0E12);
-const _lime = Color(0xFFCDF564);
+const _ink = AppColors.brandInk;
+const _lime = AppColors.brandLime;
 
 /// Animated brand intro. Starts exactly where the native splash ends (the icon tile centred
 /// on ink), then lifts the tile, reveals the wordmark and goes on once both the intro and the
@@ -116,7 +117,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 offset: const Offset(0, 164),
                 child: Opacity(
                   opacity: sub.value,
-                  child: Text(context.l10n.adminSubtitle, style: AppTextStyles.bodyMedium.copyWith(color: const Color(0xFF9AA0A6))),
+                  child: Text(context.l10n.adminSubtitle, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.brandMuted)),
                 ),
               ),
               Align(

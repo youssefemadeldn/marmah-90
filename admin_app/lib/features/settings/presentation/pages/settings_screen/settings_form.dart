@@ -117,6 +117,7 @@ class _SettingsFormState extends State<SettingsForm> {
         child: TextFormField(
           controller: c,
           keyboardType: type,
+          textDirection: type == TextInputType.phone ? TextDirection.ltr : null,
           decoration: InputDecoration(labelText: label),
           validator: required ? _required : null,
         ),
