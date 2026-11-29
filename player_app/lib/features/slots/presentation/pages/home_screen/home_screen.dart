@@ -65,7 +65,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _onHold(HoldState state) async {
     final slots = context.read<SlotsCubit>();
-    if (state is HoldSuccess || state is HoldError) Navigator.of(context, rootNavigator: true).pop();
+    // The sheet closes itself (see SlotDetailsSheet). Never pop the root navigator from here:
+    // the sheet lives on the shell branch navigator, so a root pop removes the whole app screen.
     if (state is HoldSuccess) {
       final b = state.booking;
       await context.push<void>(
