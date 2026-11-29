@@ -1,0 +1,57 @@
+name: Build APKs (staging)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging]
+
+jobs:
+  player:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: player_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-player-staging
+          path: player_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-admin-staging
+          path: admin_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
