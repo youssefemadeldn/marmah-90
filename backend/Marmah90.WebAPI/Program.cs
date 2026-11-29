@@ -46,6 +46,14 @@ builder.Services.AddRateLimiting(builder.Configuration);
 builder.Services.AddSwaggerDocumentation();
 if (builder.Environment.IsDevelopment()) builder.Services.AddHttpLogging(_ => { });
 
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 app.Logger.LogInformation("Database: {Connection}", ConnectionStringResolver.Mask(connectionString));
@@ -65,10 +73,15 @@ if (app.Environment.IsDevelopment())
 else
 {
     using var bootstrapScope = app.Services.CreateScope();
+    // Opt-in: set Database__MigrateOnStartup=true so the container applies pending migrations when it starts.
+    if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+        await bootstrapScope.ServiceProvider.GetRequiredService<Marmah90DbContext>().Database.MigrateAsync();
     await BootstrapSeeder.SeedAsync(bootstrapScope.ServiceProvider, app.Configuration, app.Logger);
     app.UseHsts();
 }
 
+// Behind a reverse proxy (Coolify/Traefik): trust X-Forwarded-* so client IPs and the https scheme are right.
+app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors();
@@ -81,6 +94,7 @@ app.UseAuthorization();
 
 app.Map("/error", () => Results.Json(new { success = false, errorCode = "SERVER_ERROR", message = "Something went wrong." },
     statusCode: StatusCodes.Status500InternalServerError));
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();
 
 app.Run();
