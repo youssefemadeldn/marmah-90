@@ -23,6 +23,15 @@ public class AppLinkOptions
     public string PasswordResetUrl { get; set; } = string.Empty;
 }
 
+public class AnnouncementOptions
+{
+    public const string Section = "Announcements";
+    public int MaxPerHour { get; set; } = 20;
+    public int MaxPerDay { get; set; } = 100;
+    public int CooldownSeconds { get; set; } = 10;
+    public int MaxScheduleDays { get; set; } = 60;
+}
+
 public class FirebaseOptions
 {
     public const string Section = "Firebase";

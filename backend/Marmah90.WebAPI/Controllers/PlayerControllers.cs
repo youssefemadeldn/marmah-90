@@ -1,3 +1,5 @@
+using Marmah90.Services.Services.AnnouncementService;
+using Marmah90.Services.Services.AnnouncementService.Dtos;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.DeviceService;
@@ -41,6 +43,35 @@ public class MeController(IUserService userService, IDeviceService deviceService
     [HttpDelete("devices/{fcmToken}")]
     public async Task<IActionResult> UnregisterDevice(string fcmToken)
         => new ResultActionResult(await deviceService.UnregisterAsync(User.GetUserId(), fcmToken));
+}
+
+[Authorize]
+[Route("api/v{version:apiVersion}/me/notifications")]
+public class NotificationsController(INotificationService notificationService) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] int? page, [FromQuery] int? pageSize)
+        => PagedResult.From(await notificationService.ListAsync(User.GetUserId(), Paging(page, pageSize)));
+
+    [HttpGet("unread-count")]
+    public async Task<IActionResult> Unread()
+        => new ResultActionResult<UnreadCountDto>(await notificationService.UnreadCountAsync(User.GetUserId()));
+
+    [HttpPost("{id:guid}/read")]
+    public async Task<IActionResult> MarkRead(Guid id)
+        => new ResultActionResult(await notificationService.MarkReadAsync(User.GetUserId(), id));
+
+    [HttpPost("read-all")]
+    public async Task<IActionResult> MarkAllRead()
+        => new ResultActionResult(await notificationService.MarkAllReadAsync(User.GetUserId()));
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> GetSettings()
+        => new ResultActionResult<NotificationSettingsDto>(await notificationService.GetSettingsAsync(User.GetUserId()));
+
+    [HttpPut("settings")]
+    public async Task<IActionResult> UpdateSettings(NotificationSettingsDto dto)
+        => new ResultActionResult<NotificationSettingsDto>(await notificationService.UpdateSettingsAsync(User.GetUserId(), dto));
 }
 
 [Authorize]

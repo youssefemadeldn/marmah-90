@@ -98,3 +98,27 @@ public class DeviceTokenConfiguration : IEntityTypeConfiguration<DeviceToken>
             .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
+{
+    public void Configure(EntityTypeBuilder<Announcement> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Audience).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+        builder.HasIndex(x => new { x.Status, x.ScheduledFor });
+        builder.HasIndex(x => new { x.CreatedByUserId, x.CreatedAt });
+    }
+}
+
+public class UserNotificationConfiguration : IEntityTypeConfiguration<UserNotification>
+{
+    public void Configure(EntityTypeBuilder<UserNotification> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt });
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

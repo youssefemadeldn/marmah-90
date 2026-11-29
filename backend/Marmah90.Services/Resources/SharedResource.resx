@@ -14,6 +14,9 @@
   <data name="USER_BLOCKED" xml:space="preserve"><value>Your account is blocked. Please contact the admin.</value></data>
   <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>This slot has a booking. Cancel the booking first.</value></data>
   <data name="SLOT_OVERLAP" xml:space="preserve"><value>This time overlaps another slot.</value></data>
+  <data name="ANNOUNCEMENT_RATE_LIMITED" xml:space="preserve"><value>Too many announcements sent. Try again later.</value></data>
+  <data name="ANNOUNCEMENT_COOLDOWN" xml:space="preserve"><value>Please wait a few seconds before sending another announcement.</value></data>
+  <data name="ANNOUNCEMENT_NOT_CANCELLABLE" xml:space="preserve"><value>Only a scheduled announcement can be cancelled.</value></data>
   <data name="NOT_FOUND" xml:space="preserve"><value>Not found.</value></data>
   <data name="VALIDATION_FAILED" xml:space="preserve"><value>Some fields are not valid.</value></data>
   <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve"><value>Wrong email or password.</value></data>

@@ -1,0 +1,22 @@
+name: Backend CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+          dotnet-quality: preview
+      - run: dotnet build Marmah90.sln -c Release
+      - run: dotnet test Marmah90.WebAPI.Tests -c Release --no-build

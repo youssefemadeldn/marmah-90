@@ -4,6 +4,7 @@ using Marmah90.Repository.Repositories;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.BackgroundJobs;
 using Marmah90.Services.Infrastructure;
+using Marmah90.Services.Services.AnnouncementService;
 using Marmah90.Services.Services.AuthService;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.DeviceService;
@@ -33,11 +34,14 @@ public static class ServiceRegistration
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<IAnnouncementService, AnnouncementService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         // Infrastructure
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
         services.Configure<ResendOptions>(configuration.GetSection(ResendOptions.Section));
         services.Configure<AppLinkOptions>(configuration.GetSection(AppLinkOptions.Section));
+        services.Configure<AnnouncementOptions>(configuration.GetSection(AnnouncementOptions.Section));
         services.Configure<FirebaseOptions>(configuration.GetSection(FirebaseOptions.Section));
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
@@ -53,6 +57,7 @@ public static class ServiceRegistration
         // Background jobs
         services.AddHostedService<HoldExpirationService>();
         services.AddHostedService<ReminderService>();
+        services.AddHostedService<AnnouncementDispatchService>();
         services.AddHostedService<SlotGenerationService>();
 
         return services;
