@@ -20,6 +20,7 @@ import 'price_sheet.dart';
 import 'schedule_body.dart';
 import 'schedule_date_bar.dart';
 import 'schedule_slot_card.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
@@ -98,7 +99,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           actions: [
             IconButton(
               tooltip: l10n.generateAndPrices,
-              icon: const Icon(Icons.auto_fix_high),
+              icon: const Icon(LucideIcons.wandSparkles),
               onPressed: () => _push(AppRoutes.generatePrices, listCubit.date),
             ),
           ],
@@ -106,7 +107,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         floatingActionButton: FloatingActionButton(
           tooltip: l10n.addSlot,
           onPressed: () => _push(AppRoutes.slotEditor, SlotEditorArgs(date: listCubit.date)),
-          child: const Icon(Icons.add),
+          child: const Icon(LucideIcons.plus),
         ),
         body: SafeArea(
           child: Column(

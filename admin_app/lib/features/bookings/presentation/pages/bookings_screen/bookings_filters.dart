@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class BookingsFilters extends StatelessWidget {
   final TextEditingController searchController;
@@ -40,7 +41,7 @@ class BookingsFilters extends StatelessWidget {
           TextField(
             controller: searchController,
             textInputAction: TextInputAction.search,
-            decoration: InputDecoration(hintText: l10n.searchNameOrPhone, prefixIcon: const Icon(Icons.search)),
+            decoration: InputDecoration(hintText: l10n.searchNameOrPhone, prefixIcon: const Icon(LucideIcons.search)),
             onSubmitted: onSearch,
           ),
           SizedBox(height: AppSpacing.v8),
@@ -49,7 +50,7 @@ class BookingsFilters extends StatelessWidget {
             child: Row(
               children: [
                 InputChip(
-                  avatar: const Icon(Icons.event, size: 18),
+                  avatar: const Icon(LucideIcons.calendarDays, size: 18),
                   label: Text(date == null ? l10n.anyDate : FormatHelper.day(date!)),
                   onPressed: onPickDate,
                   onDeleted: date == null ? null : onClearDate,

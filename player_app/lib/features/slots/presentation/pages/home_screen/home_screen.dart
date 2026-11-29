@@ -21,6 +21,7 @@ import '../../cubit/slots_cubit/slots_state.dart';
 import 'home_date_strip.dart';
 import 'slot_card.dart';
 import 'slot_details_sheet.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -86,7 +87,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ? LayoutBuilder(
                                 builder: (context, c) => SingleChildScrollView(
                                   physics: const AlwaysScrollableScrollPhysics(),
-                                  child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: Icons.event_busy, title: l10n.noSlotsToday)),
+                                  child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: LucideIcons.calendarX, title: l10n.noSlotsToday)),
                                 ),
                               )
                             : ListView.separated(

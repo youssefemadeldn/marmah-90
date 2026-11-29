@@ -12,6 +12,7 @@ import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../cubit/login_cubit/login_cubit.dart';
 import '../cubit/login_cubit/login_state.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -78,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: InputDecoration(
                           labelText: l10n.password,
                           suffixIcon: IconButton(
-                            icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                            icon: Icon(_obscure ? LucideIcons.eyeOff : LucideIcons.eye),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
                         ),

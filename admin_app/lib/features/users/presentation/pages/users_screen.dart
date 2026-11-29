@@ -17,6 +17,7 @@ import '../cubit/block_user_cubit/block_user_cubit.dart';
 import '../cubit/block_user_cubit/block_user_state.dart';
 import '../cubit/users_list_cubit/users_list_cubit.dart';
 import '../cubit/users_list_cubit/users_list_state.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class UsersScreen extends StatefulWidget {
   const UsersScreen({super.key});
@@ -78,7 +79,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 child: TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(hintText: l10n.searchUsers, prefixIcon: const Icon(Icons.search)),
+                  decoration: InputDecoration(hintText: l10n.searchUsers, prefixIcon: const Icon(LucideIcons.search)),
                   onSubmitted: (q) => list.load(query: q.trim()),
                 ),
               ),
@@ -87,7 +88,7 @@ class _UsersScreenState extends State<UsersScreen> {
                   builder: (context, state) => switch (state) {
                     UsersListInitial() || UsersListLoading() => const AppLoadingIndicator(),
                     UsersListError(:final message) => ErrorStateWidget(message: message, onRetry: list.load),
-                    UsersListLoaded(:final items) when items.isEmpty => EmptyStateWidget(icon: Icons.people_outline, title: l10n.noUsers),
+                    UsersListLoaded(:final items) when items.isEmpty => EmptyStateWidget(icon: LucideIcons.users, title: l10n.noUsers),
                     UsersListLoaded(:final items, :final loadingMore) => RefreshIndicator(
                         onRefresh: list.load,
                         child: ListView.separated(
@@ -134,7 +135,7 @@ class _UserCard extends StatelessWidget {
             Text(l10n.bookingsCount(user.bookingsCount), style: AppTextStyles.bodyMedium),
             Row(
               children: [
-                TextButton.icon(onPressed: () => LaunchHelper.call(user.phone), icon: const Icon(Icons.call, size: 18), label: Text(user.phone)),
+                TextButton.icon(onPressed: () => LaunchHelper.call(user.phone), icon: const Icon(LucideIcons.phone, size: 18), label: Text(user.phone)),
                 const Spacer(),
                 TextButton(
                   onPressed: onToggle,

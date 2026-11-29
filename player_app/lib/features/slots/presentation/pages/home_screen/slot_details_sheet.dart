@@ -10,6 +10,7 @@ import '../../../domain/entities/slot.dart';
 import '../../cubit/hold_cubit/hold_cubit.dart';
 import '../../cubit/hold_cubit/hold_state.dart';
 import '../../../../../core/widgets/loading_button.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class SlotDetailsSheet extends StatelessWidget {
   final Slot slot;
@@ -32,7 +33,7 @@ class SlotDetailsSheet extends StatelessWidget {
           SizedBox(height: AppSpacing.v8),
           Row(
             children: [
-              const Icon(Icons.payments_outlined, size: 18, color: AppColors.textSecondary),
+              const Icon(LucideIcons.banknote, size: 18, color: AppColors.textSecondary),
               SizedBox(width: AppSpacing.s8),
               Expanded(child: Text(l10n.cashAtPitch, style: AppTextStyles.bodyMedium)),
             ],

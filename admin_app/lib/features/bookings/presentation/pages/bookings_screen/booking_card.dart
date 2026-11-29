@@ -8,6 +8,7 @@ import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/admin_booking.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class BookingCard extends StatelessWidget {
   final AdminBooking booking;
@@ -59,7 +60,7 @@ class BookingCard extends StatelessWidget {
               children: [
                 TextButton.icon(
                   onPressed: () => LaunchHelper.call(booking.customerPhone),
-                  icon: const Icon(Icons.call, size: 18),
+                  icon: const Icon(LucideIcons.phone, size: 18),
                   label: Text(booking.customerPhone),
                 ),
                 const Spacer(),

@@ -9,6 +9,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/schedule_slot.dart';
 import 'schedule_status_chip.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 enum SlotAction { book, cancelBooking, close, reopen, editPrice, edit }
 
@@ -75,7 +76,7 @@ class ScheduleSlotCard extends StatelessWidget {
                     SizedBox(height: AppSpacing.v8),
                     Row(
                       children: [
-                        Icon(Icons.person_outline, size: 18.w, color: AppColors.textSecondary),
+                        Icon(LucideIcons.user, size: 18.w, color: AppColors.textSecondary),
                         SizedBox(width: AppSpacing.s4),
                         Flexible(child: Text(booking.customerName, style: AppTextStyles.bodyLarge, maxLines: 1, overflow: TextOverflow.ellipsis)),
                       ],
@@ -86,7 +87,7 @@ class ScheduleSlotCard extends StatelessWidget {
                         padding: EdgeInsetsDirectional.symmetric(vertical: AppSpacing.v4),
                         child: Row(
                           children: [
-                            Icon(Icons.call, size: 18.w, color: AppColors.primary),
+                            Icon(LucideIcons.phone, size: 18.w, color: AppColors.primary),
                             SizedBox(width: AppSpacing.s4),
                             Text(booking.customerPhone, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.primary)),
                           ],
@@ -99,7 +100,7 @@ class ScheduleSlotCard extends StatelessWidget {
             ),
             if (actions.isNotEmpty)
               PopupMenuButton<SlotAction>(
-                icon: const Icon(Icons.more_vert),
+                icon: const Icon(LucideIcons.ellipsisVertical),
                 onSelected: onAction,
                 itemBuilder: (_) => [
                   for (final action in actions) PopupMenuItem(value: action, child: Text(_label(context, action))),

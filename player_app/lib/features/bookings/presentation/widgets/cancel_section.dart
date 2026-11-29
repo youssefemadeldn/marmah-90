@@ -9,6 +9,7 @@ import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/entities/booking.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Shows the Cancel button with a live countdown while the cancel window is open.
 /// After it closes, shows the "contact the admin" text with a call button.
@@ -68,7 +69,7 @@ class _CancelSectionState extends State<CancelSection> {
         Text(l10n.cancelContactAdmin, style: AppTextStyles.bodyMedium),
         if (phone != null) ...[
           SizedBox(height: AppSpacing.v8),
-          OutlinedButton.icon(onPressed: () => LaunchHelper.call(phone), icon: const Icon(Icons.call), label: Text(l10n.callAdmin)),
+          OutlinedButton.icon(onPressed: () => LaunchHelper.call(phone), icon: const Icon(LucideIcons.phone), label: Text(l10n.callAdmin)),
         ],
       ],
     );

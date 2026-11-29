@@ -16,6 +16,7 @@ import '../cubit/my_bookings/my_bookings_cubit.dart';
 import '../cubit/my_bookings/my_bookings_state.dart';
 import '../widgets/booking_card.dart';
 import '../widgets/cancel_section.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key});
@@ -81,7 +82,7 @@ class _TabBody extends StatelessWidget {
               ? LayoutBuilder(
                   builder: (context, c) => SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: Icons.event_note, title: l10n.noBookings)),
+                    child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: LucideIcons.calendarDays, title: l10n.noBookings)),
                   ),
                 )
               : NotificationListener<ScrollNotification>(

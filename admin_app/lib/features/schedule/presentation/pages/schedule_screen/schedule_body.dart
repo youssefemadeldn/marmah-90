@@ -5,6 +5,7 @@ import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../domain/entities/schedule_slot.dart';
 import '../../../../../core/widgets/empty_state_widget.dart';
 import 'schedule_slot_card.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScheduleBody extends StatelessWidget {
   final List<ScheduleSlot> slots;
@@ -23,7 +24,7 @@ class ScheduleBody extends StatelessWidget {
                 child: SizedBox(
                   height: constraints.maxHeight,
                   child: EmptyStateWidget(
-                    icon: Icons.event_busy,
+                    icon: LucideIcons.calendarX,
                     title: context.l10n.noSlots,
                     subtitle: context.l10n.noSlotsHint,
                   ),

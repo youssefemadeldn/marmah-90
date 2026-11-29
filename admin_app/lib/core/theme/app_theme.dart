@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 import 'app_text_styles.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AppTheme {
   const AppTheme._();
@@ -34,6 +35,10 @@ class AppTheme {
         bodySmall: AppTextStyles.bodySmall,
         labelLarge: AppTextStyles.labelLarge,
         labelSmall: AppTextStyles.labelSmall,
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(LucideIcons.arrowLeftDir),
+        closeButtonIconBuilder: (_) => const Icon(LucideIcons.x),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,

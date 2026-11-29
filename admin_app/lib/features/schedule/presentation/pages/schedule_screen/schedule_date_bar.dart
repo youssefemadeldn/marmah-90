@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/theme/app_text_styles.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ScheduleDateBar extends StatelessWidget {
   final DateTime date;
@@ -27,7 +28,7 @@ class ScheduleDateBar extends StatelessWidget {
       child: Row(
         children: [
           IconButton(
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(LucideIcons.chevronLeftDir),
             style: IconButton.styleFrom(iconSize: 28.w),
             onPressed: () => onChanged(date.subtract(const Duration(days: 1))),
           ),
@@ -38,7 +39,7 @@ class ScheduleDateBar extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(LucideIcons.chevronRightDir),
             style: IconButton.styleFrom(iconSize: 28.w),
             onPressed: () => onChanged(date.add(const Duration(days: 1))),
           ),

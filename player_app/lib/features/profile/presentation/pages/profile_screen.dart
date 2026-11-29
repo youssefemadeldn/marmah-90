@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/error_state_widget.dart';
 import '../cubit/profile_cubit/profile_cubit.dart';
 import '../../../../core/widgets/loading_button.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -126,7 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             SizedBox(height: AppSpacing.v32),
                             OutlinedButton.icon(
                               onPressed: _logout,
-                              icon: const Icon(Icons.logout, color: AppColors.error),
+                              icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                               label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
                             ),
                           ],

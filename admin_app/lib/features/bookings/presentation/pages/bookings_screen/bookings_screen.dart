@@ -14,6 +14,7 @@ import '../../cubit/bookings_list_cubit/bookings_list_cubit.dart';
 import '../../cubit/bookings_list_cubit/bookings_list_state.dart';
 import 'booking_card.dart';
 import 'bookings_filters.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key});
@@ -95,7 +96,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   BookingsListInitial() || BookingsListLoading() => const AppLoadingIndicator(),
                   BookingsListError(:final message) => ErrorStateWidget(message: message, onRetry: cubit.load),
                   BookingsListLoaded(:final items) when items.isEmpty =>
-                    EmptyStateWidget(icon: Icons.event_note, title: l10n.noBookings),
+                    EmptyStateWidget(icon: LucideIcons.calendarDays, title: l10n.noBookings),
                   BookingsListLoaded(:final items, :final loadingMore) => RefreshIndicator(
                       onRefresh: cubit.load,
                       child: ListView.separated(

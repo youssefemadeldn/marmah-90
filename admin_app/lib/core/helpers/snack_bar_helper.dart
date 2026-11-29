@@ -4,16 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 @lazySingleton
 class SnackBarHelper {
   final GlobalKey<NavigatorState> _navigatorKey;
   SnackBarHelper(this._navigatorKey);
 
-  void showSuccess(String message) => _show(message, AppColors.primaryDark, Icons.check_circle_outline);
-  void showError(String message) => _show(message, const Color(0xFFB91C1C), Icons.error_outline);
-  void showInfo(String message) => _show(message, AppColors.cardBackground, Icons.info_outline);
-  void showWarning(String message) => _show(message, const Color(0xFFB45309), Icons.warning_amber_rounded);
+  void showSuccess(String message) => _show(message, AppColors.primaryDark, LucideIcons.circleCheck);
+  void showError(String message) => _show(message, const Color(0xFFB91C1C), LucideIcons.circleAlert);
+  void showInfo(String message) => _show(message, AppColors.cardBackground, LucideIcons.info);
+  void showWarning(String message) => _show(message, const Color(0xFFB45309), LucideIcons.triangleAlert);
 
   void _show(String message, Color color, IconData icon) {
     final context = _navigatorKey.currentContext;

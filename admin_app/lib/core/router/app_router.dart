@@ -30,6 +30,7 @@ import 'app_routes.dart';
 import 'args/add_booking_args.dart';
 import 'args/cancel_booking_args.dart';
 import 'args/slot_editor_args.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AppRouter {
   const AppRouter._();
@@ -153,5 +154,5 @@ class _UnknownScreen extends StatelessWidget {
   const _UnknownScreen();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(body: Center(child: Icon(Icons.error_outline)));
+  Widget build(BuildContext context) => const Scaffold(body: Center(child: Icon(LucideIcons.circleAlert)));
 }

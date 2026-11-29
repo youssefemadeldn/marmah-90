@@ -12,6 +12,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../cubit/session_cubit/session_cubit.dart';
 import '../cubit/session_cubit/session_state.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -56,7 +57,7 @@ class AccountScreen extends StatelessWidget {
               SizedBox(height: AppSpacing.v32),
               OutlinedButton.icon(
                 onPressed: () => _confirmLogout(context),
-                icon: const Icon(Icons.logout, color: AppColors.error),
+                icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                 label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
               ),
             ],

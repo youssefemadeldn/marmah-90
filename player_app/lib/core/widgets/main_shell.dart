@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n_extension.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class MainShell extends StatelessWidget {
   final StatefulNavigationShell shell;
@@ -18,9 +19,9 @@ class MainShell extends StatelessWidget {
           selectedIndex: shell.currentIndex,
           onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
           destinations: [
-            NavigationDestination(icon: const Icon(Icons.sports_soccer), label: l10n.tabHome),
-            NavigationDestination(icon: const Icon(Icons.event_note), label: l10n.tabMyBookings),
-            NavigationDestination(icon: const Icon(Icons.person_outline), label: l10n.tabProfile),
+            NavigationDestination(icon: const Icon(LucideIcons.goal), label: l10n.tabHome),
+            NavigationDestination(icon: const Icon(LucideIcons.calendarDays), label: l10n.tabMyBookings),
+            NavigationDestination(icon: const Icon(LucideIcons.user), label: l10n.tabProfile),
           ],
         ),
       ),
