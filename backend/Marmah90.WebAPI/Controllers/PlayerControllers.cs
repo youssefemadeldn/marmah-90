@@ -65,6 +65,10 @@ public class NotificationsController(INotificationService notificationService) :
     public async Task<IActionResult> MarkAllRead()
         => new ResultActionResult(await notificationService.MarkAllReadAsync(User.GetUserId()));
 
+    [HttpPost("test")]
+    public async Task<IActionResult> SendTest()
+        => new ResultActionResult<PushTestResultDto>(await notificationService.SendTestAsync(User.GetUserId()));
+
     [HttpGet("settings")]
     public async Task<IActionResult> GetSettings()
         => new ResultActionResult<NotificationSettingsDto>(await notificationService.GetSettingsAsync(User.GetUserId()));

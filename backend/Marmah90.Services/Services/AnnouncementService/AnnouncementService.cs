@@ -1,3 +1,5 @@
+using Marmah90.Repository.Specifications.TokenSpecifications;
+using Marmah90.Services.Services.BookingService;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
 using Marmah90.Repository.Interfaces;
@@ -167,19 +169,20 @@ public class AnnouncementService(
         var tokens = groups.SelectMany(g => g.Tokens).Distinct().ToList();
 
         var invalid = new HashSet<string>();
-        var failedBatches = 0;
+        var failedDevices = 0;
         foreach (var group in groups)
         foreach (var batch in group.Tokens.Chunk(PushBatchSize))
         {
             try
             {
-                var bad = await pushSender.SendAsync(batch, group.Text.Title, group.Text.Body,
+                var result = await pushSender.SendAsync(batch, group.Text.Title, group.Text.Body,
                     new Dictionary<string, string> { ["type"] = "announcement", ["announcementId"] = a.Id.ToString() }, ct);
-                foreach (var t in bad) invalid.Add(t);
+                foreach (var t in result.Invalid) invalid.Add(t);
+                failedDevices += result.Failed;
             }
             catch (Exception ex)
             {
-                failedBatches += batch.Length;
+                failedDevices += batch.Length;
                 logger.LogWarning(ex, "Push batch failed for announcement {Id}", a.Id);
             }
         }
@@ -193,7 +196,7 @@ public class AnnouncementService(
         }
 
         a.RecipientCount = users.Count;
-        a.FailedCount = invalid.Count + failedBatches;
+        a.FailedCount = failedDevices;
         a.DeliveredCount = tokens.Count - a.FailedCount;
         a.Status = AnnouncementStatus.Sent;
         a.SentAt = clock.UtcNow;
@@ -203,9 +206,28 @@ public class AnnouncementService(
     }
 }
 
-public class NotificationService(IUnitOfWork unitOfWork, IClock clock, IStringLocalizer<SharedResource> localizer)
+public class NotificationService(IUnitOfWork unitOfWork, IClock clock, IStringLocalizer<SharedResource> localizer, IPushSender pushSender)
     : INotificationService
 {
+    public async Task<ServiceResult<PushTestResultDto>> SendTestAsync(Guid userId)
+    {
+        var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdAsync(userId);
+        var arabic = user?.PreferredLanguage == AppLanguage.Ar;
+        var devices = await unitOfWork.Repository<DeviceToken, Guid>().ListAllWithSpecAsync(new DeviceTokenWithSpecs(userId));
+        if (devices.Count == 0)
+            return ServiceResult<PushTestResultDto>.Ok(new PushTestResultDto { Devices = 0, Delivered = 0, Failed = 0 });
+
+        var result = await pushSender.SendAsync(devices.Select(d => d.FcmToken).ToList(),
+            arabic ? "إشعار تجريبي" : "Test notification",
+            arabic ? "لو وصلك هذا الإشعار فالإشعارات تعمل." : "If you can read this, notifications work.",
+            new Dictionary<string, string> { ["type"] = "test" });
+        await PushCleanup.DeleteInvalidAsync(unitOfWork, devices, result.Invalid);
+        return ServiceResult<PushTestResultDto>.Ok(new PushTestResultDto
+        {
+            Devices = devices.Count, Delivered = devices.Count - result.Failed, Failed = result.Failed,
+        });
+    }
+
     public async Task<ServiceResult<PaginatedResultDto<NotificationDto>>> ListAsync(Guid userId, PaginationSpecification paging)
     {
         var repo = unitOfWork.Repository<UserNotification, Guid>();

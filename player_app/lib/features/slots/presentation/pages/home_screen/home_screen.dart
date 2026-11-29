@@ -6,6 +6,7 @@ import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/bottom_sheet_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/push/push_service.dart';
 import '../../../../../core/router/app_routes.dart';
@@ -35,7 +36,24 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     context.read<SlotsCubit>().load();
-    getIt<PushService>().syncIfGranted();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pushSetup());
+  }
+
+  /// First launch after login: explain, then ask. Already allowed: just re-register the token.
+  Future<void> _pushSetup() async {
+    final push = getIt<PushService>();
+    final status = await push.permission();
+    if (status == PushPermission.granted) return push.syncIfGranted();
+    if (status != PushPermission.notAsked || await push.wasPrompted() || !mounted) return;
+    final l10n = context.l10n;
+    await push.markPrompted();
+    final ok = await getIt<DialogHelper>().showConfirmDialog(
+      title: l10n.pushPromptTitle,
+      message: l10n.pushPromptMessage,
+      confirmLabel: l10n.pushPromptAllow,
+      cancelLabel: l10n.pushPromptLater,
+    );
+    if (ok) await push.requestAndRegister();
   }
 
   void _openSheet(Slot slot, DateTime date) {

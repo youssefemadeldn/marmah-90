@@ -152,4 +152,22 @@ class AppStrings {
   String get notifTypeAnnouncements => 'notifTypeAnnouncements'.tr();
   String get notifTypeOffers => 'notifTypeOffers'.tr();
   String get notifTypeScheduleChanges => 'notifTypeScheduleChanges'.tr();
+  String get pushPromptTitle => 'pushPromptTitle'.tr();
+  String get pushPromptMessage => 'pushPromptMessage'.tr();
+  String get pushPromptAllow => 'pushPromptAllow'.tr();
+  String get pushPromptLater => 'pushPromptLater'.tr();
+  String get pushDiagnostics => 'pushDiagnostics'.tr();
+  String get pushPermissionLabel => 'pushPermissionLabel'.tr();
+  String get pushRegisteredLabel => 'pushRegisteredLabel'.tr();
+  String get pushStatusAllowed => 'pushStatusAllowed'.tr();
+  String get pushStatusBlocked => 'pushStatusBlocked'.tr();
+  String get pushStatusNotAsked => 'pushStatusNotAsked'.tr();
+  String get pushStatusUnavailable => 'pushStatusUnavailable'.tr();
+  String get pushEnable => 'pushEnable'.tr();
+  String get pushOpenSettings => 'pushOpenSettings'.tr();
+  String get pushSendTest => 'pushSendTest'.tr();
+  String get pushTestSent => 'pushTestSent'.tr();
+  String get pushTestNoDevice => 'pushTestNoDevice'.tr();
+  String get pushTestFailed => 'pushTestFailed'.tr();
+  String get pushTestError => 'pushTestError'.tr();
 }

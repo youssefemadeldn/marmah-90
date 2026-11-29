@@ -62,6 +62,13 @@ public class NotificationSettingsDto
     public required bool ScheduleChanges { get; init; }
 }
 
+public class PushTestResultDto
+{
+    public required int Devices { get; init; }
+    public required int Delivered { get; init; }
+    public required int Failed { get; init; }
+}
+
 public class UnreadCountDto
 {
     public required int Unread { get; init; }

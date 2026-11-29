@@ -70,13 +70,13 @@ public class BookingMaintenanceService(
                 var arabic = booking.User?.PreferredLanguage == AppLanguage.Ar;
                 var local = Helper.PitchClock.ToLocal(booking.Slot.StartsAt, Helper.PitchClock.Zone(settings));
                 var time = local.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
-                var invalid = await pushSender.SendAsync(
+                var pushResult = await pushSender.SendAsync(
                     userDevices.Select(d => d.FcmToken).ToList(),
                     arabic ? "تذكير بالحجز" : "Booking reminder",
                     arabic ? $"حجزك يبدأ الساعة {time}." : $"Your booking starts at {time}.",
                     new Dictionary<string, string> { ["bookingId"] = booking.Id.ToString(), ["type"] = "reminder" });
 
-                invalidAll.AddRange(invalid);
+                invalidAll.AddRange(pushResult.Invalid);
                 booking.ReminderSentAt = now;
                 sent++;
             }

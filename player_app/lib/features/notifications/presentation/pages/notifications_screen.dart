@@ -7,6 +7,8 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/format_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/push/push_service.dart';
+import '../../data/notifications_repository.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
@@ -76,6 +78,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsetsDirectional.all(AppSpacing.s16),
                     children: [
+                      const _Diagnostics(),
+                      SizedBox(height: AppSpacing.v16),
                       if (s != null) ...[
                         Text(l10n.notificationsSettings, style: AppTextStyles.labelLarge),
                         SwitchListTile(
@@ -140,6 +144,133 @@ class _Tile extends StatelessWidget {
           ],
         ),
         trailing: item.isRead ? null : const Icon(LucideIcons.circle, size: 10, color: AppColors.primary),
+      ),
+    );
+  }
+}
+
+class _Diagnostics extends StatefulWidget {
+  const _Diagnostics();
+
+  @override
+  State<_Diagnostics> createState() => _DiagnosticsState();
+}
+
+class _DiagnosticsState extends State<_Diagnostics> with WidgetsBindingObserver {
+  PushPermission? _permission;
+  bool _registered = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Coming back from the system settings: re-check and register if it is now allowed.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh(register: true);
+  }
+
+  Future<void> _refresh({bool register = false}) async {
+    final push = getIt<PushService>();
+    final p = await push.permission();
+    if (register && p == PushPermission.granted) await push.syncIfGranted();
+    final r = await push.isRegistered();
+    if (!mounted) return;
+    setState(() {
+      _permission = p;
+      _registered = r;
+    });
+  }
+
+  Future<void> _enable() async {
+    final push = getIt<PushService>();
+    setState(() => _busy = true);
+    if (_permission == PushPermission.denied) {
+      await push.openSystemSettings();
+    } else {
+      await push.requestAndRegister();
+    }
+    await _refresh();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _test() async {
+    final l10n = context.l10n;
+    final snack = getIt<SnackBarHelper>();
+    setState(() => _busy = true);
+    final result = await getIt<NotificationsRepository>().sendTest();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    result.fold(
+      (_) => snack.showError(l10n.pushTestError),
+      (r) {
+        if (r.$1 == 0) {
+          snack.showWarning(l10n.pushTestNoDevice);
+        } else if (r.$2 == 0) {
+          snack.showError(l10n.pushTestFailed);
+        } else {
+          snack.showSuccess(l10n.pushTestSent);
+        }
+      },
+    );
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final p = _permission;
+    if (p == null) return const SizedBox.shrink();
+    final permissionText = switch (p) {
+      PushPermission.granted => l10n.pushStatusAllowed,
+      PushPermission.denied => l10n.pushStatusBlocked,
+      PushPermission.notAsked => l10n.pushStatusNotAsked,
+      PushPermission.unavailable => l10n.pushStatusUnavailable,
+    };
+    final ok = p == PushPermission.granted && _registered;
+    return Card(
+      child: Padding(
+        padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(ok ? LucideIcons.circleCheck : LucideIcons.triangleAlert, color: ok ? AppColors.primary : AppColors.warning, size: 20),
+                SizedBox(width: AppSpacing.s8),
+                Expanded(child: Text(l10n.pushDiagnostics, style: AppTextStyles.titleMedium)),
+              ],
+            ),
+            SizedBox(height: AppSpacing.v8),
+            Text('${l10n.pushPermissionLabel}: $permissionText', style: AppTextStyles.bodyMedium),
+            Text('${l10n.pushRegisteredLabel}: ${_registered ? l10n.yes : l10n.no}', style: AppTextStyles.bodyMedium),
+            if (p == PushPermission.notAsked || p == PushPermission.denied) ...[
+              SizedBox(height: AppSpacing.v8),
+              ElevatedButton(
+                onPressed: _busy ? null : _enable,
+                child: Text(p == PushPermission.denied ? l10n.pushOpenSettings : l10n.pushEnable),
+              ),
+            ],
+            if (p == PushPermission.granted) ...[
+              SizedBox(height: AppSpacing.v8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _test,
+                icon: const Icon(LucideIcons.send),
+                label: Text(l10n.pushSendTest),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

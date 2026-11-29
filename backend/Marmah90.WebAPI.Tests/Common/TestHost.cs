@@ -37,11 +37,11 @@ public class FakePushSender : IPushSender
 {
     public List<(IReadOnlyCollection<string> Tokens, string Title)> Sent { get; } = [];
 
-    public Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+    public Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
         Sent.Add((fcmTokens, title));
-        return Task.FromResult<IReadOnlyList<string>>([]);
+        return Task.FromResult(PushResult.Empty);
     }
 }
 

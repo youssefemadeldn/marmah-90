@@ -9,11 +9,11 @@ namespace Marmah90.Services.Infrastructure;
 
 public class NoOpPushSender(ILogger<NoOpPushSender> logger) : IPushSender
 {
-    public Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+    public Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
         logger.LogWarning("Firebase is not configured, push to {Count} device(s) skipped", fcmTokens.Count);
-        return Task.FromResult<IReadOnlyList<string>>([]);
+        return Task.FromResult(new PushResult([], fcmTokens.Count));
     }
 }
 
@@ -34,14 +34,14 @@ public class FcmPushSender : IPushSender
         _messaging = FirebaseMessaging.GetMessaging(app);
     }
 
-    public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+    public async Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
-        if (fcmTokens.Count == 0) return [];
+        if (fcmTokens.Count == 0) return PushResult.Empty;
 
         var message = new MulticastMessage
         {
-            Fids = fcmTokens.ToList(),
+            Tokens = fcmTokens.ToList(),
             Notification = new Notification { Title = title, Body = body },
             Data = data.ToDictionary(x => x.Key, x => x.Value),
         };
@@ -52,11 +52,15 @@ public class FcmPushSender : IPushSender
         for (var i = 0; i < response.Responses.Count; i++)
         {
             var error = response.Responses[i].Exception;
-            if (error?.MessagingErrorCode is MessagingErrorCode.Unregistered or MessagingErrorCode.InvalidArgument)
-                invalid.Add(tokens[i]);
+            if (error is null) continue;
+            var code = error.MessagingErrorCode;
+            _logger.LogWarning("Push to a device failed: {Code} {Message}", code, error.Message);
+            // Only a token FCM says is no longer registered is safe to delete.
+            // InvalidArgument can also mean a bad request, so it never deletes a token.
+            if (code == MessagingErrorCode.Unregistered) invalid.Add(tokens[i]);
         }
 
         _logger.LogInformation("Push sent: {Success} ok, {Failure} failed", response.SuccessCount, response.FailureCount);
-        return invalid;
+        return new PushResult(invalid, response.FailureCount);
     }
 }
