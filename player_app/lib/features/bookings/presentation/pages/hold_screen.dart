@@ -8,7 +8,6 @@ import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/format_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
-import '../../../../core/push/push_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/router/args/hold_args.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -40,7 +39,8 @@ class _HoldView extends StatelessWidget {
     switch (state.phase) {
       case HoldPhase.confirmed:
         getIt<SnackBarHelper>().showSuccess(l10n.bookingConfirmedMsg);
-        getIt<PushService>().requestAndRegister();
+        // Notification permission is asked once at first home open. To also ask after a booking,
+        // call getIt<PushService>().requestAndRegister() here (not awaited).
         context.go(AppRoutes.myBookings);
       case HoldPhase.cancelled:
         getIt<SnackBarHelper>().showInfo(l10n.holdCancelled);
