@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Marmah90.WebAPI.Helpers;
 
 // Real data the app needs in every environment: the single settings row and the admin accounts.
-// Admin accounts get no password. Each admin sets one through the forgot-password flow.
+// Admin accounts get no password unless SeedAdmins:N:Password is set (one-time initial password).
+// Otherwise each admin sets one through the forgot-password flow.
 public static class BootstrapSeeder
 {
     public static async Task SeedAsync(IServiceProvider services, IConfiguration configuration, ILogger logger, bool isDevelopment = false)
@@ -28,7 +29,22 @@ public static class BootstrapSeeder
 
         foreach (var admin in admins.Where(a => !string.IsNullOrWhiteSpace(a.Email)))
         {
-            if (await userManager.FindByEmailAsync(admin.Email) is not null) continue;
+            var hasPassword = !string.IsNullOrWhiteSpace(admin.Password);
+            var existing = await userManager.FindByEmailAsync(admin.Email);
+
+            if (existing is not null)
+            {
+                // One-time initial password: only for an admin that has no password yet. Never overwrites a password.
+                // Set SeedAdmins__N__Password, start once, then remove the variable.
+                if (hasPassword && !await userManager.HasPasswordAsync(existing))
+                {
+                    var add = await userManager.AddPasswordAsync(existing, admin.Password!);
+                    if (add.Succeeded) logger.LogInformation("Initial password set for admin {Name}", admin.FullName);
+                    else logger.LogError("Could not set initial password for admin {Name}: {Errors}", admin.FullName,
+                        string.Join(", ", add.Errors.Select(e => e.Code)));
+                }
+                continue;
+            }
 
             var user = new AppUser
             {
@@ -42,10 +58,8 @@ public static class BootstrapSeeder
                 PreferredLanguage = AppLanguage.Ar,
             };
 
-            // Development only: lets the first run work before email (Resend) is set up.
-            // Production admins always set their password through forgot-password.
-            var result = isDevelopment && !string.IsNullOrWhiteSpace(admin.Password)
-                ? await userManager.CreateAsync(user, admin.Password)
+            var result = hasPassword
+                ? await userManager.CreateAsync(user, admin.Password!)
                 : await userManager.CreateAsync(user);
 
             if (!result.Succeeded)
