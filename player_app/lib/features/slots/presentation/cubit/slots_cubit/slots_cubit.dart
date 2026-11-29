@@ -1,0 +1,52 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:injectable/injectable.dart';
+
+import '../../../../../core/network/failure_messages.dart' as core;
+import '../../../domain/repositories/slots_repository.dart';
+import 'slots_state.dart';
+
+@injectable
+class SlotsCubit extends Cubit<SlotsState> {
+  final SlotsRepository _repository;
+  SlotsCubit(this._repository) : super(const SlotsInitial());
+
+  Future<void> load({DateTime? keepSelected}) async {
+    emit(const SlotsLoading());
+    final calendar = await _repository.getCalendar();
+    await calendar.fold(
+      (failure) async => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
+      (pitch) async {
+        final from = pitch.today;
+        final to = from.add(Duration(days: pitch.dayCount - 1));
+        final days = await _repository.getDays(from, to);
+        await days.fold(
+          (failure) async => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
+          (list) async {
+            final selected = keepSelected != null && !keepSelected.isBefore(from) && !keepSelected.isAfter(to) ? keepSelected : from;
+            final slots = await _repository.getSlots(selected);
+            slots.fold(
+              (failure) => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
+              (s) => emit(SlotsLoaded(days: list, selected: selected, slots: s)),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> select(DateTime date) async {
+    final current = state;
+    if (current is! SlotsLoaded) return;
+    emit(SlotsLoaded(days: current.days, selected: date, slots: current.slots, refreshingSlots: true));
+    final result = await _repository.getSlots(date);
+    result.fold(
+      (failure) => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
+      (slots) => emit(SlotsLoaded(days: current.days, selected: date, slots: slots)),
+    );
+  }
+
+  Future<void> refresh() {
+    final current = state;
+    return load(keepSelected: current is SlotsLoaded ? current.selected : null);
+  }
+}

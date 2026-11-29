@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="SLOT_NOT_AVAILABLE" xml:space="preserve"><value>هذا الموعد لم يعد متاحاً.</value></data>
+  <data name="HOLD_EXPIRED" xml:space="preserve"><value>انتهت مهلة الحجز المؤقت. اختر الموعد مرة أخرى.</value></data>
+  <data name="ACTIVE_HOLD_EXISTS" xml:space="preserve"><value>لديك موعد محجوز مؤقتاً بالفعل. أكده أو ألغه أولاً.</value></data>
+  <data name="BOOKING_LIMIT_REACHED" xml:space="preserve"><value>وصلت للحد الأقصى من الحجوزات القادمة.</value></data>
+  <data name="BOOKING_WINDOW_EXCEEDED" xml:space="preserve"><value>هذا التاريخ بعيد جداً للحجز.</value></data>
+  <data name="CANCEL_WINDOW_CLOSED" xml:space="preserve"><value>انتهى وقت الإلغاء. تواصل مع الإدارة.</value></data>
+  <data name="BOOKING_NOT_CANCELLABLE" xml:space="preserve"><value>لا يمكن إلغاء هذا الحجز.</value></data>
+  <data name="USER_BLOCKED" xml:space="preserve"><value>حسابك محظور. تواصل مع الإدارة.</value></data>
+  <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>هذا الموعد عليه حجز. ألغِ الحجز أولاً.</value></data>
+  <data name="SLOT_OVERLAP" xml:space="preserve"><value>هذا الوقت يتداخل مع موعد آخر.</value></data>
+  <data name="NOT_FOUND" xml:space="preserve"><value>غير موجود.</value></data>
+  <data name="VALIDATION_FAILED" xml:space="preserve"><value>بعض الحقول غير صحيحة.</value></data>
+  <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve"><value>البريد الإلكتروني أو كلمة المرور غير صحيحة.</value></data>
+  <data name="AUTH_ACCOUNT_LOCKED" xml:space="preserve"><value>محاولات فاشلة كثيرة. حاول بعد 15 دقيقة.</value></data>
+  <data name="AUTH_EMAIL_EXISTS" xml:space="preserve"><value>هذا البريد الإلكتروني مسجل بالفعل.</value></data>
+  <data name="AUTH_REGISTER_FAILED" xml:space="preserve"><value>تعذر إنشاء الحساب.</value></data>
+  <data name="AUTH_INVALID_REFRESH_TOKEN" xml:space="preserve"><value>انتهت الجلسة. سجل الدخول مرة أخرى.</value></data>
+  <data name="AUTH_INVALID_RESET_TOKEN" xml:space="preserve"><value>رابط إعادة التعيين غير صالح أو منتهي.</value></data>
+  <data name="SERVER_ERROR" xml:space="preserve"><value>حدث خطأ. حاول مرة أخرى.</value></data>
+  <data name="Validation.Required" xml:space="preserve"><value>هذا الحقل مطلوب.</value></data>
+  <data name="Validation.TooLong" xml:space="preserve"><value>هذه القيمة طويلة جداً.</value></data>
+  <data name="Validation.Email" xml:space="preserve"><value>أدخل بريداً إلكترونياً صحيحاً.</value></data>
+  <data name="Validation.Phone" xml:space="preserve"><value>أدخل رقم هاتف صحيحاً.</value></data>
+  <data name="Validation.Password" xml:space="preserve"><value>كلمة المرور يجب ألا تقل عن 8 أحرف.</value></data>
+  <data name="Validation.Range" xml:space="preserve"><value>هذه القيمة خارج النطاق المسموح.</value></data>
+  <data name="Validation.Time" xml:space="preserve"><value>استخدم الصيغة HH:mm.</value></data>
+  <data name="Validation.Language" xml:space="preserve"><value>اللغة يجب أن تكون Ar أو En.</value></data>
+  <data name="Validation.Platform" xml:space="preserve"><value>المنصة يجب أن تكون Android أو Ios.</value></data>
+  <data name="Validation.EndAfterStart" xml:space="preserve"><value>وقت النهاية يجب أن يكون بعد وقت البداية.</value></data>
+  <data name="Validation.DateRange" xml:space="preserve"><value>تاريخ النهاية يجب ألا يسبق تاريخ البداية.</value></data>
+</root>

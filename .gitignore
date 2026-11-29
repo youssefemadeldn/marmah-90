@@ -1,0 +1,31 @@
+# build outputs
+bin/
+obj/
+build/
+.dart_tool/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.ipa
+# IDE
+.idea/
+.vs/
+*.iml
+# secrets and local config
+.env
+.env.*
+*.pfx
+*.jks
+*.keystore
+key.properties
+local.properties
+secrets.json
+appsettings.*.local.json
+google-services.json
+GoogleService-Info.plist
+.flutter-plugins
+.flutter-plugins-dependencies
+# misc
+.DS_Store
+*.log

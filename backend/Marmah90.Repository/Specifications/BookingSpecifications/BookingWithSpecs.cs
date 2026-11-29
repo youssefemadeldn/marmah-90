@@ -1,0 +1,100 @@
+using System.Linq.Expressions;
+using Marmah90.Data.Entities;
+using Marmah90.Data.Enums;
+using Marmah90.Repository.Specifications.Paginated;
+
+namespace Marmah90.Repository.Specifications.BookingSpecifications;
+
+public class BookingWithSpecs : BaseSpecification<Booking>
+{
+    // Player: one booking by id, owned by the caller.
+    public BookingWithSpecs(Guid id, Guid ownerUserId)
+        : base(x => x.Id == id && x.UserId == ownerUserId)
+    {
+        AddInclude(x => x.Slot);
+    }
+
+    // Admin or system: one booking by id.
+    public BookingWithSpecs(Guid id) : base(x => x.Id == id)
+    {
+        AddInclude(x => x.Slot);
+    }
+
+    // Player: own bookings, upcoming or past, paged.
+    public BookingWithSpecs(Guid ownerUserId, bool upcoming, DateTime nowUtc, PaginationSpecification paging)
+        : base(BuildOwnPredicate(ownerUserId, upcoming, nowUtc))
+    {
+        AddInclude(x => x.Slot);
+        if (upcoming) ApplyOrderBy(x => x.Slot.StartsAt); else ApplyOrderByDescending(x => x.Slot.StartsAt);
+        ApplyPaging(paging.Skip, paging.PageSize);
+    }
+
+    // Admin: filtered, searchable list.
+    public BookingWithSpecs(DateOnly? businessDate, string? status, string? search, DateTime nowUtc, PaginationSpecification paging)
+        : base(BuildAdminPredicate(businessDate, status, search, nowUtc))
+    {
+        AddInclude(x => x.Slot);
+        ApplyOrderByDescending(x => x.Slot.StartsAt);
+        ApplyPaging(paging.Skip, paging.PageSize);
+    }
+
+    private BookingWithSpecs(Expression<Func<Booking, bool>> criteria, bool includeUser = false) : base(criteria)
+    {
+        AddInclude(x => x.Slot);
+        if (includeUser) AddInclude(x => x.User!);
+    }
+
+    // Confirmed bookings of the given players (for the admin user list count).
+    public static BookingWithSpecs ConfirmedOfUsers(IReadOnlyCollection<Guid> userIds)
+        => new(x => x.Status == BookingStatus.Confirmed && x.UserId != null && userIds.Contains(x.UserId.Value));
+
+    // Held bookings whose timer ran out.
+    public static BookingWithSpecs ExpiredHolds(DateTime nowUtc)
+        => new(x => x.Status == BookingStatus.Held && x.HoldExpiresAt != null && x.HoldExpiresAt <= nowUtc);
+
+    // Held bookings for one slot (to clear stale ones before a new hold).
+    public static BookingWithSpecs HeldForSlot(Guid slotId)
+        => new(x => x.SlotId == slotId && x.Status == BookingStatus.Held);
+
+    // Confirmed bookings starting inside the reminder window that have not been reminded yet.
+    public static BookingWithSpecs DueForReminder(DateTime nowUtc, DateTime horizonUtc)
+        => new(x => x.Status == BookingStatus.Confirmed && x.ReminderSentAt == null && x.UserId != null
+                    && x.Slot.StartsAt > nowUtc && x.Slot.StartsAt <= horizonUtc, includeUser: true);
+
+    // Player limit checks.
+    public static BookingWithSpecs ActiveHoldsOf(Guid userId, DateTime nowUtc)
+        => new(x => x.UserId == userId && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc);
+
+    public static BookingWithSpecs UpcomingConfirmedOf(Guid userId, DateTime nowUtc)
+        => new(x => x.UserId == userId && x.Status == BookingStatus.Confirmed && x.Slot.StartsAt > nowUtc);
+
+    // Any booking on this slot that is Held or Confirmed.
+    public static BookingWithSpecs ActiveForSlot(Guid slotId)
+        => new(x => x.SlotId == slotId && (x.Status == BookingStatus.Held || x.Status == BookingStatus.Confirmed));
+
+    private static Expression<Func<Booking, bool>> BuildOwnPredicate(Guid ownerUserId, bool upcoming, DateTime nowUtc)
+        => upcoming
+            ? x => x.UserId == ownerUserId
+                   && (x.Status == BookingStatus.Confirmed || (x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc))
+                   && x.Slot.EndsAt > nowUtc
+            : x => x.UserId == ownerUserId
+                   && !((x.Status == BookingStatus.Confirmed || (x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc))
+                        && x.Slot.EndsAt > nowUtc);
+
+    private static Expression<Func<Booking, bool>> BuildAdminPredicate(
+        DateOnly? businessDate, string? status, string? search, DateTime nowUtc)
+    {
+        var trimmed = search?.Trim();
+        var statusFilter = status?.Trim().ToLowerInvariant();
+        return x =>
+            (businessDate == null || x.Slot.BusinessDate == businessDate)
+            && (string.IsNullOrEmpty(statusFilter)
+                || (statusFilter == "upcoming" && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt > nowUtc)
+                || (statusFilter == "past" && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt <= nowUtc)
+                || (statusFilter == "cancelled" && x.Status == BookingStatus.Cancelled)
+                || (statusFilter == "held" && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc))
+            && (string.IsNullOrEmpty(trimmed)
+                || x.CustomerName.Contains(trimmed)
+                || x.CustomerPhone.Contains(trimmed));
+    }
+}

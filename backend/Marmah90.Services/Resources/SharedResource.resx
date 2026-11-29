@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="SLOT_NOT_AVAILABLE" xml:space="preserve"><value>This slot is no longer available.</value></data>
+  <data name="HOLD_EXPIRED" xml:space="preserve"><value>Your hold expired. Please pick the slot again.</value></data>
+  <data name="ACTIVE_HOLD_EXISTS" xml:space="preserve"><value>You already have a slot on hold. Confirm or cancel it first.</value></data>
+  <data name="BOOKING_LIMIT_REACHED" xml:space="preserve"><value>You reached the limit of upcoming bookings.</value></data>
+  <data name="BOOKING_WINDOW_EXCEEDED" xml:space="preserve"><value>This date is too far ahead to book.</value></data>
+  <data name="CANCEL_WINDOW_CLOSED" xml:space="preserve"><value>The cancel time has passed. Please contact the admin.</value></data>
+  <data name="BOOKING_NOT_CANCELLABLE" xml:space="preserve"><value>This booking cannot be cancelled.</value></data>
+  <data name="USER_BLOCKED" xml:space="preserve"><value>Your account is blocked. Please contact the admin.</value></data>
+  <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>This slot has a booking. Cancel the booking first.</value></data>
+  <data name="SLOT_OVERLAP" xml:space="preserve"><value>This time overlaps another slot.</value></data>
+  <data name="NOT_FOUND" xml:space="preserve"><value>Not found.</value></data>
+  <data name="VALIDATION_FAILED" xml:space="preserve"><value>Some fields are not valid.</value></data>
+  <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve"><value>Wrong email or password.</value></data>
+  <data name="AUTH_ACCOUNT_LOCKED" xml:space="preserve"><value>Too many failed attempts. Try again in 15 minutes.</value></data>
+  <data name="AUTH_EMAIL_EXISTS" xml:space="preserve"><value>This email is already registered.</value></data>
+  <data name="AUTH_REGISTER_FAILED" xml:space="preserve"><value>Could not create the account.</value></data>
+  <data name="AUTH_INVALID_REFRESH_TOKEN" xml:space="preserve"><value>Your session expired. Please log in again.</value></data>
+  <data name="AUTH_INVALID_RESET_TOKEN" xml:space="preserve"><value>This reset link is invalid or expired.</value></data>
+  <data name="SERVER_ERROR" xml:space="preserve"><value>Something went wrong. Please try again.</value></data>
+  <data name="Validation.Required" xml:space="preserve"><value>This field is required.</value></data>
+  <data name="Validation.TooLong" xml:space="preserve"><value>This value is too long.</value></data>
+  <data name="Validation.Email" xml:space="preserve"><value>Enter a valid email address.</value></data>
+  <data name="Validation.Phone" xml:space="preserve"><value>Enter a valid phone number.</value></data>
+  <data name="Validation.Password" xml:space="preserve"><value>Password must be at least 8 characters.</value></data>
+  <data name="Validation.Range" xml:space="preserve"><value>This value is out of the allowed range.</value></data>
+  <data name="Validation.Time" xml:space="preserve"><value>Use the HH:mm format.</value></data>
+  <data name="Validation.Language" xml:space="preserve"><value>Language must be Ar or En.</value></data>
+  <data name="Validation.Platform" xml:space="preserve"><value>Platform must be Android or Ios.</value></data>
+  <data name="Validation.EndAfterStart" xml:space="preserve"><value>End time must be after start time.</value></data>
+  <data name="Validation.DateRange" xml:space="preserve"><value>The end date must not be before the start date.</value></data>
+</root>

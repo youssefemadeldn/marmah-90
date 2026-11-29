@@ -1,0 +1,113 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/helpers/dialog_helper.dart';
+import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/widgets/app_loading_indicator.dart';
+import '../../../../core/widgets/empty_state_widget.dart';
+import '../../../../core/widgets/error_state_widget.dart';
+import '../../domain/repositories/bookings_repository.dart';
+import '../cubit/my_bookings/my_bookings_cubit.dart';
+import '../cubit/my_bookings/my_bookings_state.dart';
+import '../widgets/booking_card.dart';
+import '../widgets/cancel_section.dart';
+
+class MyBookingsScreen extends StatelessWidget {
+  const MyBookingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.tabMyBookings),
+          bottom: TabBar(tabs: [Tab(text: l10n.upcoming), Tab(text: l10n.past)]),
+        ),
+        body: const TabBarView(children: [_BookingsTab(scope: BookingScope.upcoming), _BookingsTab(scope: BookingScope.past)]),
+      ),
+    );
+  }
+}
+
+class _BookingsTab extends StatelessWidget {
+  final BookingScope scope;
+  const _BookingsTab({required this.scope});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => MyBookingsCubit(getIt<BookingsRepository>(), scope)..load(),
+      child: _TabBody(scope: scope),
+    );
+  }
+}
+
+class _TabBody extends StatelessWidget {
+  final BookingScope scope;
+  const _TabBody({required this.scope});
+
+  Future<void> _cancel(BuildContext context, String id) async {
+    final l10n = context.l10n;
+    final cubit = context.read<MyBookingsCubit>();
+    final ok = await getIt<DialogHelper>().showConfirmDialog(
+      title: l10n.cancelBooking,
+      message: l10n.cancelConfirm,
+      confirmLabel: l10n.yes,
+      cancelLabel: l10n.no,
+    );
+    if (!ok) return;
+    final error = await cubit.cancel(id);
+    getIt<SnackBarHelper>().showInfo(error ?? l10n.bookingCancelledMsg);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final cubit = context.read<MyBookingsCubit>();
+    return BlocBuilder<MyBookingsCubit, MyBookingsState>(
+      builder: (context, state) {
+        if (state.status == MyBookingsStatus.loading) return const AppLoadingIndicator();
+        if (state.status == MyBookingsStatus.error) return ErrorStateWidget(message: state.message ?? '', onRetry: cubit.load);
+        return RefreshIndicator(
+          onRefresh: cubit.load,
+          child: state.items.isEmpty
+              ? LayoutBuilder(
+                  builder: (context, c) => SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: Icons.event_note, title: l10n.noBookings)),
+                  ),
+                )
+              : NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    if (n.metrics.pixels >= n.metrics.maxScrollExtent - 200) cubit.loadMore();
+                    return false;
+                  },
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+                    itemCount: state.items.length,
+                    separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v8),
+                    itemBuilder: (_, i) {
+                      final b = state.items[i];
+                      return BookingCard(
+                        booking: b,
+                        onTap: () => context.push(AppRoutes.bookingDetailsPath(b.id)),
+                        footer: scope == BookingScope.upcoming
+                            ? CancelSection(booking: b, contactPhone: state.contactPhone, onCancel: () => _cancel(context, b.id))
+                            : null,
+                      );
+                    },
+                  ),
+                ),
+        );
+      },
+    );
+  }
+}

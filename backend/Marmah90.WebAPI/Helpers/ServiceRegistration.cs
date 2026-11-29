@@ -1,0 +1,59 @@
+using FluentValidation;
+using Marmah90.Repository.Interfaces;
+using Marmah90.Repository.Repositories;
+using Marmah90.Services.Abstractions;
+using Marmah90.Services.BackgroundJobs;
+using Marmah90.Services.Infrastructure;
+using Marmah90.Services.Services.AuthService;
+using Marmah90.Services.Services.BookingService;
+using Marmah90.Services.Services.DeviceService;
+using Marmah90.Services.Services.SettingsService;
+using Marmah90.Services.Services.SlotService;
+using Marmah90.Services.Services.UserService;
+using Marmah90.Services.Validators;
+
+namespace Marmah90.WebAPI.Helpers;
+
+public static class ServiceRegistration
+{
+    public static IServiceCollection AddApplicationServices(this IServiceCollection services, IConfiguration configuration)
+    {
+        // Repository
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped(typeof(IGenericRepository<,>), typeof(GenericRepository<,>));
+
+        // Validation: one assembly scan for every validator
+        services.AddValidatorsFromAssemblyContaining<RegisterDtoValidator>();
+
+        // Feature services
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ISlotService, SlotService>();
+        services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IBookingMaintenanceService, BookingMaintenanceService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+
+        // Infrastructure
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
+        services.Configure<ResendOptions>(configuration.GetSection(ResendOptions.Section));
+        services.Configure<AppLinkOptions>(configuration.GetSection(AppLinkOptions.Section));
+        services.Configure<FirebaseOptions>(configuration.GetSection(FirebaseOptions.Section));
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IJwtTokenService, JwtTokenService>();
+        services.AddHttpClient<IEmailSender, ResendEmailSender>();
+
+        var firebasePath = configuration[$"{FirebaseOptions.Section}:CredentialsPath"];
+        if (!string.IsNullOrWhiteSpace(firebasePath))
+            services.AddSingleton<IPushSender, FcmPushSender>();
+        else
+            services.AddSingleton<IPushSender, NoOpPushSender>();
+
+        // Background jobs
+        services.AddHostedService<HoldExpirationService>();
+        services.AddHostedService<ReminderService>();
+        services.AddHostedService<SlotGenerationService>();
+
+        return services;
+    }
+}

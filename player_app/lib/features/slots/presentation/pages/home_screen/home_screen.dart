@@ -1,0 +1,115 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../core/constants/spacing_constants.dart';
+import '../../../../../core/di/injection_container.dart';
+import '../../../../../core/helpers/bottom_sheet_helper.dart';
+import '../../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../../core/l10n/l10n_extension.dart';
+import '../../../../../core/push/push_service.dart';
+import '../../../../../core/router/app_routes.dart';
+import '../../../../../core/router/args/hold_args.dart';
+import '../../../../../core/widgets/app_loading_indicator.dart';
+import '../../../../../core/widgets/empty_state_widget.dart';
+import '../../../../../core/widgets/error_state_widget.dart';
+import '../../../domain/entities/slot.dart';
+import '../../cubit/hold_cubit/hold_cubit.dart';
+import '../../cubit/hold_cubit/hold_state.dart';
+import '../../cubit/slots_cubit/slots_cubit.dart';
+import '../../cubit/slots_cubit/slots_state.dart';
+import 'home_date_strip.dart';
+import 'slot_card.dart';
+import 'slot_details_sheet.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<SlotsCubit>().load();
+    getIt<PushService>().syncIfGranted();
+  }
+
+  void _openSheet(Slot slot, DateTime date) {
+    BottomSheetHelper.showAppBottomSheet<void>(
+      context,
+      BlocProvider.value(value: context.read<HoldCubit>(), child: SlotDetailsSheet(slot: slot, date: date)),
+    );
+  }
+
+  Future<void> _onHold(HoldState state) async {
+    final slots = context.read<SlotsCubit>();
+    if (state is HoldSuccess || state is HoldError) Navigator.of(context, rootNavigator: true).pop();
+    if (state is HoldSuccess) {
+      final b = state.booking;
+      await context.push<void>(
+        AppRoutes.hold,
+        extra: HoldArgs(bookingId: b.id, holdExpiresAt: b.holdExpiresAt, startsAt: b.startsAt, endsAt: b.endsAt, price: b.price),
+      );
+      if (mounted) await slots.refresh();
+    }
+    if (state is HoldError) {
+      getIt<SnackBarHelper>().showError(state.message);
+      if (state.errorCode == 'SLOT_NOT_AVAILABLE') await slots.refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final cubit = context.read<SlotsCubit>();
+    return BlocListener<HoldCubit, HoldState>(
+      listener: (context, state) => _onHold(state),
+      child: Scaffold(
+        appBar: AppBar(title: Text(l10n.tabHome)),
+        body: SafeArea(
+          child: BlocBuilder<SlotsCubit, SlotsState>(
+            builder: (context, state) => switch (state) {
+              SlotsInitial() || SlotsLoading() => const AppLoadingIndicator(),
+              SlotsError(:final message) => ErrorStateWidget(message: message, onRetry: cubit.refresh),
+              SlotsLoaded() => Column(
+                  children: [
+                    SizedBox(height: AppSpacing.v8),
+                    HomeDateStrip(days: state.days, selected: state.selected, onSelect: cubit.select),
+                    SizedBox(height: AppSpacing.v8),
+                    Expanded(
+                      child: RefreshIndicator(
+                        onRefresh: cubit.refresh,
+                        child: state.slots.isEmpty
+                            ? LayoutBuilder(
+                                builder: (context, c) => SingleChildScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  child: SizedBox(height: c.maxHeight, child: EmptyStateWidget(icon: Icons.event_busy, title: l10n.noSlotsToday)),
+                                ),
+                              )
+                            : ListView.separated(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+                                itemCount: state.slots.length,
+                                separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v8),
+                                itemBuilder: (_, i) {
+                                  final slot = state.slots[i];
+                                  return SlotCard(
+                                    slot: slot,
+                                    onTap: slot.status == SlotStatus.available ? () => _openSheet(slot, state.selected) : null,
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

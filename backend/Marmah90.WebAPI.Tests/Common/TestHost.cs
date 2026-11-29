@@ -1,0 +1,126 @@
+using FluentAssertions;
+using Marmah90.Data.Contexts;
+using Marmah90.Data.Entities;
+using Marmah90.Data.Enums;
+using Marmah90.Services.Abstractions;
+using Marmah90.WebAPI.Extensions;
+using Marmah90.WebAPI.Helpers;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+
+namespace Marmah90.WebAPI.Tests.Common;
+
+public class FakeClock : IClock
+{
+    public DateTime UtcNow { get; set; } = new(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc);
+    public void Advance(TimeSpan by) => UtcNow += by;
+}
+
+public class FakeEmailSender : IEmailSender
+{
+    public List<(string Email, string Link)> Sent { get; } = [];
+
+    public Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic,
+        CancellationToken ct = default)
+    {
+        Sent.Add((toEmail, resetLink));
+        return Task.CompletedTask;
+    }
+}
+
+public class FakePushSender : IPushSender
+{
+    public List<(IReadOnlyCollection<string> Tokens, string Title)> Sent { get; } = [];
+
+    public Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+        IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        Sent.Add((fcmTokens, title));
+        return Task.FromResult<IReadOnlyList<string>>([]);
+    }
+}
+
+// In-memory SQLite keeps the real schema, including the partial unique index on active bookings.
+public sealed class TestHost : IAsyncDisposable
+{
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    public ServiceProvider Root { get; }
+    public FakeClock Clock { get; } = new();
+    public FakeEmailSender Email { get; } = new();
+    public FakePushSender Push { get; } = new();
+
+    public TestHost()
+    {
+        _connection.Open();
+
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Key"] = "test-key-test-key-test-key-test-key-1234",
+            ["AppLinks:PasswordResetUrl"] = "https://example.test/reset",
+        }).Build();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLocalization();
+        services.AddDbContext<Marmah90DbContext>(o => o.UseSqlite(_connection));
+        services.AddApplicationServices(config);
+        services.AddIdentityService(config);
+        services.AddSingleton<IClock>(Clock);
+        services.AddSingleton<IEmailSender>(Email);
+        services.AddSingleton<IPushSender>(Push);
+        Root = services.BuildServiceProvider();
+
+        using var scope = Root.CreateScope();
+        scope.ServiceProvider.GetRequiredService<Marmah90DbContext>().Database.EnsureCreated();
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        db.PitchSettings.Add(new PitchSettings { Id = Guid.NewGuid() });
+        db.SaveChanges();
+    }
+
+    public IServiceScope Scope() => Root.CreateScope();
+
+    public async Task<T> Run<T>(Func<IServiceProvider, Task<T>> action)
+    {
+        await using var scope = Root.CreateAsyncScope();
+        return await action(scope.ServiceProvider);
+    }
+
+    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null)
+    {
+        await using var scope = Root.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(),
+            FullName = name,
+            Email = email ?? $"{Guid.NewGuid():N}@example.test",
+            PhoneNumber = "+201001234567",
+            Role = role,
+        };
+        user.UserName = user.Email;
+        (await userManager.CreateAsync(user, "Passw0rd-ok")).Succeeded.Should().BeTrue();
+        return user;
+    }
+
+    public async Task<List<Slot>> GenerateTodayAsync(int days = 1)
+    {
+        await using var scope = Root.CreateAsyncScope();
+        var slots = scope.ServiceProvider.GetRequiredService<Marmah90.Services.Services.SlotService.ISlotService>();
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var settings = await db.PitchSettings.FirstAsync();
+        var today = Marmah90.Services.Helper.PitchClock.TodayBusinessDate(Clock.UtcNow, settings);
+        await slots.EnsureGeneratedAsync(today, today.AddDays(days - 1));
+        return await db.Slots.OrderBy(s => s.StartsAt).ToListAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Root.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+}

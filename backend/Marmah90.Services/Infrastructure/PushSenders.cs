@@ -1,0 +1,60 @@
+using FirebaseAdmin;
+using FirebaseAdmin.Messaging;
+using Google.Apis.Auth.OAuth2;
+using Marmah90.Services.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace Marmah90.Services.Infrastructure;
+
+public class NoOpPushSender(ILogger<NoOpPushSender> logger) : IPushSender
+{
+    public Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+        IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        logger.LogWarning("Firebase is not configured, push to {Count} device(s) skipped", fcmTokens.Count);
+        return Task.FromResult<IReadOnlyList<string>>([]);
+    }
+}
+
+public class FcmPushSender : IPushSender
+{
+    private readonly FirebaseMessaging _messaging;
+    private readonly ILogger<FcmPushSender> _logger;
+
+    public FcmPushSender(IOptions<FirebaseOptions> options, ILogger<FcmPushSender> logger)
+    {
+        _logger = logger;
+        var app = FirebaseApp.DefaultInstance ?? FirebaseApp.Create(new AppOptions
+        {
+            Credential = CredentialFactory.FromFile<ServiceAccountCredential>(options.Value.CredentialsPath).ToGoogleCredential(),
+        });
+        _messaging = FirebaseMessaging.GetMessaging(app);
+    }
+
+    public async Task<IReadOnlyList<string>> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
+        IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        if (fcmTokens.Count == 0) return [];
+
+        var message = new MulticastMessage
+        {
+            Fids = fcmTokens.ToList(),
+            Notification = new Notification { Title = title, Body = body },
+            Data = data.ToDictionary(x => x.Key, x => x.Value),
+        };
+
+        var response = await _messaging.SendEachForMulticastAsync(message, ct);
+        var invalid = new List<string>();
+        var tokens = fcmTokens.ToList();
+        for (var i = 0; i < response.Responses.Count; i++)
+        {
+            var error = response.Responses[i].Exception;
+            if (error?.MessagingErrorCode is MessagingErrorCode.Unregistered or MessagingErrorCode.InvalidArgument)
+                invalid.Add(tokens[i]);
+        }
+
+        _logger.LogInformation("Push sent: {Success} ok, {Failure} failed", response.SuccessCount, response.FailureCount);
+        return invalid;
+    }
+}

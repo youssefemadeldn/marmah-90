@@ -1,0 +1,140 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/helpers/dialog_helper.dart';
+import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/l10n/locale_cubit.dart';
+import '../../../../core/router/app_routes.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/app_loading_indicator.dart';
+import '../../../../core/widgets/error_state_widget.dart';
+import '../cubit/profile_cubit/profile_cubit.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  bool _filled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<ProfileCubit>().load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _logout() async {
+    final l10n = context.l10n;
+    final cubit = context.read<ProfileCubit>();
+    final ok = await getIt<DialogHelper>().showConfirmDialog(
+      title: l10n.logout,
+      message: l10n.logoutConfirm,
+      confirmLabel: l10n.logout,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+    );
+    if (ok) await cubit.logout();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = context.watch<LocaleCubit>().state.languageCode;
+    return BlocConsumer<ProfileCubit, ProfileState>(
+      listener: (context, state) {
+        if (state.status == ProfileStatus.loggedOut) context.go(AppRoutes.login);
+        if (state.status == ProfileStatus.saved) getIt<SnackBarHelper>().showSuccess(l10n.profileSaved);
+        if (state.message != null && state.status == ProfileStatus.loaded) getIt<SnackBarHelper>().showError(state.message!);
+        final p = state.profile;
+        if (p != null && !_filled) {
+          _name.text = p.fullName;
+          _phone.text = p.phone;
+          _filled = true;
+        }
+      },
+      builder: (context, state) {
+        final p = state.profile;
+        return Scaffold(
+          appBar: AppBar(title: Text(l10n.tabProfile)),
+          body: SafeArea(
+            child: state.status == ProfileStatus.loading
+                ? const AppLoadingIndicator()
+                : p == null
+                    ? ErrorStateWidget(message: state.message ?? '', onRetry: context.read<ProfileCubit>().load)
+                    : Form(
+                        key: _formKey,
+                        child: ListView(
+                          padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+                          children: [
+                            Text(p.email, style: AppTextStyles.bodyMedium),
+                            SizedBox(height: AppSpacing.v16),
+                            TextFormField(
+                              controller: _name,
+                              decoration: InputDecoration(labelText: l10n.fullName),
+                              validator: (v) => (v == null || v.trim().isEmpty) ? l10n.errorRequired : null,
+                            ),
+                            SizedBox(height: AppSpacing.v12),
+                            TextFormField(
+                              controller: _phone,
+                              keyboardType: TextInputType.phone,
+                              decoration: InputDecoration(labelText: l10n.phone),
+                              validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
+                            ),
+                            SizedBox(height: AppSpacing.v16),
+                            ElevatedButton(
+                              onPressed: state.status == ProfileStatus.saving
+                                  ? null
+                                  : () {
+                                      if (_formKey.currentState!.validate()) {
+                                        context.read<ProfileCubit>().save(fullName: _name.text.trim(), phone: _phone.text.trim(), language: locale);
+                                      }
+                                    },
+                              child: Text(l10n.save),
+                            ),
+                            SizedBox(height: AppSpacing.v24),
+                            Text(l10n.language, style: AppTextStyles.labelLarge),
+                            SizedBox(height: AppSpacing.v8),
+                            SegmentedButton<String>(
+                              segments: [
+                                ButtonSegment(value: 'ar', label: Text(l10n.languageArabic)),
+                                ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
+                              ],
+                              selected: {locale},
+                              onSelectionChanged: (s) async {
+                                await context.read<LocaleCubit>().change(s.first);
+                                if (context.mounted) await context.read<ProfileCubit>().saveLanguage(s.first);
+                              },
+                            ),
+                            SizedBox(height: AppSpacing.v32),
+                            OutlinedButton.icon(
+                              onPressed: _logout,
+                              icon: const Icon(Icons.logout, color: AppColors.error),
+                              label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
+                            ),
+                          ],
+                        ),
+                      ),
+          ),
+        );
+      },
+    );
+  }
+}
