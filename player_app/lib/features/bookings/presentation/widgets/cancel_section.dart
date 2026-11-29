@@ -16,7 +16,8 @@ class CancelSection extends StatefulWidget {
   final Booking booking;
   final String? contactPhone;
   final Future<void> Function() onCancel;
-  const CancelSection({super.key, required this.booking, required this.contactPhone, required this.onCancel});
+  final bool cancelling;
+  const CancelSection({super.key, required this.booking, required this.contactPhone, required this.onCancel, this.cancelling = false});
 
   @override
   State<CancelSection> createState() => _CancelSectionState();
@@ -51,9 +52,11 @@ class _CancelSectionState extends State<CancelSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OutlinedButton(
-            onPressed: widget.onCancel,
+            onPressed: widget.cancelling ? null : widget.onCancel,
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.error, side: const BorderSide(color: AppColors.error)),
-            child: Text('${l10n.cancelBooking}  ${FormatHelper.countdown(left)}'),
+            child: widget.cancelling
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.error))
+                : Text('${l10n.cancelBooking}  ${FormatHelper.countdown(left)}'),
           ),
         ],
       );

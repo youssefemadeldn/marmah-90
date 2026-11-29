@@ -1,5 +1,4 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
@@ -9,7 +8,14 @@ class AppTextStyles {
   const AppTextStyles._();
 
   static TextStyle _base(double size, FontWeight weight, Color color) =>
-      GoogleFonts.cairo(fontSize: size.sp, fontWeight: weight, color: color, height: 1.3);
+      TextStyle(
+        fontFamily: 'Cairo',
+        fontSize: size.sp,
+        fontWeight: weight,
+        fontVariations: [FontVariation('wght', weight.value.toDouble())],
+        color: color,
+        height: 1.3,
+      );
 
   static TextStyle get displayLarge => _base(48, AppFontWeight.extraBold, AppColors.textPrimary);
   static TextStyle get displayMedium => _base(36, AppFontWeight.bold, AppColors.textPrimary);

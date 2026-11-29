@@ -47,7 +47,7 @@ class MyApp extends StatelessWidget {
             themeMode: ThemeMode.dark,
             locale: context.locale,
             supportedLocales: context.supportedLocales,
-            localizationsDelegates: context.localizationDelegates,
+            localizationsDelegates: [...context.localizationDelegates, ...GlobalMaterialLocalizations.delegates],
           ),
         ),
       ),

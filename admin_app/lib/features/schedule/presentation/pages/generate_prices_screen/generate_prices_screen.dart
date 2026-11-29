@@ -10,6 +10,7 @@ import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../cubit/schedule_action_cubit/schedule_action_cubit.dart';
 import '../../cubit/schedule_action_cubit/schedule_action_state.dart';
+import '../../../../../core/widgets/loading_button.dart';
 
 class GeneratePricesScreen extends StatefulWidget {
   final DateTime initialDate;
@@ -144,9 +145,10 @@ class _GeneratePricesScreenState extends State<GeneratePricesScreen> {
                   _Tile(label: l10n.toTime, value: _timeText(_toTime), onTap: () => _pickTime(false)),
                 ],
                 SizedBox(height: AppSpacing.v24),
-                ElevatedButton(
-                  onPressed: loading ? null : _submit,
-                  child: Text(_isPrice ? l10n.applyPrices : l10n.generateSlots),
+                LoadingButton(
+                  onPressed: _submit,
+                  loading: loading,
+                  label: _isPrice ? l10n.applyPrices : l10n.generateSlots,
                 ),
               ],
             ),

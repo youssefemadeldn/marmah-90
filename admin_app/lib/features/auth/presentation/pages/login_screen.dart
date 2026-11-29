@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +7,8 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../cubit/login_cubit/login_cubit.dart';
 import '../cubit/login_cubit/login_state.dart';
@@ -59,9 +59,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.sports_soccer, size: 64.w, color: AppColors.primary),
+                      const Center(child: BrandLogo(width: 200)),
                       SizedBox(height: AppSpacing.v12),
-                      Text(l10n.appName, style: AppTextStyles.headlineMedium, textAlign: TextAlign.center),
                       Text(l10n.adminSubtitle, style: AppTextStyles.bodyMedium, textAlign: TextAlign.center),
                       SizedBox(height: AppSpacing.v32),
                       TextFormField(
@@ -87,12 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onFieldSubmitted: (_) => _submit(),
                       ),
                       SizedBox(height: AppSpacing.v24),
-                      ElevatedButton(
-                        onPressed: loading ? null : _submit,
-                        child: loading
-                            ? SizedBox(width: 20.w, height: 20.w, child: const CircularProgressIndicator(strokeWidth: 2))
-                            : Text(l10n.signIn),
-                      ),
+                      LoadingButton(onPressed: _submit, loading: loading, label: l10n.signIn),
                     ],
                   ),
                 ),

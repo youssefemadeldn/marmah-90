@@ -44,10 +44,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             builder: (context, state) => switch (state) {
               SettingsInitial() || SettingsLoading() => const AppLoadingIndicator(),
               SettingsError(:final message) => ErrorStateWidget(message: message, onRetry: context.read<SettingsCubit>().load),
-              SettingsLoaded(:final settings) => SettingsForm(
-                  key: ValueKey(settings),
-                  settings: settings,
-                  onSave: context.read<SettingsSaveCubit>().save,
+              SettingsLoaded(:final settings) => BlocBuilder<SettingsSaveCubit, SettingsSaveState>(
+                  builder: (context, saveState) => SettingsForm(
+                    key: ValueKey(settings),
+                    settings: settings,
+                    saving: saveState is SettingsSaveLoading,
+                    onSave: context.read<SettingsSaveCubit>().save,
+                  ),
                 ),
             },
           ),

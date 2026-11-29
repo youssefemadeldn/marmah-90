@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -10,11 +11,11 @@ import '../storage/secure_storage_helper.dart';
 @lazySingleton
 class LocaleCubit extends Cubit<Locale> {
   final SecureStorageHelper _storage;
-  LocaleCubit(this._storage) : super(const Locale('en'));
+  LocaleCubit(this._storage) : super(const Locale('ar'));
 
   Future<void> load() async {
     final saved = await _storage.getString(kLocaleKey);
-    final code = saved ?? _fromDevice();
+    final code = saved ?? 'ar';
     _apply(code);
   }
 
@@ -24,7 +25,6 @@ class LocaleCubit extends Cubit<Locale> {
     _apply(code);
   }
 
-  String _fromDevice() => PlatformDispatcher.instance.locale.languageCode == 'ar' ? 'ar' : 'en';
 
   void _apply(String code) {
     LocaleHolder.code = code;

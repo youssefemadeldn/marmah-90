@@ -11,6 +11,7 @@ import '../../../../../core/router/args/add_booking_args.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../cubit/booking_action_cubit/booking_action_cubit.dart';
 import '../../cubit/booking_action_cubit/booking_action_state.dart';
+import '../../../../../core/widgets/loading_button.dart';
 
 class AddBookingScreen extends StatefulWidget {
   final AddBookingArgs args;
@@ -81,7 +82,7 @@ class _AddBookingScreenState extends State<AddBookingScreen> {
                     validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
                   ),
                   SizedBox(height: AppSpacing.v24),
-                  ElevatedButton(onPressed: loading ? null : _submit, child: Text(l10n.confirmBooking)),
+                  LoadingButton(onPressed: _submit, loading: loading, label: l10n.confirmBooking),
                 ],
               ),
             ),

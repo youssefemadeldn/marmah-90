@@ -9,6 +9,7 @@ import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/slot.dart';
 import '../../cubit/hold_cubit/hold_cubit.dart';
 import '../../cubit/hold_cubit/hold_state.dart';
+import '../../../../../core/widgets/loading_button.dart';
 
 class SlotDetailsSheet extends StatelessWidget {
   final Slot slot;
@@ -38,9 +39,10 @@ class SlotDetailsSheet extends StatelessWidget {
           ),
           SizedBox(height: AppSpacing.v24),
           BlocBuilder<HoldCubit, HoldState>(
-            builder: (context, state) => ElevatedButton(
-              onPressed: state is HoldLoading ? null : () => context.read<HoldCubit>().hold(slot.id),
-              child: Text(l10n.book),
+            builder: (context, state) => LoadingButton(
+              onPressed: () => context.read<HoldCubit>().hold(slot.id),
+              loading: state is HoldLoading,
+              label: l10n.book,
             ),
           ),
         ],

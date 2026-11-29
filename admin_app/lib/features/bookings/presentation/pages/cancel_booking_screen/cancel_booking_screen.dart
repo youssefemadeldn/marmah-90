@@ -13,6 +13,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../cubit/booking_action_cubit/booking_action_cubit.dart';
 import '../../cubit/booking_action_cubit/booking_action_state.dart';
+import '../../../../../core/widgets/loading_button.dart';
 
 class CancelBookingScreen extends StatefulWidget {
   final CancelBookingArgs args;
@@ -78,10 +79,11 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
                   decoration: InputDecoration(labelText: l10n.reasonOptional),
                 ),
                 SizedBox(height: AppSpacing.v16),
-                ElevatedButton(
+                LoadingButton(
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-                  onPressed: loading ? null : _submit,
-                  child: Text(l10n.cancelBookingYes),
+                  onPressed: _submit,
+                  loading: loading,
+                  label: l10n.cancelBookingYes,
                 ),
               ],
             ),

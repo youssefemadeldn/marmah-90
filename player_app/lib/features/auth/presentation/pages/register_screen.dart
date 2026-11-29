@@ -7,6 +7,8 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/widgets/brand_logo.dart';
+import '../../../../core/widgets/loading_button.dart';
 import '../cubit/register_cubit/register_cubit.dart';
 import '../cubit/register_cubit/register_cubit_state.dart';
 
@@ -62,6 +64,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: ListView(
                 padding: EdgeInsetsDirectional.all(AppSpacing.s24),
                 children: [
+                  const Center(child: BrandLogo(width: 150)),
+                  SizedBox(height: AppSpacing.v24),
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
@@ -91,7 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   SizedBox(height: AppSpacing.v24),
-                  ElevatedButton(onPressed: loading ? null : _submit, child: Text(l10n.createAccount)),
+                  LoadingButton(onPressed: _submit, loading: loading, label: l10n.createAccount),
                 ],
               ),
             ),

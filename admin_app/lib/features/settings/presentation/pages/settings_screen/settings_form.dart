@@ -5,11 +5,13 @@ import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/pitch_settings.dart';
 import 'limit_field.dart';
+import '../../../../../core/widgets/loading_button.dart';
 
 class SettingsForm extends StatefulWidget {
   final PitchSettings settings;
   final ValueChanged<PitchSettings> onSave;
-  const SettingsForm({super.key, required this.settings, required this.onSave});
+  final bool saving;
+  const SettingsForm({super.key, required this.settings, required this.onSave, this.saving = false});
 
   @override
   State<SettingsForm> createState() => _SettingsFormState();
@@ -145,7 +147,7 @@ class _SettingsFormState extends State<SettingsForm> {
           LimitField(label: l10n.limitActiveHolds, enabled: _holdsOn, controller: _holds, onToggle: (v) => setState(() => _holdsOn = v)),
           LimitField(label: l10n.limitUpcoming, enabled: _upcomingOn, controller: _upcoming, onToggle: (v) => setState(() => _upcomingOn = v)),
           SizedBox(height: AppSpacing.v24),
-          ElevatedButton(onPressed: _submit, child: Text(l10n.save)),
+          LoadingButton(onPressed: _submit, loading: widget.saving, label: l10n.save),
         ],
       ),
     );

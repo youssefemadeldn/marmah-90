@@ -16,6 +16,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/repositories/bookings_repository.dart';
 import '../cubit/hold_timer/hold_flow_cubit.dart';
 import '../cubit/hold_timer/hold_flow_state.dart';
+import '../../../../core/widgets/loading_button.dart';
 
 class HoldScreen extends StatelessWidget {
   final HoldArgs args;
@@ -90,9 +91,10 @@ class _HoldView extends StatelessWidget {
                   SizedBox(height: AppSpacing.v8),
                   Text(l10n.cashAtPitch, textAlign: TextAlign.center, style: AppTextStyles.bodySmall),
                   const Spacer(),
-                  ElevatedButton(
+                  LoadingButton(
                     onPressed: state.phase == HoldPhase.holding ? cubit.confirm : null,
-                    child: state.phase == HoldPhase.confirming ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l10n.confirmBooking),
+                    loading: state.phase == HoldPhase.confirming,
+                    label: l10n.confirmBooking,
                   ),
                   SizedBox(height: AppSpacing.v12),
                   OutlinedButton(onPressed: state.phase == HoldPhase.holding ? cubit.cancel : null, child: Text(l10n.releaseSlot)),

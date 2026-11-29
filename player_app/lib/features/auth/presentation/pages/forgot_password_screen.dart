@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../cubit/forgot_cubit/forgot_cubit.dart';
 import '../cubit/forgot_cubit/forgot_cubit_state.dart';
@@ -55,13 +56,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   validator: (v) => (v == null || !v.contains('@')) ? l10n.errorEmail : null,
                 ),
                 SizedBox(height: AppSpacing.v24),
-                ElevatedButton(
-                  onPressed: state is ForgotLoading
-                      ? null
-                      : () {
-                          if (_formKey.currentState!.validate()) context.read<ForgotCubit>().send(_email.text);
-                        },
-                  child: Text(l10n.sendResetLink),
+                LoadingButton(
+                  loading: state is ForgotLoading,
+                  label: l10n.sendResetLink,
+                  onPressed: () {
+                    if (_formKey.currentState!.validate()) context.read<ForgotCubit>().send(_email.text);
+                  },
                 ),
               ],
             ),

@@ -75,7 +75,7 @@ class _View extends StatelessWidget {
                   if (b.cancelReason != null && b.cancelReason!.isNotEmpty) Text(b.cancelReason!, style: AppTextStyles.bodyMedium),
                 ],
                 SizedBox(height: AppSpacing.v24),
-                CancelSection(booking: b, contactPhone: state.contactPhone, onCancel: () => _cancel(context)),
+                CancelSection(booking: b, contactPhone: state.contactPhone, cancelling: state.cancelling, onCancel: () => _cancel(context)),
               ],
             );
           },

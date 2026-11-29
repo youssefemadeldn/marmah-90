@@ -14,6 +14,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/error_state_widget.dart';
 import '../cubit/profile_cubit/profile_cubit.dart';
+import '../../../../core/widgets/loading_button.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -99,15 +100,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
                             ),
                             SizedBox(height: AppSpacing.v16),
-                            ElevatedButton(
-                              onPressed: state.status == ProfileStatus.saving
-                                  ? null
-                                  : () {
-                                      if (_formKey.currentState!.validate()) {
-                                        context.read<ProfileCubit>().save(fullName: _name.text.trim(), phone: _phone.text.trim(), language: locale);
-                                      }
-                                    },
-                              child: Text(l10n.save),
+                            LoadingButton(
+                              loading: state.status == ProfileStatus.saving,
+                              label: l10n.save,
+                              onPressed: () {
+                                if (_formKey.currentState!.validate()) {
+                                  context.read<ProfileCubit>().save(fullName: _name.text.trim(), phone: _phone.text.trim(), language: locale);
+                                }
+                              },
                             ),
                             SizedBox(height: AppSpacing.v24),
                             Text(l10n.language, style: AppTextStyles.labelLarge),
