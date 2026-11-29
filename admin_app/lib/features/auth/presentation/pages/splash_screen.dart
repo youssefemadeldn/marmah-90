@@ -2,6 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/brand_logo.dart';
+
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -101,7 +103,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                     Transform.scale(
                       scale: 0.9 + 0.1 * pop.value.clamp(0.0, 1.2),
-                      child: Image.asset('assets/brand/icon.png', width: 160, height: 160),
+                      child: const BrandTile(size: 160, scaled: false),
                     ),
                   ],
                 ),

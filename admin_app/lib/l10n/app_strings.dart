@@ -108,4 +108,12 @@ class AppStrings {
   String blockUserConfirm(String name) => 'blockUserConfirm'.tr(namedArgs: {'name': name.toString()});
   String unblockUserConfirm(String name) => 'unblockUserConfirm'.tr(namedArgs: {'name': name.toString()});
   String bookingsCount(int count) => 'bookingsCount'.tr(namedArgs: {'count': count.toString()});
+  String get accountRole => 'accountRole'.tr();
+  String get accountVenue => 'accountVenue'.tr();
+  String get accountToday => 'accountToday'.tr();
+  String get accountPlayers => 'accountPlayers'.tr();
+  String get accountAbout => 'accountAbout'.tr();
+  String get accountVersion => 'accountVersion'.tr();
+  String get accountPhone => 'accountPhone'.tr();
+  String get accountHours => 'accountHours'.tr();
 }

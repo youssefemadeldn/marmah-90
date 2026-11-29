@@ -1,7 +1,31 @@
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Marmah 90 brand lockup (kit direction 03). The Arabic lockup is used in Arabic.
+import '../theme/app_colors.dart';
+
+/// The Marmah 90 icon tile with a brand-green border, so the dark tile stays
+/// visible on the dark screen background. The border belongs to the tile, not the "90".
+class BrandTile extends StatelessWidget {
+  final double size;
+  final bool scaled;
+  const BrandTile({super.key, required this.size, this.scaled = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = scaled ? size.w : size;
+    return Container(
+      width: s,
+      height: s,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(s * 0.209),
+        border: Border.all(color: AppColors.primary, width: s * 0.025),
+      ),
+      child: Image.asset('assets/brand/icon.png', width: s, height: s, semanticLabel: 'Marmah 90'),
+    );
+  }
+}
+
+/// Marmah 90 brand lockup: bordered tile over the wordmark. The Arabic wordmark is used in Arabic.
 class BrandLogo extends StatelessWidget {
   final double width;
   const BrandLogo({super.key, this.width = 180});
@@ -9,11 +33,17 @@ class BrandLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    return Image.asset(
-      'assets/brand/lockup-stacked-${ar ? 'arabic' : 'latin'}-dark.png',
-      width: width.w,
-      fit: BoxFit.contain,
-      semanticLabel: 'Marmah 90',
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BrandTile(size: width * 0.6),
+        SizedBox(height: (width * 0.08).h),
+        Image.asset(
+          'assets/brand/wordmark-${ar ? 'arabic' : 'latin'}.png',
+          width: (width * 0.62).w,
+          fit: BoxFit.contain,
+        ),
+      ],
     );
   }
 }
@@ -23,6 +53,5 @@ class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 96});
 
   @override
-  Widget build(BuildContext context) =>
-      Image.asset('assets/brand/icon.png', width: size.w, height: size.w, semanticLabel: 'Marmah 90');
+  Widget build(BuildContext context) => BrandTile(size: size);
 }

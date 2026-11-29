@@ -101,5 +101,13 @@
   "unblockUser": "إلغاء الحظر",
   "blockUserConfirm": "حظر {name}؟ لن يتمكن من الحجز.",
   "unblockUserConfirm": "إلغاء حظر {name}؟",
-  "bookingsCount": "{count} حجز مؤكد"
+  "bookingsCount": "{count} حجز مؤكد",
+  "accountRole": "مدير",
+  "accountVenue": "الملعب",
+  "accountToday": "حجوزات اليوم",
+  "accountPlayers": "اللاعبون",
+  "accountAbout": "عن التطبيق",
+  "accountVersion": "الإصدار",
+  "accountPhone": "هاتف التواصل",
+  "accountHours": "ساعات العمل"
 }

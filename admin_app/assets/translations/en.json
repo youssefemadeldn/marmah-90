@@ -101,5 +101,13 @@
   "unblockUser": "Unblock",
   "blockUserConfirm": "Block {name}? They will not be able to book.",
   "unblockUserConfirm": "Unblock {name}?",
-  "bookingsCount": "{count} confirmed bookings"
+  "bookingsCount": "{count} confirmed bookings",
+  "accountRole": "Admin",
+  "accountVenue": "Venue",
+  "accountToday": "Bookings today",
+  "accountPlayers": "Players",
+  "accountAbout": "About",
+  "accountVersion": "Version",
+  "accountPhone": "Contact phone",
+  "accountHours": "Opening hours"
 }
