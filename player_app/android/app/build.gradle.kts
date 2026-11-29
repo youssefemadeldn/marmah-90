@@ -56,4 +56,5 @@ dependencies {
 // Push is enabled only when CI (or a developer) provides google-services.json. The file is never committed.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../../core/network/failure_messages.dart' as core;
+import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../domain/entities/booking.dart';
 import '../../../domain/repositories/bookings_repository.dart';
 
@@ -50,7 +51,10 @@ class BookingDetailsCubit extends Cubit<BookingDetailsState> {
     final result = await _repository.cancel(b.id);
     final message = result.fold<String?>((f) => core.failureToMessage(f), (_) => null);
     emit(state.copyWith(cancelling: false));
-    if (message == null) await load(b.id);
+    if (message == null) {
+      AppAnalytics.event('booking_cancelled', {'hours_before_start': b.startsAt.difference(DateTime.now()).inHours});
+      await load(b.id);
+    }
     return message;
   }
 }

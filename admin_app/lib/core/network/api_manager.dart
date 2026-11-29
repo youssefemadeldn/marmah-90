@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 
 import 'api_result.dart';
+import '../monitoring/crash_service.dart';
 import 'failure.dart';
 
 typedef JsonMapper<T> = T Function(Object? json);
@@ -39,11 +40,15 @@ class ApiManager {
     try {
       final response = await call();
       return ApiSuccess(fromJson(response.data));
-    } on DioException catch (e) {
-      return ApiFailure(_mapDioError(e));
-    } on FormatException catch (e) {
+    } on DioException catch (e, s) {
+      final failure = _mapDioError(e);
+      if (failure is ServerFailure && failure.statusCode >= 500) AppCrash.nonFatal(e, s, 'api ${e.requestOptions.path}');
+      return ApiFailure(failure);
+    } on FormatException catch (e, s) {
+      AppCrash.nonFatal(e, s, 'api parse');
       return ApiFailure(UnexpectedFailure(e.message));
-    } on TypeError catch (e) {
+    } on TypeError catch (e, s) {
+      AppCrash.nonFatal(e, s, 'api parse');
       return ApiFailure(UnexpectedFailure(e.toString()));
     }
   }

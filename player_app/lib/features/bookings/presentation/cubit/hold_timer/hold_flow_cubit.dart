@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../core/network/failure_messages.dart' as core;
+import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../domain/repositories/bookings_repository.dart';
 import 'hold_flow_state.dart';
 
@@ -51,6 +52,7 @@ class HoldFlowCubit extends Cubit<HoldFlowState> {
         }
       },
       (_) {
+        AppAnalytics.event('booking_confirmed');
         _timer?.cancel();
         emit(state.copyWith(phase: HoldPhase.confirmed));
       },
@@ -64,6 +66,7 @@ class HoldFlowCubit extends Cubit<HoldFlowState> {
     result.fold(
       (failure) => emit(state.copyWith(phase: HoldPhase.holding, errorMessage: core.failureToMessage(failure), errorCode: failure.errorCode)),
       (_) {
+        AppAnalytics.event('hold_cancelled');
         _timer?.cancel();
         emit(state.copyWith(phase: HoldPhase.cancelled));
       },

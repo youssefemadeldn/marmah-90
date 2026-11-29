@@ -163,5 +163,18 @@
   "pushTestSent": "Test sent. It should arrive now.",
   "pushTestNoDevice": "This phone is not registered yet. Reopen the app and try again.",
   "pushTestFailed": "The server could not send to this phone. Try again after logging in again.",
-  "pushTestError": "Could not send the test notification."
+  "pushTestError": "Could not send the test notification.",
+  "analyticsConsentTitle": "Help improve Marmah 90",
+  "analyticsConsentMessage": "Allow anonymous usage statistics (screens and actions, never personal details) so we can fix problems faster and improve the app. Crash reporting needed to keep the app stable stays on either way. You can change this anytime in Profile.",
+  "analyticsConsentAllow": "Allow",
+  "analyticsConsentDecline": "No thanks",
+  "analyticsToggleTitle": "Usage statistics",
+  "analyticsToggleSubtitle": "Anonymous data that helps improve the app",
+  "privacyTitle": "Privacy",
+  "privacyP1": "Marmah 90 collects only what it needs to run your bookings: your name, phone number and email to create your account, and your booking history.",
+  "privacyP2": "Crash reporting is always on. It sends technical details about errors (device model, app version and what failed) so we can keep the app stable. It never includes your personal details.",
+  "privacyP3": "Usage statistics are optional and off until you allow them. If you opt in, we record which screens you open and which actions you take, without names, phone numbers or booking details. You can turn this off anytime in Profile.",
+  "privacyP4": "Notifications are sent to your device through Firebase Cloud Messaging. You can turn them off in Profile or in your device settings.",
+  "privacyP5": "We never sell your data or share it with advertisers.",
+  "privacyP6": "Questions about your data? Contact the venue through the booking details screen."
 }

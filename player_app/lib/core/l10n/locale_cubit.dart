@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../constants/app_constants.dart';
+import '../monitoring/monitoring_service.dart';
 import '../network/locale_holder.dart';
 import '../storage/secure_storage_helper.dart';
 
@@ -23,6 +24,7 @@ class LocaleCubit extends Cubit<Locale> {
     if (code != 'ar' && code != 'en') return;
     await _storage.saveString(kLocaleKey, code);
     _apply(code);
+    AppAnalytics.event('language_changed', {'to': code});
   }
 
 
