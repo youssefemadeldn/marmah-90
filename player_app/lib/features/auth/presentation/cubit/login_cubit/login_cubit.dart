@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../../core/network/failure_messages.dart' as core;
+import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../domain/repositories/auth_repository.dart';
 import 'login_cubit_state.dart';
 
@@ -15,7 +16,10 @@ class LoginCubit extends Cubit<LoginState> {
     final result = await _repository.login(email.trim(), password);
     result.fold(
       (failure) => emit(LoginError(core.failureToMessage(failure), errorCode: failure.errorCode)),
-      (_) => emit(const LoginSuccess()),
+      (_) {
+        AppAnalytics.event('login_completed');
+        emit(const LoginSuccess());
+      },
     );
   }
 }

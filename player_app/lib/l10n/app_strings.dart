@@ -170,4 +170,17 @@ class AppStrings {
   String get pushTestNoDevice => 'pushTestNoDevice'.tr();
   String get pushTestFailed => 'pushTestFailed'.tr();
   String get pushTestError => 'pushTestError'.tr();
+  String get analyticsConsentTitle => 'analyticsConsentTitle'.tr();
+  String get analyticsConsentMessage => 'analyticsConsentMessage'.tr();
+  String get analyticsConsentAllow => 'analyticsConsentAllow'.tr();
+  String get analyticsConsentDecline => 'analyticsConsentDecline'.tr();
+  String get analyticsToggleTitle => 'analyticsToggleTitle'.tr();
+  String get analyticsToggleSubtitle => 'analyticsToggleSubtitle'.tr();
+  String get privacyTitle => 'privacyTitle'.tr();
+  String get privacyP1 => 'privacyP1'.tr();
+  String get privacyP2 => 'privacyP2'.tr();
+  String get privacyP3 => 'privacyP3'.tr();
+  String get privacyP4 => 'privacyP4'.tr();
+  String get privacyP5 => 'privacyP5'.tr();
+  String get privacyP6 => 'privacyP6'.tr();
 }

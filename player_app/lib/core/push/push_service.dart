@@ -10,6 +10,7 @@ import 'package:injectable/injectable.dart';
 
 import '../di/injection_container.dart';
 import '../network/api_manager.dart';
+import '../monitoring/monitoring_service.dart';
 import '../router/app_routes.dart';
 import '../storage/secure_storage_helper.dart';
 
@@ -40,7 +41,7 @@ class PushService {
 
   Future<void> init() async {
     try {
-      await Firebase.initializeApp();
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       _ready = true;
     } catch (e) {
       debugPrint('Firebase not configured, push disabled: $e');
@@ -69,6 +70,7 @@ class PushService {
   Future<void> _showLocal(RemoteMessage m) async {
     final n = m.notification;
     if (n == null) return;
+    AppAnalytics.event('notification_received');
     final id = m.data['bookingId'];
     try {
       await _local.show(
@@ -94,6 +96,7 @@ class PushService {
 
   void _open(RemoteMessage message) {
     final id = message.data['bookingId'];
+    AppAnalytics.event('notification_opened', {'target': id is String ? 'booking' : 'inbox'});
     _go(id is String ? id : null);
   }
 
@@ -151,6 +154,7 @@ class PushService {
       await _storage.saveString(_kPushTokenKey, token);
     } else {
       debugPrint('Device token registration failed');
+      AppCrash.log('Device token registration failed');
     }
   }
 

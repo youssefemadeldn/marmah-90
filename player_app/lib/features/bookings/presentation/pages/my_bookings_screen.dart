@@ -7,6 +7,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
@@ -99,7 +100,10 @@ class _TabBody extends StatelessWidget {
                       final b = state.items[i];
                       return BookingCard(
                         booking: b,
-                        onTap: () => context.push(AppRoutes.bookingDetailsPath(b.id)),
+                        onTap: () {
+                          AppAnalytics.event('booking_viewed');
+                          context.push(AppRoutes.bookingDetailsPath(b.id));
+                        },
                         footer: scope == BookingScope.upcoming
                             ? CancelSection(booking: b, contactPhone: state.contactPhone, onCancel: () => _cancel(context, b.id))
                             : null,

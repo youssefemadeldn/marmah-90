@@ -9,6 +9,7 @@ import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/push/push_service.dart';
+import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/hold_args.dart';
 import '../../../../../core/widgets/app_loading_indicator.dart';
@@ -57,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openSheet(Slot slot, DateTime date) {
+    AppAnalytics.event('slot_details_opened', {'price_egp': slot.price, 'time_slot': slot.startsAt.hour});
     BottomSheetHelper.showAppBottomSheet<void>(
       context,
       BlocProvider.value(value: context.read<HoldCubit>(), child: SlotDetailsSheet(slot: slot, date: date)),

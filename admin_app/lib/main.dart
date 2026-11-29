@@ -10,6 +10,7 @@ import 'core/constants/app_constants.dart';
 import 'core/di/injection_container.dart';
 import 'core/l10n/app_delegates.dart';
 import 'core/l10n/locale_cubit.dart';
+import 'core/monitoring/crash_service.dart';
 import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -20,6 +21,7 @@ Future<void> main() async {
   await initializeDateFormatting('ar');
   await configureDependencies();
   await getIt<LocaleCubit>().load();
+  await AppCrash.init();
   runApp(EasyLocalization(
     supportedLocales: const [Locale('en'), Locale('ar')],
     path: 'assets/translations',

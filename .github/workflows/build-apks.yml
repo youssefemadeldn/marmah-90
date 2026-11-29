@@ -1,13 +1,21 @@
-name: Build APKs (staging)
+name: Build APKs
 
 on:
   workflow_dispatch:
   push:
-    branches: [staging]
+    branches: [staging, main]
+    paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-apks.yml']
+
+# staging branch: staging APK (staging Firebase project) + production-pointing APK.
+# main branch: production APK only (production Firebase project).
+# google-services.json is injected here from secrets and never committed.
+# Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
 
 jobs:
   player:
     runs-on: ubuntu-latest
+    env:
+      HAS_WIF: ${{ secrets.WIF_PROVIDER != '' }}
     defaults:
       run:
         working-directory: player_app
@@ -26,21 +34,58 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Add google-services.json (push)
+      - name: Build APK(s)
         env:
-          GS_JSON: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
+          GIT_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          if [ -n "$GS_JSON" ]; then printf '%s' "$GS_JSON" > android/app/google-services.json; echo "push config added"; else echo "no push config"; fi
-      - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
-      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/player-staging.apk
+          set -euo pipefail
+          SPLIT=""
+          if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
+          build() {
+            env_name="$1"; json="$2"; out="$3"
+            rm -f android/app/google-services.json
+            if [ -n "$json" ]; then printf '%s' "$json" > android/app/google-services.json; echo "monitoring config added ($env_name)"; else echo "no monitoring config ($env_name)"; fi
+            flutter build apk --release --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
+            cp build/app/outputs/flutter-apk/app-release.apk "/tmp/$out.apk"
+            if [ -n "$SPLIT" ] && [ -n "$json" ]; then
+              mkdir -p "/tmp/symbols-$env_name" && cp -r build/symbols/. "/tmp/symbols-$env_name/"
+            fi
+          }
+          if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" player-staging; fi
+          build prod "$GS_PROD" player-prod
+          rm -f android/app/google-services.json
+      - name: Authenticate to Google Cloud (keyless WIF)
+        if: ${{ env.HAS_WIF == 'true' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+      - name: Upload Dart symbols to Crashlytics
+        if: ${{ env.HAS_WIF == 'true' }}
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          npm install -g firebase-tools
+          upload() {
+            env_name="$1"; json="$2"
+            [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
+            app_id=$(printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin)['client'][0]['client_info']['mobilesdk_app_id'])")
+            firebase crashlytics:symbols:upload --app="$app_id" "/tmp/symbols-$env_name"
+          }
+          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
+          upload prod "$GS_PROD"
       - uses: actions/upload-artifact@v4
+        if: ${{ github.ref_name != 'main' }}
         with:
           name: marmah90-player-staging
           path: /tmp/player-staging.apk
           retention-days: 14
-      - name: Build production-pointing APK (same code, production API)
-        run: flutter build apk --release --dart-define=ENVIRONMENT=prod
-      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/player-prod.apk
       - uses: actions/upload-artifact@v4
         with:
           name: marmah90-player-prod
@@ -49,6 +94,8 @@ jobs:
 
   admin:
     runs-on: ubuntu-latest
+    env:
+      HAS_WIF: ${{ secrets.WIF_PROVIDER != '' }}
     defaults:
       run:
         working-directory: admin_app
@@ -67,16 +114,58 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - run: flutter build apk --release --dart-define=ENVIRONMENT=staging
-      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/admin-staging.apk
+      - name: Build APK(s)
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
+          GIT_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          SPLIT=""
+          if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
+          build() {
+            env_name="$1"; json="$2"; out="$3"
+            rm -f android/app/google-services.json
+            if [ -n "$json" ]; then printf '%s' "$json" > android/app/google-services.json; echo "monitoring config added ($env_name)"; else echo "no monitoring config ($env_name)"; fi
+            flutter build apk --release --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
+            cp build/app/outputs/flutter-apk/app-release.apk "/tmp/$out.apk"
+            if [ -n "$SPLIT" ] && [ -n "$json" ]; then
+              mkdir -p "/tmp/symbols-$env_name" && cp -r build/symbols/. "/tmp/symbols-$env_name/"
+            fi
+          }
+          if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" admin-staging; fi
+          build prod "$GS_PROD" admin-prod
+          rm -f android/app/google-services.json
+      - name: Authenticate to Google Cloud (keyless WIF)
+        if: ${{ env.HAS_WIF == 'true' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+          service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+      - name: Upload Dart symbols to Crashlytics
+        if: ${{ env.HAS_WIF == 'true' }}
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          npm install -g firebase-tools
+          upload() {
+            env_name="$1"; json="$2"
+            [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
+            app_id=$(printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin)['client'][0]['client_info']['mobilesdk_app_id'])")
+            firebase crashlytics:symbols:upload --app="$app_id" "/tmp/symbols-$env_name"
+          }
+          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
+          upload prod "$GS_PROD"
       - uses: actions/upload-artifact@v4
+        if: ${{ github.ref_name != 'main' }}
         with:
           name: marmah90-admin-staging
           path: /tmp/admin-staging.apk
           retention-days: 14
-      - name: Build production-pointing APK (same code, production API)
-        run: flutter build apk --release --dart-define=ENVIRONMENT=prod
-      - run: cp build/app/outputs/flutter-apk/app-release.apk /tmp/admin-prod.apk
       - uses: actions/upload-artifact@v4
         with:
           name: marmah90-admin-prod

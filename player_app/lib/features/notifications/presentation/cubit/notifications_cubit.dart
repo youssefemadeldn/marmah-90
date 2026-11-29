@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../core/network/failure_messages.dart' as core;
+import '../../../../core/monitoring/monitoring_service.dart';
 import '../../data/notifications_repository.dart';
 import '../../domain/notification_models.dart';
 
@@ -86,6 +87,20 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     return result.fold((f) {
       emit(state.copyWith(settings: previous));
       return core.failureToMessage(f);
-    }, (_) => null);
+    }, (_) {
+      final prev = previous;
+      if (prev != null) {
+        if (prev.announcements != next.announcements) {
+          AppAnalytics.event('notification_setting_changed', {'type': 'announcements', 'enabled': next.announcements});
+        }
+        if (prev.offers != next.offers) {
+          AppAnalytics.event('notification_setting_changed', {'type': 'offers', 'enabled': next.offers});
+        }
+        if (prev.scheduleChanges != next.scheduleChanges) {
+          AppAnalytics.event('notification_setting_changed', {'type': 'schedule_changes', 'enabled': next.scheduleChanges});
+        }
+      }
+      return null;
+    });
   }
 }
