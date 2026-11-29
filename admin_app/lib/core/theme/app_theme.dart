@@ -40,6 +40,20 @@ class AppTheme {
         backButtonIconBuilder: (_) => const Icon(LucideIcons.arrowLeftDir),
         closeButtonIconBuilder: (_) => const Icon(LucideIcons.x),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.primary.withValues(alpha: 0.16),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.textSecondary),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => AppTextStyles.labelSmall.copyWith(
+            color: states.contains(WidgetState.selected) ? AppColors.primary : AppColors.textSecondary,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         elevation: 0,
@@ -50,6 +64,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.inputFill,
+        contentPadding: EdgeInsetsDirectional.symmetric(horizontal: 16.w, vertical: 18.h),
+        floatingLabelAlignment: FloatingLabelAlignment.start,
         labelStyle: AppTextStyles.bodyMedium,
         hintStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textHint),
         border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),

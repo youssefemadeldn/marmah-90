@@ -1,3 +1,4 @@
+import '../../../../../core/helpers/format_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -135,7 +136,7 @@ class _UserCard extends StatelessWidget {
             Text(l10n.bookingsCount(user.bookingsCount), style: AppTextStyles.bodyMedium),
             Row(
               children: [
-                TextButton.icon(onPressed: () => LaunchHelper.call(user.phone), icon: const Icon(LucideIcons.phone, size: 18), label: Text(user.phone)),
+                TextButton.icon(onPressed: () => LaunchHelper.call(user.phone), icon: const Icon(LucideIcons.phone, size: 18), label: Text(FormatHelper.phone(user.phone))),
                 const Spacer(),
                 TextButton(
                   onPressed: onToggle,

@@ -79,6 +79,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         body: AnimatedBuilder(
           animation: _c,
           builder: (context, _) => Stack(
+            fit: StackFit.expand,
             alignment: Alignment.center,
             children: [
               Transform.translate(
@@ -118,12 +119,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   child: Text(context.l10n.adminSubtitle, style: AppTextStyles.bodyMedium.copyWith(color: const Color(0xFF9AA0A6))),
                 ),
               ),
-              Positioned(
-                bottom: 56,
-                child: Container(
-                  width: 56 * rule.value,
-                  height: 3,
-                  decoration: BoxDecoration(color: _lime, borderRadius: BorderRadius.circular(2)),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 56),
+                  child: Container(
+                    width: 56 * rule.value,
+                    height: 3,
+                    decoration: BoxDecoration(color: _lime, borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
               ),
             ],

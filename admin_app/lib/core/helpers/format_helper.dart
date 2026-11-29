@@ -60,6 +60,9 @@ class FormatHelper {
         (m) => (m[0]!.codeUnitAt(0) - 0x0660).toString(),
       );
 
+  /// Phone numbers stay left-to-right inside Arabic text (keeps the + in front).
+  static String phone(String value) => '\u200E$value';
+
   static String countdown(Duration d) {
     final safe = d.isNegative ? Duration.zero : d;
     final m = safe.inMinutes.toString().padLeft(2, '0');

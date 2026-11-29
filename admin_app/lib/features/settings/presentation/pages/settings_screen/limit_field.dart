@@ -12,11 +12,14 @@ class LimitField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Padding(
+      padding: EdgeInsetsDirectional.symmetric(vertical: AppSpacing.v8),
+      child: Row(
       children: [
         Switch(value: enabled, onChanged: onToggle),
         SizedBox(width: AppSpacing.s8),
         Expanded(child: Text(label, style: AppTextStyles.bodyLarge)),
+        SizedBox(width: AppSpacing.s12),
         SizedBox(
           width: 80,
           child: TextFormField(
@@ -27,6 +30,6 @@ class LimitField extends StatelessWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }

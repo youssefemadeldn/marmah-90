@@ -33,7 +33,7 @@ class ScheduleBody extends StatelessWidget {
             )
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsetsDirectional.fromSTEB(AppSpacing.s16, AppSpacing.v8, AppSpacing.s16, AppSpacing.v32),
+              padding: EdgeInsetsDirectional.fromSTEB(AppSpacing.s16, AppSpacing.v8, AppSpacing.s16, 104),
               itemCount: slots.length,
               separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v8),
               itemBuilder: (_, i) => ScheduleSlotCard(slot: slots[i], onAction: (a) => onAction(slots[i], a)),

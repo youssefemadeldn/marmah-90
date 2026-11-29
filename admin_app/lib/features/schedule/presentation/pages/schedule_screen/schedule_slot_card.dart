@@ -89,7 +89,7 @@ class ScheduleSlotCard extends StatelessWidget {
                           children: [
                             Icon(LucideIcons.phone, size: 18.w, color: AppColors.primary),
                             SizedBox(width: AppSpacing.s4),
-                            Text(booking.customerPhone, style: AppTextStyles.bodyMedium.copyWith(color: AppColors.primary)),
+                            Text(FormatHelper.phone(booking.customerPhone), style: AppTextStyles.bodyMedium.copyWith(color: AppColors.primary)),
                           ],
                         ),
                       ),

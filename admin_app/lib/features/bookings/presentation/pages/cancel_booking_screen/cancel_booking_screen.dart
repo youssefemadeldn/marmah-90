@@ -66,7 +66,7 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
               padding: EdgeInsetsDirectional.all(AppSpacing.s16),
               children: [
                 Text(args.customerName, style: AppTextStyles.titleLarge),
-                Text(args.customerPhone, style: AppTextStyles.bodyMedium),
+                Text(FormatHelper.phone(args.customerPhone), style: AppTextStyles.bodyMedium),
                 SizedBox(height: AppSpacing.v12),
                 Text(FormatHelper.fullDate(FormatHelper.pitchDateOf(args.startsAt)), style: AppTextStyles.bodyLarge),
                 Text(FormatHelper.timeRange(l10n, args.startsAt, args.endsAt), style: AppTextStyles.bodyLarge),

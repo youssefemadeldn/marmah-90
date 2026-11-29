@@ -61,7 +61,7 @@ class BookingCard extends StatelessWidget {
                 TextButton.icon(
                   onPressed: () => LaunchHelper.call(booking.customerPhone),
                   icon: const Icon(LucideIcons.phone, size: 18),
-                  label: Text(booking.customerPhone),
+                  label: Text(FormatHelper.phone(booking.customerPhone)),
                 ),
                 const Spacer(),
                 if (onCancel != null)
