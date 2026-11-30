@@ -87,7 +87,26 @@ The apps pick the API at build time with `--dart-define=ENVIRONMENT=...`:
 | `staging` | `https://marmah-staging-api.169.58.64.110.sslip.io/api/v1` |
 | `prod` | `https://marmah-api.169.58.64.110.sslip.io/api/v1` |
 
-    flutter run --dart-define=ENVIRONMENT=staging
-    flutter build apk --release --dart-define=ENVIRONMENT=prod
+    flutter run --flavor staging --dart-define=ENVIRONMENT=staging
+    flutter build apk --release --flavor prod --dart-define=ENVIRONMENT=prod
 
 Each URL can be overridden with `DEV_API_URL`, `STAGING_API_URL` or `PROD_API_URL`. Each app also has `.vscode/launch.json` with dev, staging and prod run configurations. In Android Studio add the same `--dart-define` under Run, Edit Configurations, Additional run args.
+
+## Build flavors, package ids and releases
+
+Both apps have two Android flavors. They differ in package id and app name, so a staging build and a production build can be installed on the same phone:
+
+| Flavor | Player package id | Admin package id | App name |
+| --- | --- | --- | --- |
+| `prod` | `com.marmah90.player` | `com.marmah90.admin` | Marmah 90 / Marmah 90 Admin |
+| `staging` | `com.marmah90.player.staging` | `com.marmah90.admin.staging` | Marmah 90 Staging / Marmah 90 Admin Staging |
+
+Flutter needs the flavor on every build or run:
+
+    flutter run --flavor prod --dart-define=ENVIRONMENT=dev
+    flutter build apk --release --flavor staging --dart-define=ENVIRONMENT=staging
+    flutter build apk --release --flavor prod --dart-define=ENVIRONMENT=prod
+
+Firebase config is per flavor and is never committed: put the file at `android/app/src/<flavor>/google-services.json`. CI writes it from repository secrets (`GOOGLE_SERVICES_{PLAYER,ADMIN}_STAGING_JSON` for staging, `GOOGLE_SERVICES_{PLAYER,ADMIN}_JSON` for production). The staging flavor is registered in the `marmah-90-staging` Firebase project, production in `marmah-90`. Without the file the app builds but push and crash reporting stay off.
+
+The app version lives in each `pubspec.yaml` (`version: 0.1.8+8`). CI names releases from it: `staging-v<version>` (pre-release) for the `staging` branch and `v<version>` for `main`. Bump `version` in both apps when you want a new release tag; the APK `versionName` follows the same number.
