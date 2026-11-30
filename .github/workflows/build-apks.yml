@@ -5,6 +5,9 @@ on:
   push:
     branches: [staging, main]
     paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-apks.yml']
+  pull_request:
+    branches: [staging]
+    paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-apks.yml']
 
 # staging branch: staging APK (staging Firebase project, package id *.staging) + production APK.
 # main branch: production APK only (production Firebase project).
