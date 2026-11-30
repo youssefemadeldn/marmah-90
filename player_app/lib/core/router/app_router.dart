@@ -17,10 +17,12 @@ import '../../features/notifications/presentation/cubit/notifications_cubit.dart
 import '../../features/notifications/presentation/pages/notifications_screen.dart';
 import '../../features/profile/presentation/cubit/profile_cubit/profile_cubit.dart';
 import '../../features/profile/presentation/pages/profile_screen.dart';
+import '../../features/profile/presentation/pages/privacy_screen.dart';
 import '../../features/slots/presentation/cubit/hold_cubit/hold_cubit.dart';
 import '../../features/slots/presentation/cubit/slots_cubit/slots_cubit.dart';
 import '../../features/slots/presentation/pages/home_screen/home_screen.dart';
 import '../di/injection_container.dart';
+import '../monitoring/monitoring_service.dart';
 import '../widgets/main_shell.dart';
 import 'app_routes.dart';
 import 'args/hold_args.dart';
@@ -31,6 +33,7 @@ class AppRouter {
 
   static GoRouter router(GlobalKey<NavigatorState> navigatorKey) => GoRouter(
         navigatorKey: navigatorKey,
+        observers: [AppAnalytics.observer],
         initialLocation: AppRoutes.splash,
         errorBuilder: (context, state) => const _UnknownScreen(),
         routes: [
@@ -86,6 +89,11 @@ class AppRouter {
             path: AppRoutes.notifications,
             name: AppRoutes.notifications,
             builder: (_, _) => BlocProvider(create: (_) => getIt<NotificationsCubit>(), child: const NotificationsScreen()),
+          ),
+          GoRoute(
+            path: AppRoutes.privacy,
+            name: AppRoutes.privacy,
+            builder: (_, _) => const PrivacyScreen(),
           ),
           GoRoute(
             path: AppRoutes.hold,

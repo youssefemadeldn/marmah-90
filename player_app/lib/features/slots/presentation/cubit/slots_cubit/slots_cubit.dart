@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../../core/network/failure_messages.dart' as core;
+import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../domain/repositories/slots_repository.dart';
 import 'slots_state.dart';
 
@@ -37,6 +38,7 @@ class SlotsCubit extends Cubit<SlotsState> {
   Future<void> select(DateTime date) async {
     final current = state;
     if (current is! SlotsLoaded) return;
+    AppAnalytics.event('date_selected', {'date_offset': date.difference(DateTime.now()).inDays});
     emit(SlotsLoaded(days: current.days, selected: date, slots: current.slots, refreshingSlots: true));
     final result = await _repository.getSlots(date);
     result.fold(

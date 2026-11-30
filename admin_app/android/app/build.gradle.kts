@@ -29,6 +29,13 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // AGP's release lint crashes on firebase_core with JDK 17 (lint bug,
+        // List.removeLast NoSuchMethodError). Analyze-level lint still runs in CI.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
@@ -46,4 +53,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Crash reporting is enabled only when CI provides google-services.json. The file is never committed.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }

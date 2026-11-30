@@ -10,6 +10,9 @@ import 'core/constants/app_constants.dart';
 import 'core/di/injection_container.dart';
 import 'core/l10n/app_delegates.dart';
 import 'core/l10n/locale_cubit.dart';
+import 'core/monitoring/analytics_consent_cubit.dart';
+import 'core/monitoring/analytics_consent_gate.dart';
+import 'core/monitoring/monitoring_service.dart';
 import 'core/push/push_service.dart';
 import 'core/theme/app_theme.dart';
 
@@ -20,6 +23,11 @@ Future<void> main() async {
   await initializeDateFormatting('en');
   await initializeDateFormatting('ar');
   await configureDependencies();
+  final monitoring = getIt<MonitoringService>();
+  AppAnalytics.register(monitoring);
+  AppCrash.register(monitoring);
+  await monitoring.init();
+  await getIt<AnalyticsConsentCubit>().load();
   await getIt<LocaleCubit>().load();
   await getIt<PushService>().init();
   runApp(EasyLocalization(
@@ -45,6 +53,7 @@ class MyApp extends StatelessWidget {
           designSize: const Size(kDesignWidth, kDesignHeight),
           builder: (context, child) => MaterialApp.router(
             routerConfig: getIt<GoRouter>(),
+            builder: (context, child) => AnalyticsConsentGate(child: child),
             debugShowCheckedModeBanner: false,
             theme: AppTheme.darkTheme,
             themeMode: ThemeMode.dark,

@@ -20,6 +20,9 @@ import 'package:player_app/core/di/register_module.dart' as _i280;
 import 'package:player_app/core/helpers/dialog_helper.dart' as _i125;
 import 'package:player_app/core/helpers/snack_bar_helper.dart' as _i218;
 import 'package:player_app/core/l10n/locale_cubit.dart' as _i853;
+import 'package:player_app/core/monitoring/analytics_consent_cubit.dart'
+    as _i729;
+import 'package:player_app/core/monitoring/monitoring_service.dart' as _i466;
 import 'package:player_app/core/network/api_manager.dart' as _i527;
 import 'package:player_app/core/network/dio_factory.dart' as _i996;
 import 'package:player_app/core/push/push_service.dart' as _i152;
@@ -87,6 +90,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i853.LocaleCubit>(
       () => _i853.LocaleCubit(gh<_i65.SecureStorageHelper>()),
     );
+    gh.lazySingleton<_i466.MonitoringService>(
+      () => _i466.MonitoringService(gh<_i65.SecureStorageHelper>()),
+    );
     gh.singleton<_i583.GoRouter>(
       () => registerModule.router(gh<_i818.GlobalKey<_i818.NavigatorState>>()),
     );
@@ -103,6 +109,9 @@ extension GetItInjectableX on _i174.GetIt {
       ),
     );
     gh.singleton<_i361.Dio>(() => registerModule.dio(gh<_i996.DioFactory>()));
+    gh.lazySingleton<_i729.AnalyticsConsentCubit>(
+      () => _i729.AnalyticsConsentCubit(gh<_i466.MonitoringService>()),
+    );
     gh.lazySingleton<_i527.ApiManager>(() => _i527.ApiManager(gh<_i361.Dio>()));
     gh.lazySingleton<_i152.PushService>(
       () => _i152.PushService(

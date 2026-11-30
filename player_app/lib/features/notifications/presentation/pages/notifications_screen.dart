@@ -7,6 +7,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/format_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/push/push_service.dart';
 import '../../data/notifications_repository.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -37,6 +38,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     context.read<NotificationsCubit>().load();
+    AppAnalytics.event('inbox_opened');
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) context.read<NotificationsCubit>().loadMore();
     });

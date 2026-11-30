@@ -8,6 +8,8 @@ import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/l10n/locale_cubit.dart';
+import '../../../../core/monitoring/analytics_consent_cubit.dart';
+import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -35,6 +37,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     context.read<ProfileCubit>().load();
+    AppAnalytics.event('profile_viewed');
   }
 
   @override
@@ -119,6 +122,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 title: Text(l10n.notificationsTitle, style: AppTextStyles.bodyLarge),
                                 trailing: const _UnreadBadge(),
                                 onTap: () => context.push(AppRoutes.notifications),
+                              ),
+                            ),
+                            SizedBox(height: AppSpacing.v8),
+                            Card(
+                              child: BlocProvider.value(
+                                value: getIt<AnalyticsConsentCubit>(),
+                                child: BlocBuilder<AnalyticsConsentCubit, AnalyticsConsent>(
+                                  builder: (context, consent) => SwitchListTile(
+                                    title: Text(l10n.analyticsToggleTitle, style: AppTextStyles.bodyLarge),
+                                    subtitle: Text(l10n.analyticsToggleSubtitle, style: AppTextStyles.bodyMedium),
+                                    value: consent == AnalyticsConsent.accepted,
+                                    onChanged: (v) => context.read<AnalyticsConsentCubit>().setConsent(v),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: AppSpacing.v8),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(LucideIcons.info, color: AppColors.primary),
+                                title: Text(l10n.privacyTitle, style: AppTextStyles.bodyLarge),
+                                trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                                onTap: () => context.push(AppRoutes.privacy),
                               ),
                             ),
                             SizedBox(height: AppSpacing.v24),
