@@ -2,19 +2,16 @@ name: Build APKs
 
 on:
   workflow_dispatch:
-
   push:
     branches: [staging, main]
     paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-apks.yml']
 
-# staging branch: staging APK (staging Firebase project) + production-pointing APK.
+# staging branch: staging APK (staging Firebase project, package id *.staging) + production APK.
 # main branch: production APK only (production Firebase project).
-# google-services.json is injected here from secrets and never committed.
+# The staging and production APKs have different package ids, so both can be installed on one device.
+# google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
-
-permissions:
-  contents: read
-  id-token: write
+# Releases are named after the app version in pubspec.yaml: staging-v<version> on staging, v<version> on main.
 
 jobs:
   player:
@@ -52,16 +49,22 @@ jobs:
           build() {
             env_name="$1"; json="$2"; out="$3"
             rm -f android/app/google-services.json
-            if [ -n "$json" ]; then printf '%s' "$json" > android/app/google-services.json; echo "monitoring config added ($env_name)"; else echo "no monitoring config ($env_name)"; fi
-            flutter build apk --release --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
-            cp build/app/outputs/flutter-apk/app-release.apk "/tmp/$out.apk"
+            if [ -n "$json" ]; then
+              mkdir -p "android/app/src/$env_name"
+              printf '%s' "$json" > "android/app/src/$env_name/google-services.json"
+              echo "monitoring config added ($env_name)"
+            else
+              echo "no monitoring config ($env_name)"
+            fi
+            flutter build apk --release --flavor "$env_name" --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
+            cp "build/app/outputs/flutter-apk/app-$env_name-release.apk" "/tmp/$out.apk"
             if [ -n "$SPLIT" ] && [ -n "$json" ]; then
               mkdir -p "/tmp/symbols-$env_name" && cp -r build/symbols/. "/tmp/symbols-$env_name/"
             fi
+            rm -rf "android/app/src/$env_name"
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" player-staging; fi
           build prod "$GS_PROD" player-prod
-          rm -f android/app/google-services.json
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
@@ -77,14 +80,16 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g firebase-tools
+          # The google-services.json holds every app in the Firebase project, so pick the client
+          # whose package_name matches the flavor that was built.
           upload() {
-            env_name="$1"; json="$2"
+            env_name="$1"; json="$2"; pkg="$3"
             [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
-            app_id=$(printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin)['client'][0]['client_info']['mobilesdk_app_id'])")
+            app_id=$(printf '%s' "$json" | PKG="$pkg" python3 -c "import json,os,sys; d=json.load(sys.stdin); pkg=os.environ['PKG']; print(next(c['client_info']['mobilesdk_app_id'] for c in d['client'] if c['client_info']['android_client_info']['package_name']==pkg))")
             firebase crashlytics:symbols:upload --app="$app_id" "/tmp/symbols-$env_name"
           }
-          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
-          upload prod "$GS_PROD"
+          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING" com.marmah90.player.staging; fi
+          upload prod "$GS_PROD" com.marmah90.player
       - uses: actions/upload-artifact@v4
         if: ${{ github.ref_name != 'main' }}
         with:
@@ -132,16 +137,22 @@ jobs:
           build() {
             env_name="$1"; json="$2"; out="$3"
             rm -f android/app/google-services.json
-            if [ -n "$json" ]; then printf '%s' "$json" > android/app/google-services.json; echo "monitoring config added ($env_name)"; else echo "no monitoring config ($env_name)"; fi
-            flutter build apk --release --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
-            cp build/app/outputs/flutter-apk/app-release.apk "/tmp/$out.apk"
+            if [ -n "$json" ]; then
+              mkdir -p "android/app/src/$env_name"
+              printf '%s' "$json" > "android/app/src/$env_name/google-services.json"
+              echo "monitoring config added ($env_name)"
+            else
+              echo "no monitoring config ($env_name)"
+            fi
+            flutter build apk --release --flavor "$env_name" --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
+            cp "build/app/outputs/flutter-apk/app-$env_name-release.apk" "/tmp/$out.apk"
             if [ -n "$SPLIT" ] && [ -n "$json" ]; then
               mkdir -p "/tmp/symbols-$env_name" && cp -r build/symbols/. "/tmp/symbols-$env_name/"
             fi
+            rm -rf "android/app/src/$env_name"
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" admin-staging; fi
           build prod "$GS_PROD" admin-prod
-          rm -f android/app/google-services.json
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
@@ -158,13 +169,13 @@ jobs:
           set -euo pipefail
           npm install -g firebase-tools
           upload() {
-            env_name="$1"; json="$2"
+            env_name="$1"; json="$2"; pkg="$3"
             [ -n "$json" ] && [ -d "/tmp/symbols-$env_name" ] || return 0
-            app_id=$(printf '%s' "$json" | python3 -c "import json,sys; print(json.load(sys.stdin)['client'][0]['client_info']['mobilesdk_app_id'])")
+            app_id=$(printf '%s' "$json" | PKG="$pkg" python3 -c "import json,os,sys; d=json.load(sys.stdin); pkg=os.environ['PKG']; print(next(c['client_info']['mobilesdk_app_id'] for c in d['client'] if c['client_info']['android_client_info']['package_name']==pkg))")
             firebase crashlytics:symbols:upload --app="$app_id" "/tmp/symbols-$env_name"
           }
-          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING"; fi
-          upload prod "$GS_PROD"
+          if [ "$BRANCH" != "main" ]; then upload staging "$GS_STAGING" com.marmah90.admin.staging; fi
+          upload prod "$GS_PROD" com.marmah90.admin
       - uses: actions/upload-artifact@v4
         if: ${{ github.ref_name != 'main' }}
         with:
@@ -176,3 +187,42 @@ jobs:
           name: marmah90-admin-prod
           path: /tmp/admin-prod.apk
           retention-days: 14
+
+  release:
+    needs: [player, admin]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub release for this version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' player_app/pubspec.yaml | head -n1)
+          [ -n "$VERSION" ] || { echo "no version found in player_app/pubspec.yaml"; exit 1; }
+          mkdir -p out
+          if [ "$BRANCH" = "main" ]; then
+            TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"; PRE=""
+            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-$VERSION.apk"
+            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-$VERSION.apk"
+          else
+            TAG="staging-v$VERSION"; TITLE="Marmah 90 staging v$VERSION"; PRE="--prerelease"
+            cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging-$VERSION.apk"
+            cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging-$VERSION.apk"
+            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod-$VERSION.apk"
+            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod-$VERSION.apk"
+          fi
+          echo "Publishing $TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --clobber
+          else
+            gh release create "$TAG" $PRE --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+          fi
