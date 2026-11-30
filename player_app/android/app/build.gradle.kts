@@ -34,6 +34,11 @@ android {
     // Two flavors so staging and production can be installed side by side:
     // prod keeps com.marmah90.player, staging gets com.marmah90.player.staging. CI writes each flavor's
     // google-services.json to android/app/src/<flavor>/google-services.json.
+    buildFeatures {
+        // AGP 9 turns resValues off by default; the flavors set the app name with resValue.
+        resValues = true
+    }
+
     flavorDimensions += "env"
     productFlavors {
         create("prod") {
