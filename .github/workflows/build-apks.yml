@@ -16,6 +16,10 @@ on:
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
 # Releases are named after the app version in pubspec.yaml: staging-v<version> on staging, v<version> on main.
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   player:
     runs-on: ubuntu-latest
