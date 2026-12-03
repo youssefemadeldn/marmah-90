@@ -7,6 +7,7 @@ import 'package:signalr_netcore/hub_connection_builder.dart';
 import 'package:signalr_netcore/http_connection_options.dart';
 
 import '../constants/api_constants.dart';
+import '../monitoring/crash_service.dart';
 import '../storage/secure_storage_helper.dart';
 
 /// Live "this day changed" feed over SignalR (poke-then-pull): the hub sends
@@ -51,6 +52,7 @@ class LiveSlotsService {
       await _rejoinGroups();
     } catch (e) {
       debugPrint('LiveSlotsService start failed: $e');
+      AppCrash.nonFatal(e, null, 'live_slots_connect');
     } finally {
       _starting!.complete();
       _starting = null;

@@ -7,6 +7,7 @@ import 'package:signalr_netcore/hub_connection_builder.dart';
 import 'package:signalr_netcore/http_connection_options.dart';
 
 import '../constants/api_constants.dart';
+import '../monitoring/monitoring_service.dart';
 import '../push/push_service.dart';
 import '../storage/secure_storage_helper.dart';
 
@@ -47,8 +48,10 @@ class LiveSlotsService {
       _hub ??= _build();
       await _hub!.start();
       await _rejoinGroups();
+      AppAnalytics.event('live_slots_connected');
     } catch (e) {
       debugPrint('LiveSlotsService start failed: $e');
+      AppAnalytics.event('live_slots_connect_failed', {'error': e.toString().substring(0, e.toString().length > 60 ? 60 : e.toString().length)});
     } finally {
       _starting!.complete();
       _starting = null;
@@ -69,6 +72,7 @@ class LiveSlotsService {
       if (first is Map && first['date'] is String) _slotsChanged.add(first['date'] as String);
     });
     hub.onreconnected(({connectionId}) async {
+      AppAnalytics.event('live_slots_reconnected');
       await _rejoinGroups();
       // Resync: anything could have changed while we were away. One poke per
       // joined day sends every watching screen back to REST once.
