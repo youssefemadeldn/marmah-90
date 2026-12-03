@@ -33,7 +33,7 @@ class SlotCard extends StatelessWidget {
                   ],
                 ),
               ),
-              SlotStatusChip(status: slot.status),
+              SlotStatusChip(status: slot.displayStatus(DateTime.now())),
             ],
           ),
         ),

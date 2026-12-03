@@ -43,4 +43,20 @@ class BookingsListCubit extends Cubit<BookingsListState> {
       },
     );
   }
+
+  /// Poll tick: reload the first page without loading or error states.
+  /// Skipped while a page is loading; a failure keeps the last good list.
+  Future<void> silentRefresh() async {
+    final current = state;
+    if (current is! BookingsListLoaded || current.loadingMore) return;
+    final result = await _repository.list(date: date, status: status, query: query, page: 1);
+    if (state is! BookingsListLoaded) return;
+    result.fold(
+      (_) {},
+      (page) {
+        _page = 1;
+        emit(BookingsListLoaded(page.items, hasMore: page.hasMore));
+      },
+    );
+  }
 }

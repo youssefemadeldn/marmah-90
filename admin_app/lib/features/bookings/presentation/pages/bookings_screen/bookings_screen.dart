@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
+import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/cancel_booking_args.dart';
@@ -23,24 +26,43 @@ class BookingsScreen extends StatefulWidget {
   State<BookingsScreen> createState() => _BookingsScreenState();
 }
 
-class _BookingsScreenState extends State<BookingsScreen> {
+class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObserver {
   final _search = TextEditingController();
   final _scroll = ScrollController();
+  // Live list: poll every 30s while the filter is set to today.
+  Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<BookingsListCubit>().load();
     _scroll.addListener(() {
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) context.read<BookingsListCubit>().loadMore();
     });
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<BookingsListCubit>().load();
+  }
+
+  void _poll() {
+    final cubit = context.read<BookingsListCubit>();
+    final d = cubit.date;
+    if (d == null) return;
+    final today = FormatHelper.pitchNowDate();
+    if (d.year == today.year && d.month == today.month && d.day == today.day) cubit.silentRefresh();
   }
 
   Future<void> _pickDate() async {

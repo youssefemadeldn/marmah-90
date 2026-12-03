@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,12 +34,45 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  // Live status: poll every 30s while viewing today, repaint every 15s so time-based
+  // chip flips (available -> playing now -> ended) land on the minute between polls.
+  Timer? _pollTimer;
+  Timer? _tickTimer;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<SlotsCubit>().load();
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushSetup());
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+    _tickTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    _tickTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().refresh();
+  }
+
+  void _poll() {
+    final cubit = context.read<SlotsCubit>();
+    final s = cubit.state;
+    if (s is! SlotsLoaded || s.days.isEmpty) return;
+    final today = s.days.first.date;
+    final viewingToday =
+        s.selected.year == today.year && s.selected.month == today.month && s.selected.day == today.day;
+    if (viewingToday) cubit.silentRefresh();
   }
 
   /// First launch after login: explain, then ask. Already allowed: just re-register the token.
