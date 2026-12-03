@@ -52,6 +52,17 @@ public class FakePushSender : IPushSender
     }
 }
 
+public class FakeLiveBroadcaster : ISlotLiveBroadcaster
+{
+    public List<DateOnly> Broadcasts { get; } = [];
+
+    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
+    {
+        Broadcasts.Add(businessDate);
+        return Task.CompletedTask;
+    }
+}
+
 // In-memory SQLite keeps the real schema, including the partial unique index on active bookings.
 public sealed class TestHost : IAsyncDisposable
 {
@@ -60,6 +71,7 @@ public sealed class TestHost : IAsyncDisposable
     public FakeClock Clock { get; } = new();
     public FakeEmailSender Email { get; } = new();
     public FakePushSender Push { get; } = new();
+    public FakeLiveBroadcaster Live { get; } = new();
 
     public TestHost()
     {
@@ -80,6 +92,7 @@ public sealed class TestHost : IAsyncDisposable
         services.AddSingleton<IClock>(Clock);
         services.AddSingleton<IEmailSender>(Email);
         services.AddSingleton<IPushSender>(Push);
+        services.AddSingleton<ISlotLiveBroadcaster>(Live);
         Root = services.BuildServiceProvider();
 
         using var scope = Root.CreateScope();

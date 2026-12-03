@@ -49,6 +49,18 @@ public static class IdentityServiceExtension
                     NameClaimType = ClaimTypes.Name,
                     RoleClaimType = ClaimTypes.Role,
                 };
+                // SignalR clients cannot set headers on the WebSocket handshake, so the hub
+                // accepts the token as a query parameter on its own path only.
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs/slots"))
+                            context.Token = accessToken;
+                        return Task.CompletedTask;
+                    },
+                };
             });
 
         services.AddAuthorizationBuilder()

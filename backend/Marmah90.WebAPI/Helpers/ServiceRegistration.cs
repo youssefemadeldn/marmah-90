@@ -55,6 +55,9 @@ public static class ServiceRegistration
         else
             services.AddSingleton<IPushSender, NoOpPushSender>();
 
+        // Live slot-change broadcast; the WebAPI host overrides this with the SignalR implementation.
+        services.AddSingleton<ISlotLiveBroadcaster, NoOpSlotLiveBroadcaster>();
+
         // Background jobs
         services.AddHostedService<HoldExpirationService>();
         services.AddHostedService<ReminderService>();
