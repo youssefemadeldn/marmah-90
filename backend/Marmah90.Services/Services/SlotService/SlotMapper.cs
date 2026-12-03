@@ -29,14 +29,20 @@ public static class SlotMapper
         };
     }
 
-    public static SlotProfileDto ToProfile(Slot slot, DateTime nowUtc) => new()
+    public static SlotProfileDto ToProfile(Slot slot, DateTime nowUtc)
     {
-        Id = slot.Id,
-        StartsAt = PitchClock.Utc(slot.StartsAt),
-        EndsAt = PitchClock.Utc(slot.EndsAt),
-        Price = slot.Price,
-        Status = StatusOf(slot, nowUtc),
-    };
+        var active = ActiveBooking(slot, nowUtc);
+        return new()
+        {
+            Id = slot.Id,
+            StartsAt = PitchClock.Utc(slot.StartsAt),
+            EndsAt = PitchClock.Utc(slot.EndsAt),
+            Price = slot.Price,
+            Status = StatusOf(slot, nowUtc),
+            BookedByName = active is null ? null
+                : active.User?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
+        };
+    }
 
     public static AdminSlotDto ToAdmin(Slot slot, DateTime nowUtc)
     {

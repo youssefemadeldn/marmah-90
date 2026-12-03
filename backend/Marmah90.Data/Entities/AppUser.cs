@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Marmah90.Data.Enums;
 using Microsoft.AspNetCore.Identity;
 
@@ -6,6 +7,10 @@ namespace Marmah90.Data.Entities;
 public class AppUser : IdentityUser<Guid>
 {
     public string FullName { get; set; } = string.Empty;
+
+    // Display-only name shown on slots the player books. Never unique, 3-20 chars, nullable for existing users.
+    [MaxLength(20)]
+    public string? Nickname { get; set; }
     public UserRole Role { get; set; } = UserRole.Player;
     public bool IsBlocked { get; set; }
     public AppLanguage PreferredLanguage { get; set; } = AppLanguage.Ar;

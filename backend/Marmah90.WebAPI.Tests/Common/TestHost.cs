@@ -97,7 +97,7 @@ public sealed class TestHost : IAsyncDisposable
         return await action(scope.ServiceProvider);
     }
 
-    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null)
+    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null, string? nickname = null)
     {
         await using var scope = Root.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -105,6 +105,7 @@ public sealed class TestHost : IAsyncDisposable
         {
             Id = Guid.NewGuid(),
             FullName = name,
+            Nickname = nickname,
             Email = email ?? $"{Guid.NewGuid():N}@example.test",
             PhoneNumber = "+201001234567",
             Role = role,

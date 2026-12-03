@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129142520_AddAnnouncements";
+    public override string LastMigrationId => "20261203055103_AddUserNickname";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -134,6 +134,10 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Nickname")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
 
                 b.Property<string>("NormalizedEmail")
                     .HasMaxLength(256)

@@ -41,6 +41,10 @@ class AppStrings {
   String get statusBooked => 'statusBooked'.tr();
   String get statusInProgress => 'statusInProgress'.tr();
   String get statusClosedForBooking => 'statusClosedForBooking'.tr();
+  String get nickname => 'nickname'.tr();
+  String get nicknameHint => 'nicknameHint'.tr();
+  String get errorNickname => 'errorNickname'.tr();
+  String get playerFallback => 'playerFallback'.tr();
   String get statusClosed => 'statusClosed'.tr();
   String get statusPast => 'statusPast'.tr();
   String get actionBook => 'actionBook'.tr();

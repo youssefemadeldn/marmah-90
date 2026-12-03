@@ -13,6 +13,7 @@ class RegisterCubit extends Cubit<RegisterState> {
 
   Future<void> register({
     required String fullName,
+    required String nickname,
     required String phone,
     required String email,
     required String password,
@@ -22,6 +23,7 @@ class RegisterCubit extends Cubit<RegisterState> {
     AppAnalytics.event('sign_up_started');
     final result = await _repository.register(
       fullName: fullName.trim(),
+      nickname: nickname.trim(),
       phone: phone.trim(),
       email: email.trim(),
       password: password,

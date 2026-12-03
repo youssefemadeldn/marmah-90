@@ -19,8 +19,16 @@ public class AuthFlowTests : IAsyncLifetime
     private Task<ServiceResult<AuthResultDto>> Register(string email = "ali@example.test") => _host.Run(sp =>
         sp.GetRequiredService<IAuthService>().RegisterAsync(new RegisterDto
         {
-            FullName = "Ali", Phone = "01012345678", Email = email, Password = "Passw0rd-ok",
+            FullName = "Ali", Nickname = "Zizo", Phone = "01012345678", Email = email, Password = "Passw0rd-ok",
         }));
+
+    [Fact]
+    public async Task Register_stores_the_nickname_and_returns_it()
+    {
+        var registered = await Register();
+        registered.Success.Should().BeTrue();
+        registered.Data!.User.Nickname.Should().Be("Zizo");
+    }
 
     [Fact]
     public async Task Register_then_login_works_and_phone_is_normalized()

@@ -30,13 +30,14 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, Unit>> register({
     required String fullName,
+    required String nickname,
     required String phone,
     required String email,
     required String password,
     required String language,
   }) async =>
       _saveTokens(await _remote.register(
-        RegisterRequest(fullName: fullName, phone: phone, email: email, password: password, language: language),
+        RegisterRequest(fullName: fullName, nickname: nickname, phone: phone, email: email, password: password, language: language),
       ));
 
   @override
