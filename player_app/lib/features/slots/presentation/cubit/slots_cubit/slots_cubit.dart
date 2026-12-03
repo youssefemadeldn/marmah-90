@@ -51,4 +51,18 @@ class SlotsCubit extends Cubit<SlotsState> {
     final current = state;
     return load(keepSelected: current is SlotsLoaded ? current.selected : null);
   }
+
+  /// Poll tick: refetch the visible day without loading or error states.
+  /// A failure keeps the last good list; the next tick retries.
+  Future<void> silentRefresh() async {
+    final current = state;
+    if (current is! SlotsLoaded) return;
+    final result = await _repository.getSlots(current.selected);
+    final latest = state;
+    if (latest is! SlotsLoaded || latest.selected != current.selected) return;
+    result.fold(
+      (_) {},
+      (slots) => emit(SlotsLoaded(days: current.days, selected: current.selected, slots: slots)),
+    );
+  }
 }

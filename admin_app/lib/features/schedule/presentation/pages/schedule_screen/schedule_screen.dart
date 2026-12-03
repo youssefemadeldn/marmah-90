@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/di/injection_container.dart';
+import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/app_routes.dart';
@@ -29,11 +32,36 @@ class ScheduleScreen extends StatefulWidget {
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObserver {
+  // Live board: poll every 30s while viewing today; statuses also repaint with each tick.
+  Timer? _pollTimer;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<ScheduleListCubit>().load();
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<ScheduleListCubit>().load();
+  }
+
+  void _poll() {
+    final cubit = context.read<ScheduleListCubit>();
+    if (cubit.state is! ScheduleListLoaded) return;
+    final today = FormatHelper.pitchNowDate();
+    final d = cubit.date;
+    if (d.year == today.year && d.month == today.month && d.day == today.day) cubit.silentRefresh();
   }
 
   Future<void> _reload() => context.read<ScheduleListCubit>().load();

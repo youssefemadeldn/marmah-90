@@ -9,8 +9,8 @@ enum SlotStatus {
   closed,
   past;
 
-  static SlotStatus parse(String value) =>
-      SlotStatus.values.firstWhere((s) => s.name == value.toLowerCase(), orElse: () => SlotStatus.closed);
+  static SlotStatus parse(String value) => SlotStatus.values
+      .firstWhere((s) => s.name.toLowerCase() == value.toLowerCase(), orElse: () => SlotStatus.closed);
 }
 
 class SlotBooking extends Equatable {

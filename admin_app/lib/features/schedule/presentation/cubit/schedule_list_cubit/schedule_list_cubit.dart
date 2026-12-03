@@ -24,4 +24,18 @@ class ScheduleListCubit extends Cubit<ScheduleListState> {
       (slots) => emit(ScheduleListLoaded(_date, slots)),
     );
   }
+
+  /// Poll tick: refetch the visible day without loading or error states.
+  /// A failure keeps the last good list; the next tick retries.
+  Future<void> silentRefresh() async {
+    final current = state;
+    if (current is! ScheduleListLoaded) return;
+    final result = await _repository.getSchedule(current.date);
+    final latest = state;
+    if (latest is! ScheduleListLoaded || latest.date != current.date) return;
+    result.fold(
+      (_) {},
+      (slots) => emit(ScheduleListLoaded(current.date, slots)),
+    );
+  }
 }
