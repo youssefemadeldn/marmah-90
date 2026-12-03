@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -53,7 +54,8 @@ class SlotsCubit extends Cubit<SlotsState> {
   }
 
   /// Poll tick: refetch the visible day without loading or error states.
-  /// A failure keeps the last good list; the next tick retries.
+  /// Emits only when the server list actually changed; a failure keeps the
+  /// last good list and the next tick retries. Nothing on screen flickers.
   Future<void> silentRefresh() async {
     final current = state;
     if (current is! SlotsLoaded) return;
@@ -62,7 +64,17 @@ class SlotsCubit extends Cubit<SlotsState> {
     if (latest is! SlotsLoaded || latest.selected != current.selected) return;
     result.fold(
       (_) {},
-      (slots) => emit(SlotsLoaded(days: current.days, selected: current.selected, slots: slots)),
+      (slots) {
+        if (listEquals(current.slots, slots)) return;
+        emit(SlotsLoaded(days: current.days, selected: current.selected, slots: slots));
+      },
     );
+  }
+
+  /// App resume: silent when a list is on screen, full load otherwise.
+  Future<void> resumeRefresh() {
+    final current = state;
+    if (current is SlotsLoaded) return silentRefresh();
+    return refresh();
   }
 }

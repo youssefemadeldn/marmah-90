@@ -41,6 +41,11 @@ class Booking extends Equatable {
   bool canCancel(DateTime now) =>
       (status == BookingStatus.confirmed || status == BookingStatus.held) && canCancelUntil != null && now.isBefore(canCancelUntil!);
 
+  /// A live hold can be resumed: the server keeps it until holdExpiresAt,
+  /// so the confirm screen can always be rebuilt from the booking itself.
+  bool isResumableHold(DateTime now) =>
+      status == BookingStatus.held && holdExpiresAt != null && holdExpiresAt!.isAfter(now);
+
   @override
   List<Object?> get props => [id, startsAt, endsAt, status, price, holdExpiresAt, confirmedAt, canCancelUntil, cancelledBy, cancelReason];
 }

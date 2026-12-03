@@ -128,6 +128,8 @@
   "book": "Book",
   "holdTitle": "Confirm your booking",
   "holdHint": "The slot is held for you. Confirm before the time runs out.",
+  "holdBannerTitle": "Slot on hold",
+  "holdExpiresIn": "ends in {time}",
   "releaseSlot": "Release slot",
   "holdReleased": "Slot released",
   "holdReleasedHint": "The hold time ended and the slot was released.",
@@ -185,5 +187,6 @@
   "privacyP3": "Usage statistics are optional and off until you allow them. If you opt in, we record which screens you open and which actions you take, without names, phone numbers or booking details. You can turn this off anytime in Profile.",
   "privacyP4": "Notifications are sent to your device through Firebase Cloud Messaging. You can turn them off in Profile or in your device settings.",
   "privacyP5": "We never sell your data or share it with advertisers.",
-  "privacyP6": "Questions about your data? Contact the venue through the booking details screen."
+  "privacyP6": "Questions about your data? Contact the venue through the booking details screen.",
+  "resumeHold": "Complete booking"
 }

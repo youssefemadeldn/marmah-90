@@ -134,6 +134,9 @@ class AppStrings {
   String get book => 'book'.tr();
   String get holdTitle => 'holdTitle'.tr();
   String get holdHint => 'holdHint'.tr();
+  String get resumeHold => 'resumeHold'.tr();
+  String get holdBannerTitle => 'holdBannerTitle'.tr();
+  String holdExpiresIn(String time) => 'holdExpiresIn'.tr(namedArgs: {'time': time});
   String get releaseSlot => 'releaseSlot'.tr();
   String get holdReleased => 'holdReleased'.tr();
   String get holdReleasedHint => 'holdReleasedHint'.tr();
