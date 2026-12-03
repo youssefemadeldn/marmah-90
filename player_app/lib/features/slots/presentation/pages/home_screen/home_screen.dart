@@ -39,17 +39,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   // chip flips (available -> playing now -> ended) land on the minute between polls.
   Timer? _pollTimer;
   Timer? _tickTimer;
+  Timer? _slotsPushDebounce;
+  StreamSubscription<String>? _slotsPushSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    context.read<SlotsCubit>().load();
+    context.read<SlotsCubit>().load().then((_) {
+      if (mounted) _subscribeTopics();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushSetup());
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
     _tickTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) setState(() {});
     });
+    _slotsPushSub = getIt<PushService>().slotsChanged.listen(_onSlotsPush);
   }
 
   @override
@@ -57,7 +62,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     _tickTimer?.cancel();
+    _slotsPushDebounce?.cancel();
+    _slotsPushSub?.cancel();
     super.dispose();
+  }
+
+  Future<void> _subscribeTopics() async {
+    final s = context.read<SlotsCubit>().state;
+    if (s is SlotsLoaded) await getIt<PushService>().subscribeToSlotDays(s.days.map((d) => d.date).toList());
+  }
+
+  // Silent slots_changed push: refetch the visible day, debounced so a burst of changes fetches once.
+  void _onSlotsPush(String date) {
+    _slotsPushDebounce?.cancel();
+    _slotsPushDebounce = Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      final cubit = context.read<SlotsCubit>();
+      final s = cubit.state;
+      if (s is SlotsLoaded && PushService.topicFor(s.selected) == 'slots-$date') cubit.silentRefresh();
+    });
   }
 
   @override

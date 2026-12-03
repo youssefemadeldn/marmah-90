@@ -36,12 +36,19 @@ public class FakeEmailSender : IEmailSender
 public class FakePushSender : IPushSender
 {
     public List<(IReadOnlyCollection<string> Tokens, string Title)> Sent { get; } = [];
+    public List<(string Topic, IReadOnlyDictionary<string, string> Data)> TopicMessages { get; } = [];
 
     public Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
         Sent.Add((fcmTokens, title));
         return Task.FromResult(PushResult.Empty);
+    }
+
+    public Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        TopicMessages.Add((topic, data));
+        return Task.CompletedTask;
     }
 }
 

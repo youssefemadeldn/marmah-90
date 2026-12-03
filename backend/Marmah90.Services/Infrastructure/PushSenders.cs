@@ -15,6 +15,12 @@ public class NoOpPushSender(ILogger<NoOpPushSender> logger) : IPushSender
         logger.LogWarning("Firebase is not configured, push to {Count} device(s) skipped", fcmTokens.Count);
         return Task.FromResult(new PushResult([], fcmTokens.Count));
     }
+
+    public Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        logger.LogWarning("Firebase is not configured, topic push to {Topic} skipped", topic);
+        return Task.CompletedTask;
+    }
 }
 
 public class FcmPushSender : IPushSender
@@ -62,5 +68,17 @@ public class FcmPushSender : IPushSender
 
         _logger.LogInformation("Push sent: {Success} ok, {Failure} failed", response.SuccessCount, response.FailureCount);
         return new PushResult(invalid, response.FailureCount);
+    }
+
+    public async Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        // Data-only: no Notification payload, so nothing pops on screen; apps refetch in the background.
+        var message = new Message
+        {
+            Topic = topic,
+            Data = data.ToDictionary(x => x.Key, x => x.Value),
+        };
+        await _messaging.SendAsync(message, ct);
+        _logger.LogInformation("Topic push sent to {Topic}", topic);
     }
 }

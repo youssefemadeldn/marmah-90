@@ -18,6 +18,7 @@ public class BookingMaintenanceService(
     IUnitOfWork unitOfWork,
     IClock clock,
     IPushSender pushSender,
+    Marmah90.Services.Services.SlotService.ISlotEvents slotEvents,
     ILogger<BookingMaintenanceService> logger) : IBookingMaintenanceService
 {
     public async Task<int> ExpireHoldsAsync()
@@ -37,6 +38,8 @@ public class BookingMaintenanceService(
         {
             await unitOfWork.SaveChangesAsync();
             logger.LogInformation("Expired {Count} stale holds", expired.Count);
+            foreach (var date in expired.Select(b => b.Slot.BusinessDate).Distinct())
+                await slotEvents.ChangedAsync(date);
         }
 
         return expired.Count;
