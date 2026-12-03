@@ -13,9 +13,15 @@ public static class SlotMapper
 
     public static SlotStatus StatusOf(Slot slot, DateTime nowUtc)
     {
-        if (slot.StartsAt <= nowUtc) return SlotStatus.Past;
+        // One lifecycle for every screen: a slot is Past only once it has ENDED.
+        // Between start and end a booked slot is InProgress; an unbooked one is ClosedForBooking
+        // (players can no longer hold it, admins can still add walk-ins until EndsAt).
+        if (slot.EndsAt <= nowUtc) return SlotStatus.Past;
         if (slot.IsClosed) return SlotStatus.Closed;
-        return ActiveBooking(slot, nowUtc)?.Status switch
+        var active = ActiveBooking(slot, nowUtc);
+        if (slot.StartsAt <= nowUtc)
+            return active?.Status == BookingStatus.Confirmed ? SlotStatus.InProgress : SlotStatus.ClosedForBooking;
+        return active?.Status switch
         {
             BookingStatus.Held => SlotStatus.Held,
             BookingStatus.Confirmed => SlotStatus.Booked,

@@ -4,6 +4,8 @@ enum SlotStatus {
   available,
   held,
   booked,
+  inProgress,
+  closedForBooking,
   closed,
   past;
 

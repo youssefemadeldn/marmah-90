@@ -33,6 +33,8 @@
   "statusAvailable": "متاح",
   "statusHeld": "محجوز مؤقتًا",
   "statusBooked": "محجوز",
+  "statusInProgress": "جاري اللعب",
+  "statusClosedForBooking": "انتهى الحجز",
   "statusClosed": "مغلق",
   "statusPast": "انتهى",
   "actionBook": "احجز لعميل",
