@@ -44,5 +44,5 @@ class Slot extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, startsAt, endsAt, price, status];
+  List<Object?> get props => [id, startsAt, endsAt, price, status, bookedByName];
 }

@@ -9,6 +9,7 @@ import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/router/app_routes.dart';
+import '../../../../core/router/args/hold_args.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
 import '../../../../core/widgets/error_state_widget.dart';
@@ -105,7 +106,35 @@ class _TabBody extends StatelessWidget {
                           context.push(AppRoutes.bookingDetailsPath(b.id));
                         },
                         footer: scope == BookingScope.upcoming
-                            ? CancelSection(booking: b, contactPhone: state.contactPhone, onCancel: () => _cancel(context, b.id))
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // A live hold is resumable: the server keeps it until holdExpiresAt,
+                                  // so the confirm screen is rebuilt from the booking itself.
+                                  if (b.isResumableHold(DateTime.now())) ...[
+                                    FilledButton.icon(
+                                      icon: const Icon(LucideIcons.timer),
+                                      label: Text(l10n.resumeHold),
+                                      onPressed: () async {
+                                        AppAnalytics.event('hold_resumed');
+                                        await context.push<void>(
+                                          AppRoutes.hold,
+                                          extra: HoldArgs(
+                                            bookingId: b.id,
+                                            holdExpiresAt: b.holdExpiresAt!,
+                                            startsAt: b.startsAt,
+                                            endsAt: b.endsAt,
+                                            price: b.price,
+                                          ),
+                                        );
+                                        cubit.load();
+                                      },
+                                    ),
+                                    SizedBox(height: AppSpacing.v8),
+                                  ],
+                                  CancelSection(booking: b, contactPhone: state.contactPhone, onCancel: () => _cancel(context, b.id)),
+                                ],
+                              )
                             : null,
                       );
                     },

@@ -10,6 +10,7 @@ import '../../../../../core/helpers/bottom_sheet_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
+import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/push/push_service.dart';
 import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../../../core/router/app_routes.dart';
@@ -25,6 +26,7 @@ import '../../cubit/hold_cubit/hold_state.dart';
 import '../../cubit/slots_cubit/slots_cubit.dart';
 import '../../cubit/slots_cubit/slots_state.dart';
 import 'home_date_strip.dart';
+import 'hold_banner.dart';
 import 'slot_card.dart';
 import 'slot_details_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -43,6 +45,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Timer? _tickTimer;
   Timer? _slotsPushDebounce;
   StreamSubscription<String>? _slotsPushSub;
+  StreamSubscription<String>? _liveSub;
+
+  /// Bumped on every live poke / fallback poll so the hold banner refetches.
+  int _bannerTick = 0;
 
   @override
   void initState() {
@@ -51,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     context.read<SlotsCubit>().load().then((_) {
       if (mounted) {
         _subscribeTopics();
+        _startLive();
         _nicknamePrompt();
       }
     });
@@ -60,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (mounted) setState(() {});
     });
     _slotsPushSub = getIt<PushService>().slotsChanged.listen(_onSlotsPush);
+    _liveSub = getIt<LiveSlotsService>().slotsChanged.listen(_onSlotsPush);
   }
 
   @override
@@ -69,12 +77,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _tickTimer?.cancel();
     _slotsPushDebounce?.cancel();
     _slotsPushSub?.cancel();
+    _liveSub?.cancel();
     super.dispose();
   }
 
   Future<void> _subscribeTopics() async {
     final s = context.read<SlotsCubit>().state;
     if (s is SlotsLoaded) await getIt<PushService>().subscribeToSlotDays(s.days.map((d) => d.date).toList());
+  }
+
+  /// Connect the live hub and join the visible day groups. Pokes then arrive on
+  /// [LiveSlotsService.slotsChanged]; while connected, the 30s poll stands down.
+  Future<void> _startLive() async {
+    final live = getIt<LiveSlotsService>();
+    await live.ensureStarted();
+    if (!mounted) return;
+    final s = context.read<SlotsCubit>().state;
+    if (s is SlotsLoaded) await live.syncDays(s.days.map((d) => d.date).toList());
   }
 
   /// One-time ask for existing users who registered before nicknames existed.
@@ -97,30 +116,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
-  // Silent slots_changed push: refetch the visible day, debounced so a burst of changes fetches once.
+  /// True while a sheet, dialog or pushed route (hold flow, profile, ...) sits on top of home.
+  /// Polling must never fire then: a mid-booking rebuild can destroy the flow.
+  bool get _covered => !mounted || ModalRoute.of(context)?.isCurrent != true;
+
+  // Silent slots_changed push or live poke: refetch the visible day, debounced so a burst of changes fetches once.
   void _onSlotsPush(String date) {
     _slotsPushDebounce?.cancel();
     _slotsPushDebounce = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
+      if (_covered) return;
       final cubit = context.read<SlotsCubit>();
       final s = cubit.state;
       if (s is SlotsLoaded && PushService.topicFor(s.selected) == 'slots-$date') cubit.silentRefresh();
+      setState(() => _bannerTick++);
     });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().refresh();
+    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().resumeRefresh();
   }
 
   void _poll() {
+    if (_covered) return;
+    if (getIt<LiveSlotsService>().isConnected) return; // live pokes drive refreshes; poll is the offline fallback
     final cubit = context.read<SlotsCubit>();
     final s = cubit.state;
     if (s is! SlotsLoaded || s.days.isEmpty) return;
     final today = s.days.first.date;
     final viewingToday =
         s.selected.year == today.year && s.selected.month == today.month && s.selected.day == today.day;
-    if (viewingToday) cubit.silentRefresh();
+    if (viewingToday) {
+      cubit.silentRefresh();
+      setState(() => _bannerTick++);
+    }
   }
 
   /// First launch after login: explain, then ask. Already allowed: just re-register the token.
@@ -158,7 +187,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         AppRoutes.hold,
         extra: HoldArgs(bookingId: b.id, holdExpiresAt: b.holdExpiresAt, startsAt: b.startsAt, endsAt: b.endsAt, price: b.price),
       );
-      if (mounted) await slots.refresh();
+      if (mounted) {
+        setState(() => _bannerTick++);
+        await slots.resumeRefresh();
+      }
     }
     if (state is HoldError) {
       getIt<SnackBarHelper>().showError(state.message);
@@ -182,6 +214,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               SlotsLoaded() => Column(
                   children: [
                     SizedBox(height: AppSpacing.v8),
+                    HoldBanner(
+                      refreshTick: _bannerTick,
+                      onResume: (b) async {
+                        AppAnalytics.event('hold_resumed_from_banner', {'booking_id': b.id});
+                        await context.push<void>(
+                          AppRoutes.hold,
+                          extra: HoldArgs(
+                            bookingId: b.id,
+                            holdExpiresAt: b.holdExpiresAt!,
+                            startsAt: b.startsAt,
+                            endsAt: b.endsAt,
+                            price: b.price,
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() => _bannerTick++);
+                          await cubit.resumeRefresh();
+                        }
+                      },
+                    ),
                     HomeDateStrip(days: state.days, selected: state.selected, onSelect: cubit.select),
                     SizedBox(height: AppSpacing.v8),
                     Expanded(

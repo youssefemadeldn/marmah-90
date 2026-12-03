@@ -20,6 +20,7 @@ import 'package:player_app/core/di/register_module.dart' as _i280;
 import 'package:player_app/core/helpers/dialog_helper.dart' as _i125;
 import 'package:player_app/core/helpers/snack_bar_helper.dart' as _i218;
 import 'package:player_app/core/l10n/locale_cubit.dart' as _i853;
+import 'package:player_app/core/live/live_slots_service.dart' as _i767;
 import 'package:player_app/core/monitoring/analytics_consent_cubit.dart'
     as _i729;
 import 'package:player_app/core/monitoring/monitoring_service.dart' as _i466;
@@ -89,6 +90,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i853.LocaleCubit>(
       () => _i853.LocaleCubit(gh<_i65.SecureStorageHelper>()),
+    );
+    gh.lazySingleton<_i767.LiveSlotsService>(
+      () => _i767.LiveSlotsService(gh<_i65.SecureStorageHelper>()),
     );
     gh.lazySingleton<_i466.MonitoringService>(
       () => _i466.MonitoringService(gh<_i65.SecureStorageHelper>()),
