@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
+import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
+import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/cancel_booking_args.dart';
 import '../../../../../core/widgets/app_loading_indicator.dart';
@@ -31,6 +33,8 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
   final _scroll = ScrollController();
   // Live list: poll every 30s while the filter is set to today.
   Timer? _pollTimer;
+  StreamSubscription<String>? _liveSub;
+  Timer? _liveDebounce;
 
   @override
   void initState() {
@@ -41,23 +45,54 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
       if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) context.read<BookingsListCubit>().loadMore();
     });
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+    _startLive();
+    _liveSub = getIt<LiveSlotsService>().slotsChanged.listen(_onLive);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
+    _liveDebounce?.cancel();
+    _liveSub?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  /// Connect the live hub and watch today plus the filtered day (when set).
+  /// While connected the 30s poll stands down; pokes drive refreshes.
+  Future<void> _startLive() async {
+    final live = getIt<LiveSlotsService>();
+    await live.ensureStarted();
+    if (!mounted) return;
+    live.watchDay(FormatHelper.pitchNowDate());
+    final d = context.read<BookingsListCubit>().date;
+    if (d != null) live.watchDay(d);
+  }
+
+  // Live poke: refetch the list, debounced so a burst of changes fetches once.
+  // A filtered list only refreshes on its own day; the unfiltered list on any day.
+  void _onLive(String date) {
+    _liveDebounce?.cancel();
+    _liveDebounce = Timer(const Duration(seconds: 3), () {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final cubit = context.read<BookingsListCubit>();
+      final d = cubit.date;
+      if (d == null || LiveSlotsService.topicFor(d) == 'slots-$date') cubit.silentRefresh();
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<BookingsListCubit>().load();
+    if (state == AppLifecycleState.resumed && mounted) context.read<BookingsListCubit>().resumeRefresh();
   }
 
   void _poll() {
+    // Never poll while a sheet, dialog or pushed route covers the list:
+    // a mid-action rebuild can destroy an in-progress booking or cancel.
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (getIt<LiveSlotsService>().isConnected) return; // live pokes drive refreshes; poll is the offline fallback
     final cubit = context.read<BookingsListCubit>();
     final d = cubit.date;
     if (d == null) return;
@@ -73,7 +108,11 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
       firstDate: DateTime(2024),
       lastDate: DateTime(2100),
     );
-    if (picked != null) await cubit.load(date: DateTime(picked.year, picked.month, picked.day));
+    if (picked != null) {
+      final day = DateTime(picked.year, picked.month, picked.day);
+      getIt<LiveSlotsService>().watchDay(day);
+      await cubit.load(date: day);
+    }
   }
 
   Future<void> _cancel(AdminBooking b) async {
