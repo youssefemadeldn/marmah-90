@@ -15,6 +15,9 @@ public interface IPushSender
 {
     Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
+
+    /// <summary>Silent data-only message to every app subscribed to a topic (e.g. slots-2026-12-03).</summary>
+    Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
 }
 
 public interface IJwtTokenService
