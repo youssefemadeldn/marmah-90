@@ -53,10 +53,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<ScheduleListCubit>().load();
+    if (state == AppLifecycleState.resumed && mounted) context.read<ScheduleListCubit>().resumeRefresh();
   }
 
   void _poll() {
+    // Never poll while a sheet, dialog or pushed route covers the board:
+    // a mid-action rebuild can destroy an in-progress booking or edit.
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     final cubit = context.read<ScheduleListCubit>();
     if (cubit.state is! ScheduleListLoaded) return;
     final today = FormatHelper.pitchNowDate();

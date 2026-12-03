@@ -54,10 +54,13 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<BookingsListCubit>().load();
+    if (state == AppLifecycleState.resumed && mounted) context.read<BookingsListCubit>().resumeRefresh();
   }
 
   void _poll() {
+    // Never poll while a sheet, dialog or pushed route covers the list:
+    // a mid-action rebuild can destroy an in-progress booking or cancel.
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     final cubit = context.read<BookingsListCubit>();
     final d = cubit.date;
     if (d == null) return;

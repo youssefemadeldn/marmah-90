@@ -97,11 +97,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// True while a sheet, dialog or pushed route (hold flow, profile, ...) sits on top of home.
+  /// Polling must never fire then: a mid-booking rebuild can destroy the flow.
+  bool get _covered => !mounted || ModalRoute.of(context)?.isCurrent != true;
+
   // Silent slots_changed push: refetch the visible day, debounced so a burst of changes fetches once.
   void _onSlotsPush(String date) {
     _slotsPushDebounce?.cancel();
     _slotsPushDebounce = Timer(const Duration(seconds: 5), () {
-      if (!mounted) return;
+      if (_covered) return;
       final cubit = context.read<SlotsCubit>();
       final s = cubit.state;
       if (s is SlotsLoaded && PushService.topicFor(s.selected) == 'slots-$date') cubit.silentRefresh();
@@ -110,10 +114,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().refresh();
+    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().resumeRefresh();
   }
 
   void _poll() {
+    if (_covered) return;
     final cubit = context.read<SlotsCubit>();
     final s = cubit.state;
     if (s is! SlotsLoaded || s.days.isEmpty) return;
@@ -158,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         AppRoutes.hold,
         extra: HoldArgs(bookingId: b.id, holdExpiresAt: b.holdExpiresAt, startsAt: b.startsAt, endsAt: b.endsAt, price: b.price),
       );
-      if (mounted) await slots.refresh();
+      if (mounted) await slots.resumeRefresh();
     }
     if (state is HoldError) {
       getIt<SnackBarHelper>().showError(state.message);
