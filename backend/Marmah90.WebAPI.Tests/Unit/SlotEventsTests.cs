@@ -43,6 +43,37 @@ public class SlotEventsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Slot_changes_also_broadcast_live_to_connected_apps()
+    {
+        var slot = _slots[3];
+        var before = _host.Live.Broadcasts.Count(b => b == slot.BusinessDate);
+
+        var held = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
+            .HoldAsync(_player.Id, new HoldBookingDto { SlotId = slot.Id }));
+        held.Success.Should().BeTrue();
+        await _host.Run(sp => sp.GetRequiredService<IBookingService>().ConfirmAsync(_player.Id, held.Data!.Id));
+        await _host.Run(sp => sp.GetRequiredService<IBookingService>().CancelAsync(_player.Id, held.Data!.Id));
+
+        _host.Live.Broadcasts.Count(b => b == slot.BusinessDate).Should().Be(before + 3);
+    }
+
+    [Fact]
+    public async Task Expiring_a_hold_broadcasts_live_too()
+    {
+        var slot = _slots[3];
+        var held = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
+            .HoldAsync(_player.Id, new HoldBookingDto { SlotId = slot.Id }));
+        held.Success.Should().BeTrue();
+        var before = _host.Live.Broadcasts.Count;
+
+        _host.Clock.Advance(TimeSpan.FromMinutes(11));
+        await _host.Run(sp => sp.GetRequiredService<IBookingMaintenanceService>().ExpireHoldsAsync());
+
+        _host.Live.Broadcasts.Count.Should().Be(before + 1);
+        _host.Live.Broadcasts.Last().Should().Be(slot.BusinessDate);
+    }
+
+    [Fact]
     public async Task Expiring_a_stale_hold_notifies_the_day_topic()
     {
         var slot = _slots[3];
