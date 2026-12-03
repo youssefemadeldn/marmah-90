@@ -33,7 +33,17 @@ class SlotCard extends StatelessWidget {
                   ],
                 ),
               ),
-              SlotStatusChip(status: slot.displayStatus(DateTime.now())),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  SlotStatusChip(status: slot.displayStatus(DateTime.now())),
+                  if (slot.displayStatus(DateTime.now()) == SlotStatus.booked ||
+                      slot.displayStatus(DateTime.now()) == SlotStatus.inProgress) ...[
+                    SizedBox(height: AppSpacing.v4),
+                    Text(slot.bookedByName ?? l10n.playerFallback, style: AppTextStyles.labelSmall),
+                  ],
+                ],
+              ),
             ],
           ),
         ),

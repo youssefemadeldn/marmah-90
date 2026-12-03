@@ -19,7 +19,15 @@ class Slot extends Equatable {
   final DateTime endsAt;
   final double price;
   final SlotStatus status;
-  const Slot({required this.id, required this.startsAt, required this.endsAt, required this.price, required this.status});
+  final String? bookedByName;
+  const Slot({
+    required this.id,
+    required this.startsAt,
+    required this.endsAt,
+    required this.price,
+    required this.status,
+    this.bookedByName,
+  });
 
   /// Time-derived status between server refreshes: flips to inProgress / closedForBooking / past
   /// exactly at the slot boundaries without waiting for the next fetch. Booking changes

@@ -8,12 +8,14 @@ public class SlotWithSpecs : BaseSpecification<Slot>
     public SlotWithSpecs(Guid id) : base(x => x.Id == id)
     {
         AddInclude(x => x.Bookings);
+        AddInclude("Bookings.User");
     }
 
     // Slots of one business date, or a date range, with their bookings.
     public SlotWithSpecs(DateOnly from, DateOnly to) : base(BuildRangePredicate(from, to))
     {
         AddInclude(x => x.Bookings);
+        AddInclude("Bookings.User");
         ApplyOrderBy(x => x.StartsAt);
     }
 

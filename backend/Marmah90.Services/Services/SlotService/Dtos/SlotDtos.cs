@@ -9,6 +9,8 @@ public class SlotProfileDto
     public required DateTime EndsAt { get; init; }
     public required decimal Price { get; init; }
     public required SlotStatus Status { get; init; }
+    /// <summary>Nickname of the player who booked, the admin-typed name for walk-ins, or null.</summary>
+    public string? BookedByName { get; init; }
 }
 
 public class SlotDayDto

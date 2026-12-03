@@ -9,6 +9,7 @@ public static class UserMapper
     {
         Id = u.Id,
         FullName = u.FullName,
+        Nickname = u.Nickname,
         Phone = u.PhoneNumber ?? string.Empty,
         Email = u.Email ?? string.Empty,
         Role = u.Role.ToString(),
@@ -19,6 +20,7 @@ public static class UserMapper
     {
         Id = u.Id,
         FullName = u.FullName,
+        Nickname = u.Nickname,
         Phone = u.PhoneNumber ?? string.Empty,
         Email = u.Email ?? string.Empty,
         IsBlocked = u.IsBlocked,

@@ -30,6 +30,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _nickname = TextEditingController();
   final _phone = TextEditingController();
   bool _filled = false;
 
@@ -43,6 +44,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _nickname.dispose();
     _phone.dispose();
     super.dispose();
   }
@@ -72,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final p = state.profile;
         if (p != null && !_filled) {
           _name.text = p.fullName;
+          _nickname.text = p.nickname ?? '';
           _phone.text = p.phone;
           _filled = true;
         }
@@ -99,6 +102,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             SizedBox(height: AppSpacing.v12),
                             TextFormField(
+                              controller: _nickname,
+                              decoration: InputDecoration(labelText: l10n.nickname, helperText: l10n.nicknameHint),
+                              validator: (v) => (v != null && v.trim().isNotEmpty && (v.trim().length < 3 || v.trim().length > 20))
+                                  ? l10n.errorNickname
+                                  : null,
+                            ),
+                            SizedBox(height: AppSpacing.v12),
+                            TextFormField(
                               controller: _phone,
                               keyboardType: TextInputType.phone,
                               textDirection: TextDirection.ltr,
@@ -111,7 +122,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               label: l10n.save,
                               onPressed: () {
                                 if (_formKey.currentState!.validate()) {
-                                  context.read<ProfileCubit>().save(fullName: _name.text.trim(), phone: _phone.text.trim(), language: locale);
+                                  context.read<ProfileCubit>().save(
+                                        fullName: _name.text.trim(),
+                                        phone: _phone.text.trim(),
+                                        nickname: _nickname.text.trim(),
+                                        language: locale,
+                                      );
                                 }
                               },
                             ),
