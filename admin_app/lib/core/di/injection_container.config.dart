@@ -14,6 +14,7 @@ import 'package:admin_app/core/di/register_module.dart' as _i744;
 import 'package:admin_app/core/helpers/dialog_helper.dart' as _i599;
 import 'package:admin_app/core/helpers/snack_bar_helper.dart' as _i185;
 import 'package:admin_app/core/l10n/locale_cubit.dart' as _i76;
+import 'package:admin_app/core/live/live_slots_service.dart' as _i435;
 import 'package:admin_app/core/network/api_manager.dart' as _i79;
 import 'package:admin_app/core/network/dio_factory.dart' as _i115;
 import 'package:admin_app/core/storage/secure_storage_helper.dart' as _i428;
@@ -105,6 +106,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i76.LocaleCubit>(
       () => _i76.LocaleCubit(gh<_i428.SecureStorageHelper>()),
+    );
+    gh.lazySingleton<_i435.LiveSlotsService>(
+      () => _i435.LiveSlotsService(gh<_i428.SecureStorageHelper>()),
     );
     gh.singleton<_i583.GoRouter>(
       () => registerModule.router(gh<_i818.GlobalKey<_i818.NavigatorState>>()),
