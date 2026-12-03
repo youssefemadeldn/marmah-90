@@ -33,6 +33,8 @@
   "statusAvailable": "Available",
   "statusHeld": "Held",
   "statusBooked": "Booked",
+  "statusInProgress": "Playing now",
+  "statusClosedForBooking": "Booking closed",
   "statusClosed": "Closed",
   "statusPast": "Past",
   "actionBook": "Book for customer",

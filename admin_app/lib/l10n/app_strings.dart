@@ -39,6 +39,8 @@ class AppStrings {
   String get statusAvailable => 'statusAvailable'.tr();
   String get statusHeld => 'statusHeld'.tr();
   String get statusBooked => 'statusBooked'.tr();
+  String get statusInProgress => 'statusInProgress'.tr();
+  String get statusClosedForBooking => 'statusClosedForBooking'.tr();
   String get statusClosed => 'statusClosed'.tr();
   String get statusPast => 'statusPast'.tr();
   String get actionBook => 'actionBook'.tr();

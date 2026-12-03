@@ -4,11 +4,13 @@ enum SlotStatus {
   available,
   held,
   booked,
+  inProgress,
+  closedForBooking,
   closed,
   past;
 
   static SlotStatus parse(String value) =>
-      SlotStatus.values.firstWhere((s) => s.name == value.toLowerCase(), orElse: () => SlotStatus.available);
+      SlotStatus.values.firstWhere((s) => s.name == value.toLowerCase(), orElse: () => SlotStatus.closed);
 }
 
 class SlotBooking extends Equatable {
@@ -42,7 +44,9 @@ class ScheduleSlot extends Equatable {
     this.booking,
   });
 
-  bool get hasActiveBooking => booking != null && (status == SlotStatus.held || status == SlotStatus.booked);
+  bool get hasActiveBooking =>
+      booking != null &&
+      (status == SlotStatus.held || status == SlotStatus.booked || status == SlotStatus.inProgress);
   bool get canBook => status == SlotStatus.available;
 
   @override

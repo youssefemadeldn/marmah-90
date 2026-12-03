@@ -14,7 +14,8 @@ class SlotStatusChip extends StatelessWidget {
         SlotStatus.available => AppColors.primary,
         SlotStatus.held => AppColors.held,
         SlotStatus.booked => AppColors.booked,
-        SlotStatus.closed || SlotStatus.past => AppColors.closed,
+        SlotStatus.inProgress => AppColors.brandLime,
+        SlotStatus.closedForBooking || SlotStatus.closed || SlotStatus.past => AppColors.closed,
       };
 
   @override
@@ -24,6 +25,8 @@ class SlotStatusChip extends StatelessWidget {
       SlotStatus.available => l10n.statusAvailable,
       SlotStatus.held => l10n.statusHeld,
       SlotStatus.booked => l10n.statusBooked,
+      SlotStatus.inProgress => l10n.statusInProgress,
+      SlotStatus.closedForBooking => l10n.statusClosedForBooking,
       SlotStatus.closed => l10n.statusClosed,
       SlotStatus.past => l10n.statusPast,
     };

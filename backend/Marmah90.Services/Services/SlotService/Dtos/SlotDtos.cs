@@ -1,6 +1,6 @@
 namespace Marmah90.Services.Services.SlotService.Dtos;
 
-public enum SlotStatus { Available, Held, Booked, Closed, Past }
+public enum SlotStatus { Available, Held, Booked, InProgress, ClosedForBooking, Closed, Past }
 
 public class SlotProfileDto
 {
