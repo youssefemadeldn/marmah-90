@@ -32,10 +32,10 @@ class ProfileCubit extends Cubit<ProfileState> {
     );
   }
 
-  Future<void> save({required String fullName, required String phone, required String language}) async {
+  Future<void> save({required String fullName, required String phone, String? nickname, required String language}) async {
     final current = state.profile;
     emit(ProfileState(status: ProfileStatus.saving, profile: current));
-    final result = await _repository.update(fullName: fullName, phone: phone, language: language);
+    final result = await _repository.update(fullName: fullName, phone: phone, nickname: nickname, language: language);
     result.fold(
       (f) => emit(ProfileState(status: ProfileStatus.loaded, profile: current, message: core.failureToMessage(f))),
       (p) => emit(ProfileState(status: ProfileStatus.saved, profile: p)),
@@ -46,7 +46,7 @@ class ProfileCubit extends Cubit<ProfileState> {
   Future<void> saveLanguage(String language) async {
     final p = state.profile;
     if (p == null) return;
-    await _repository.update(fullName: p.fullName, phone: p.phone, language: language);
+    await _repository.update(fullName: p.fullName, phone: p.phone, nickname: p.nickname, language: language);
   }
 
   Future<void> logout() async {

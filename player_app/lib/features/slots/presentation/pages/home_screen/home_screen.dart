@@ -14,6 +14,8 @@ import '../../../../../core/push/push_service.dart';
 import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/hold_args.dart';
+import '../../../../../core/storage/secure_storage_helper.dart';
+import '../../../../profile/domain/repositories/profile_repository.dart';
 import '../../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../../core/widgets/empty_state_widget.dart';
 import '../../../../../core/widgets/error_state_widget.dart';
@@ -47,7 +49,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     context.read<SlotsCubit>().load().then((_) {
-      if (mounted) _subscribeTopics();
+      if (mounted) {
+        _subscribeTopics();
+        _nicknamePrompt();
+      }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushSetup());
     _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
@@ -70,6 +75,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _subscribeTopics() async {
     final s = context.read<SlotsCubit>().state;
     if (s is SlotsLoaded) await getIt<PushService>().subscribeToSlotDays(s.days.map((d) => d.date).toList());
+  }
+
+  /// One-time ask for existing users who registered before nicknames existed.
+  Future<void> _nicknamePrompt() async {
+    final storage = getIt<SecureStorageHelper>();
+    if (await storage.getString('nickname_prompted') != null) return;
+    await storage.saveString('nickname_prompted', '1');
+    final result = await getIt<ProfileRepository>().get();
+    if (!mounted) return;
+    result.fold((_) {}, (p) async {
+      if (p.nickname != null || !mounted) return;
+      final l10n = context.l10n;
+      final ok = await getIt<DialogHelper>().showConfirmDialog(
+        title: l10n.nicknamePromptTitle,
+        message: l10n.nicknamePromptMessage,
+        confirmLabel: l10n.nicknamePromptAction,
+        cancelLabel: l10n.pushPromptLater,
+      );
+      if (ok && mounted) await context.push(AppRoutes.profile);
+    });
   }
 
   // Silent slots_changed push: refetch the visible day, debounced so a burst of changes fetches once.
