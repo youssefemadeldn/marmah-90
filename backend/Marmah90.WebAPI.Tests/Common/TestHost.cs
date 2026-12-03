@@ -36,12 +36,30 @@ public class FakeEmailSender : IEmailSender
 public class FakePushSender : IPushSender
 {
     public List<(IReadOnlyCollection<string> Tokens, string Title)> Sent { get; } = [];
+    public List<(string Topic, IReadOnlyDictionary<string, string> Data)> TopicMessages { get; } = [];
 
     public Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
     {
         Sent.Add((fcmTokens, title));
         return Task.FromResult(PushResult.Empty);
+    }
+
+    public Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default)
+    {
+        TopicMessages.Add((topic, data));
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeLiveBroadcaster : ISlotLiveBroadcaster
+{
+    public List<DateOnly> Broadcasts { get; } = [];
+
+    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
+    {
+        Broadcasts.Add(businessDate);
+        return Task.CompletedTask;
     }
 }
 
@@ -53,6 +71,7 @@ public sealed class TestHost : IAsyncDisposable
     public FakeClock Clock { get; } = new();
     public FakeEmailSender Email { get; } = new();
     public FakePushSender Push { get; } = new();
+    public FakeLiveBroadcaster Live { get; } = new();
 
     public TestHost()
     {
@@ -73,6 +92,7 @@ public sealed class TestHost : IAsyncDisposable
         services.AddSingleton<IClock>(Clock);
         services.AddSingleton<IEmailSender>(Email);
         services.AddSingleton<IPushSender>(Push);
+        services.AddSingleton<ISlotLiveBroadcaster>(Live);
         Root = services.BuildServiceProvider();
 
         using var scope = Root.CreateScope();
@@ -90,7 +110,7 @@ public sealed class TestHost : IAsyncDisposable
         return await action(scope.ServiceProvider);
     }
 
-    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null)
+    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null, string? nickname = null)
     {
         await using var scope = Root.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -98,6 +118,7 @@ public sealed class TestHost : IAsyncDisposable
         {
             Id = Guid.NewGuid(),
             FullName = name,
+            Nickname = nickname,
             Email = email ?? $"{Guid.NewGuid():N}@example.test",
             PhoneNumber = "+201001234567",
             Role = role,

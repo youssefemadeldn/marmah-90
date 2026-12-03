@@ -39,6 +39,30 @@ class PushService {
   bool _ready = false;
   bool get isReady => _ready;
 
+  /// Business dates (yyyy-MM-dd) whose slots changed on the server. Apps refetch, nothing pops.
+  final _slotsChanged = StreamController<String>.broadcast();
+  Stream<String> get slotsChanged => _slotsChanged.stream;
+
+  static String topicFor(DateTime date) =>
+      'slots-${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+  /// Subscribe to the slots_changed topic for each visible day. Topics need no permission on Android.
+  Future<void> subscribeToSlotDays(List<DateTime> dates) async {
+    if (!_ready) return;
+    for (final d in dates) {
+      try {
+        await FirebaseMessaging.instance.subscribeToTopic(topicFor(d));
+      } catch (e) {
+        debugPrint('Topic subscribe failed: $e');
+      }
+    }
+  }
+
+  void _handleSlotsChanged(RemoteMessage m) {
+    final date = m.data['date'];
+    if (m.data['type'] == 'slots_changed' && date is String) _slotsChanged.add(date);
+  }
+
   Future<void> init() async {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
@@ -48,7 +72,10 @@ class PushService {
       return;
     }
     await _initLocal();
-    FirebaseMessaging.onMessage.listen(_showLocal);
+    FirebaseMessaging.onMessage.listen((m) {
+      _showLocal(m);
+      _handleSlotsChanged(m);
+    });
     FirebaseMessaging.onMessageOpenedApp.listen(_open);
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) _open(initial);

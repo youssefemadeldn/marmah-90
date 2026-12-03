@@ -1,6 +1,6 @@
 namespace Marmah90.Services.Services.SlotService.Dtos;
 
-public enum SlotStatus { Available, Held, Booked, Closed, Past }
+public enum SlotStatus { Available, Held, Booked, InProgress, ClosedForBooking, Closed, Past }
 
 public class SlotProfileDto
 {
@@ -9,6 +9,8 @@ public class SlotProfileDto
     public required DateTime EndsAt { get; init; }
     public required decimal Price { get; init; }
     public required SlotStatus Status { get; init; }
+    /// <summary>Nickname of the player who booked, the admin-typed name for walk-ins, or null.</summary>
+    public string? BookedByName { get; init; }
 }
 
 public class SlotDayDto

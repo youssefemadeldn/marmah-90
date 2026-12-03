@@ -48,9 +48,10 @@ public class BookingWithSpecs : BaseSpecification<Booking>
     public static BookingWithSpecs ConfirmedOfUsers(IReadOnlyCollection<Guid> userIds)
         => new(x => x.Status == BookingStatus.Confirmed && x.UserId != null && userIds.Contains(x.UserId.Value));
 
-    // Held bookings whose timer ran out.
+    // Held bookings whose timer ran out or whose slot has started (a hold never outlives the slot start).
     public static BookingWithSpecs ExpiredHolds(DateTime nowUtc)
-        => new(x => x.Status == BookingStatus.Held && x.HoldExpiresAt != null && x.HoldExpiresAt <= nowUtc);
+        => new(x => x.Status == BookingStatus.Held
+                    && ((x.HoldExpiresAt != null && x.HoldExpiresAt <= nowUtc) || x.Slot.StartsAt <= nowUtc));
 
     // Held bookings for one slot (to clear stale ones before a new hold).
     public static BookingWithSpecs HeldForSlot(Guid slotId)
@@ -66,7 +67,7 @@ public class BookingWithSpecs : BaseSpecification<Booking>
         => new(x => x.UserId == userId && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc);
 
     public static BookingWithSpecs UpcomingConfirmedOf(Guid userId, DateTime nowUtc)
-        => new(x => x.UserId == userId && x.Status == BookingStatus.Confirmed && x.Slot.StartsAt > nowUtc);
+        => new(x => x.UserId == userId && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt > nowUtc);
 
     // Any booking on this slot that is Held or Confirmed.
     public static BookingWithSpecs ActiveForSlot(Guid slotId)

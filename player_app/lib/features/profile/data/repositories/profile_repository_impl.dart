@@ -23,8 +23,12 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<Either<Failure, Profile>> get() => _api.get<Profile>(path: '/me', fromJson: _parse);
 
   @override
-  Future<Either<Failure, Profile>> update({required String fullName, required String phone, required String language}) =>
-      _api.put<Profile>(path: '/me', body: {'fullName': fullName, 'phone': phone, 'preferredLanguage': language}, fromJson: _parse);
+  Future<Either<Failure, Profile>> update({required String fullName, required String phone, String? nickname, required String language}) =>
+      _api.put<Profile>(
+        path: '/me',
+        body: {'fullName': fullName, 'phone': phone, 'nickname': nickname, 'preferredLanguage': language},
+        fromJson: _parse,
+      );
 
   @override
   Future<void> logout() async {

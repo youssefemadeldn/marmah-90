@@ -42,6 +42,9 @@ builder.Services.AddDbContext<Marmah90DbContext>(options => options.UseNpgsql(co
 
 builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddIdentityService(builder.Configuration);
+builder.Services.AddSignalR();
+// The application services register a no-op live broadcaster; this host serves the real one.
+builder.Services.AddSingleton<Marmah90.Services.Abstractions.ISlotLiveBroadcaster, Marmah90.WebAPI.Hubs.SignalRSlotLiveBroadcaster>();
 builder.Services.AddRateLimiting(builder.Configuration);
 builder.Services.AddSwaggerDocumentation();
 if (builder.Environment.IsDevelopment()) builder.Services.AddHttpLogging(_ => { });
@@ -96,6 +99,7 @@ app.Map("/error", () => Results.Json(new { success = false, errorCode = "SERVER_
     statusCode: StatusCodes.Status500InternalServerError));
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapControllers();
+app.MapHub<Marmah90.WebAPI.Hubs.SlotsHub>("/hubs/slots");
 
 app.Run();
 

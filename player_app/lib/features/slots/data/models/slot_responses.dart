@@ -12,6 +12,7 @@ class SlotResponse {
         endsAt: DateTime.parse(json['endsAt'] as String),
         price: (json['price'] as num).toDouble(),
         status: SlotStatus.parse(json['status'] as String),
+        bookedByName: json['bookedByName'] as String?,
       );
 }
 

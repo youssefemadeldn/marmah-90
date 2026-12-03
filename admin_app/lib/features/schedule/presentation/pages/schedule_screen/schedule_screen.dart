@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/di/injection_container.dart';
+import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
+import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/add_booking_args.dart';
 import '../../../../../core/router/args/cancel_booking_args.dart';
@@ -29,11 +33,81 @@ class ScheduleScreen extends StatefulWidget {
   State<ScheduleScreen> createState() => _ScheduleScreenState();
 }
 
-class _ScheduleScreenState extends State<ScheduleScreen> {
+class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObserver {
+  // Live board: poll every 30s while viewing today; statuses also repaint with each tick.
+  Timer? _pollTimer;
+  StreamSubscription<String>? _liveSub;
+  StreamSubscription<ScheduleListState>? _listSub;
+  Timer? _liveDebounce;
+  DateTime? _watchedDay;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     context.read<ScheduleListCubit>().load();
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+    _startLive();
+    _liveSub = getIt<LiveSlotsService>().slotsChanged.listen(_onLive);
+    _listSub = context.read<ScheduleListCubit>().stream.listen((s) {
+      if (s is ScheduleListLoaded) _watchDay(s.date);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    _liveDebounce?.cancel();
+    _liveSub?.cancel();
+    _listSub?.cancel();
+    super.dispose();
+  }
+
+  /// Connect the live hub and watch the day on screen. While connected the 30s
+  /// poll stands down; pokes drive refreshes and the poll is the fallback.
+  Future<void> _startLive() async {
+    final live = getIt<LiveSlotsService>();
+    await live.ensureStarted();
+    if (!mounted) return;
+    final s = context.read<ScheduleListCubit>().state;
+    if (s is ScheduleListLoaded) _watchDay(s.date);
+  }
+
+  void _watchDay(DateTime date) {
+    final live = getIt<LiveSlotsService>();
+    final old = _watchedDay;
+    if (old != null && old != date) live.unwatchDay(old);
+    _watchedDay = date;
+    live.watchDay(date);
+  }
+
+  // Live poke: refetch the visible day, debounced so a burst of changes fetches once.
+  void _onLive(String date) {
+    _liveDebounce?.cancel();
+    _liveDebounce = Timer(const Duration(seconds: 3), () {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final cubit = context.read<ScheduleListCubit>();
+      final s = cubit.state;
+      if (s is ScheduleListLoaded && LiveSlotsService.topicFor(s.date) == 'slots-$date') cubit.silentRefresh();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<ScheduleListCubit>().resumeRefresh();
+  }
+
+  void _poll() {
+    // Never poll while a sheet, dialog or pushed route covers the board:
+    // a mid-action rebuild can destroy an in-progress booking or edit.
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (getIt<LiveSlotsService>().isConnected) return; // live pokes drive refreshes; poll is the offline fallback
+    final cubit = context.read<ScheduleListCubit>();
+    if (cubit.state is! ScheduleListLoaded) return;
+    final today = FormatHelper.pitchNowDate();
+    final d = cubit.date;
+    if (d.year == today.year && d.month == today.month && d.day == today.day) cubit.silentRefresh();
   }
 
   Future<void> _reload() => context.read<ScheduleListCubit>().load();

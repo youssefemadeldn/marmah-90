@@ -43,6 +43,7 @@ public class AuthService(
             Email = email,
             EmailConfirmed = true,
             FullName = dto.FullName.Trim(),
+            Nickname = dto.Nickname.Trim(),
             PhoneNumber = PhoneNormalizer.Normalize(dto.Phone),
             Role = UserRole.Player,
             PreferredLanguage = language,

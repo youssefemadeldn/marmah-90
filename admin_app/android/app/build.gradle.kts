@@ -36,6 +36,29 @@ android {
         abortOnError = false
     }
 
+
+    // Two flavors so staging and production can be installed side by side:
+    // prod keeps com.marmah90.admin, staging gets com.marmah90.admin.staging. CI writes each flavor's
+    // google-services.json to android/app/src/<flavor>/google-services.json.
+    buildFeatures {
+        // AGP 9 turns resValues off by default; the flavors set the app name with resValue.
+        resValues = true
+    }
+
+    flavorDimensions += "env"
+    productFlavors {
+        create("prod") {
+            dimension = "env"
+            applicationId = "com.marmah90.admin"
+            resValue("string", "app_name", "Marmah 90 Admin")
+        }
+        create("staging") {
+            dimension = "env"
+            applicationId = "com.marmah90.admin.staging"
+            resValue("string", "app_name", "Marmah 90 Admin Staging")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
@@ -56,7 +79,12 @@ flutter {
 }
 
 // Crash reporting is enabled only when CI provides google-services.json. The file is never committed.
-if (file("google-services.json").exists()) {
+val googleServicesFiles = listOf(
+    file("google-services.json"),
+    file("src/prod/google-services.json"),
+    file("src/staging/google-services.json"),
+)
+if (googleServicesFiles.any { it.exists() }) {
     apply(plugin = "com.google.gms.google-services")
     apply(plugin = "com.google.firebase.crashlytics")
 }

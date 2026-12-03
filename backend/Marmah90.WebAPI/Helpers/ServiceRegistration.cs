@@ -29,6 +29,7 @@ public static class ServiceRegistration
         // Feature services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ISlotService, SlotService>();
+        services.AddScoped<ISlotEvents, SlotEvents>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IBookingMaintenanceService, BookingMaintenanceService>();
         services.AddScoped<ISettingsService, SettingsService>();
@@ -53,6 +54,9 @@ public static class ServiceRegistration
             services.AddSingleton<IPushSender, FcmPushSender>();
         else
             services.AddSingleton<IPushSender, NoOpPushSender>();
+
+        // Live slot-change broadcast; the WebAPI host overrides this with the SignalR implementation.
+        services.AddSingleton<ISlotLiveBroadcaster, NoOpSlotLiveBroadcaster>();
 
         // Background jobs
         services.AddHostedService<HoldExpirationService>();

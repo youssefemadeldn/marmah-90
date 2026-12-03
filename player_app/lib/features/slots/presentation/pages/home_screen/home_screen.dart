@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,10 +10,13 @@ import '../../../../../core/helpers/bottom_sheet_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
+import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/push/push_service.dart';
 import '../../../../../core/monitoring/monitoring_service.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/router/args/hold_args.dart';
+import '../../../../../core/storage/secure_storage_helper.dart';
+import '../../../../profile/domain/repositories/profile_repository.dart';
 import '../../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../../core/widgets/empty_state_widget.dart';
 import '../../../../../core/widgets/error_state_widget.dart';
@@ -21,6 +26,7 @@ import '../../cubit/hold_cubit/hold_state.dart';
 import '../../cubit/slots_cubit/slots_cubit.dart';
 import '../../cubit/slots_cubit/slots_state.dart';
 import 'home_date_strip.dart';
+import 'hold_banner.dart';
 import 'slot_card.dart';
 import 'slot_details_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,12 +38,118 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  // Live status: poll every 30s while viewing today, repaint every 15s so time-based
+  // chip flips (available -> playing now -> ended) land on the minute between polls.
+  Timer? _pollTimer;
+  Timer? _tickTimer;
+  Timer? _slotsPushDebounce;
+  StreamSubscription<String>? _slotsPushSub;
+  StreamSubscription<String>? _liveSub;
+
+  /// Bumped on every live poke / fallback poll so the hold banner refetches.
+  int _bannerTick = 0;
+
   @override
   void initState() {
     super.initState();
-    context.read<SlotsCubit>().load();
+    WidgetsBinding.instance.addObserver(this);
+    context.read<SlotsCubit>().load().then((_) {
+      if (mounted) {
+        _subscribeTopics();
+        _startLive();
+        _nicknamePrompt();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _pushSetup());
+    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) => _poll());
+    _tickTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+    _slotsPushSub = getIt<PushService>().slotsChanged.listen(_onSlotsPush);
+    _liveSub = getIt<LiveSlotsService>().slotsChanged.listen(_onSlotsPush);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    _tickTimer?.cancel();
+    _slotsPushDebounce?.cancel();
+    _slotsPushSub?.cancel();
+    _liveSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _subscribeTopics() async {
+    final s = context.read<SlotsCubit>().state;
+    if (s is SlotsLoaded) await getIt<PushService>().subscribeToSlotDays(s.days.map((d) => d.date).toList());
+  }
+
+  /// Connect the live hub and join the visible day groups. Pokes then arrive on
+  /// [LiveSlotsService.slotsChanged]; while connected, the 30s poll stands down.
+  Future<void> _startLive() async {
+    final live = getIt<LiveSlotsService>();
+    await live.ensureStarted();
+    if (!mounted) return;
+    final s = context.read<SlotsCubit>().state;
+    if (s is SlotsLoaded) await live.syncDays(s.days.map((d) => d.date).toList());
+  }
+
+  /// One-time ask for existing users who registered before nicknames existed.
+  Future<void> _nicknamePrompt() async {
+    final storage = getIt<SecureStorageHelper>();
+    if (await storage.getString('nickname_prompted') != null) return;
+    await storage.saveString('nickname_prompted', '1');
+    final result = await getIt<ProfileRepository>().get();
+    if (!mounted) return;
+    result.fold((_) {}, (p) async {
+      if (p.nickname != null || !mounted) return;
+      final l10n = context.l10n;
+      final ok = await getIt<DialogHelper>().showConfirmDialog(
+        title: l10n.nicknamePromptTitle,
+        message: l10n.nicknamePromptMessage,
+        confirmLabel: l10n.nicknamePromptAction,
+        cancelLabel: l10n.pushPromptLater,
+      );
+      if (ok && mounted) await context.push(AppRoutes.profile);
+    });
+  }
+
+  /// True while a sheet, dialog or pushed route (hold flow, profile, ...) sits on top of home.
+  /// Polling must never fire then: a mid-booking rebuild can destroy the flow.
+  bool get _covered => !mounted || ModalRoute.of(context)?.isCurrent != true;
+
+  // Silent slots_changed push or live poke: refetch the visible day, debounced so a burst of changes fetches once.
+  void _onSlotsPush(String date) {
+    _slotsPushDebounce?.cancel();
+    _slotsPushDebounce = Timer(const Duration(seconds: 5), () {
+      if (_covered) return;
+      final cubit = context.read<SlotsCubit>();
+      final s = cubit.state;
+      if (s is SlotsLoaded && PushService.topicFor(s.selected) == 'slots-$date') cubit.silentRefresh();
+      setState(() => _bannerTick++);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) context.read<SlotsCubit>().resumeRefresh();
+  }
+
+  void _poll() {
+    if (_covered) return;
+    if (getIt<LiveSlotsService>().isConnected) return; // live pokes drive refreshes; poll is the offline fallback
+    final cubit = context.read<SlotsCubit>();
+    final s = cubit.state;
+    if (s is! SlotsLoaded || s.days.isEmpty) return;
+    final today = s.days.first.date;
+    final viewingToday =
+        s.selected.year == today.year && s.selected.month == today.month && s.selected.day == today.day;
+    if (viewingToday) {
+      cubit.silentRefresh();
+      setState(() => _bannerTick++);
+    }
   }
 
   /// First launch after login: explain, then ask. Already allowed: just re-register the token.
@@ -75,7 +187,10 @@ class _HomeScreenState extends State<HomeScreen> {
         AppRoutes.hold,
         extra: HoldArgs(bookingId: b.id, holdExpiresAt: b.holdExpiresAt, startsAt: b.startsAt, endsAt: b.endsAt, price: b.price),
       );
-      if (mounted) await slots.refresh();
+      if (mounted) {
+        setState(() => _bannerTick++);
+        await slots.resumeRefresh();
+      }
     }
     if (state is HoldError) {
       getIt<SnackBarHelper>().showError(state.message);
@@ -99,6 +214,26 @@ class _HomeScreenState extends State<HomeScreen> {
               SlotsLoaded() => Column(
                   children: [
                     SizedBox(height: AppSpacing.v8),
+                    HoldBanner(
+                      refreshTick: _bannerTick,
+                      onResume: (b) async {
+                        AppAnalytics.event('hold_resumed_from_banner', {'booking_id': b.id});
+                        await context.push<void>(
+                          AppRoutes.hold,
+                          extra: HoldArgs(
+                            bookingId: b.id,
+                            holdExpiresAt: b.holdExpiresAt!,
+                            startsAt: b.startsAt,
+                            endsAt: b.endsAt,
+                            price: b.price,
+                          ),
+                        );
+                        if (mounted) {
+                          setState(() => _bannerTick++);
+                          await cubit.resumeRefresh();
+                        }
+                      },
+                    ),
                     HomeDateStrip(days: state.days, selected: state.selected, onSelect: cubit.select),
                     SizedBox(height: AppSpacing.v8),
                     Expanded(

@@ -22,6 +22,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _nickname = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -29,6 +30,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _nickname.dispose();
     _phone.dispose();
     _email.dispose();
     _password.dispose();
@@ -39,6 +41,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
     context.read<RegisterCubit>().register(
           fullName: _name.text,
+          nickname: _nickname.text,
           phone: _phone.text,
           email: _email.text,
           password: _password.text,
@@ -71,6 +74,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(labelText: l10n.fullName),
                     validator: (v) => (v == null || v.trim().isEmpty) ? l10n.errorRequired : null,
+                  ),
+                  SizedBox(height: AppSpacing.v16),
+                  TextFormField(
+                    controller: _nickname,
+                    decoration: InputDecoration(labelText: l10n.nickname, helperText: l10n.nicknameHint),
+                    validator: (v) => (v == null || v.trim().length < 3 || v.trim().length > 20) ? l10n.errorNickname : null,
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(

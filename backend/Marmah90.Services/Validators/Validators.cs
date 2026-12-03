@@ -36,6 +36,9 @@ internal static class Rules
         => rule.Must(v => TimeOnly.TryParseExact(v, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             .WithMessage(l["Validation.Time"]);
 
+    public static IRuleBuilderOptions<T, string> Nickname<T>(this IRuleBuilder<T, string> rule, IStringLocalizer<SharedResource> l)
+        => rule.NotEmpty().WithMessage(l["Validation.Required"]).Length(3, 20).WithMessage(l["Validation.Range"]);
+
     public static IRuleBuilderOptions<T, decimal> Price<T>(this IRuleBuilder<T, decimal> rule, IStringLocalizer<SharedResource> l)
         => rule.InclusiveBetween(0m, 100000m).WithMessage(l["Validation.Range"]);
 }
@@ -45,6 +48,7 @@ public class RegisterDtoValidator : AbstractValidator<RegisterDto>
     public RegisterDtoValidator(IStringLocalizer<SharedResource> l)
     {
         RuleFor(x => x.FullName).Name(l);
+        RuleFor(x => x.Nickname).Nickname(l);
         RuleFor(x => x.Phone).Phone(l);
         RuleFor(x => x.Email).EmailAddress(l);
         RuleFor(x => x.Password).Password(l);
@@ -89,6 +93,7 @@ public class UpdateProfileDtoValidator : AbstractValidator<UpdateProfileDto>
     {
         RuleFor(x => x.FullName).Name(l);
         RuleFor(x => x.Phone).Phone(l);
+        RuleFor(x => x.Nickname!).Length(3, 20).WithMessage(l["Validation.Range"]).When(x => !string.IsNullOrEmpty(x.Nickname));
         RuleFor(x => x.PreferredLanguage).Must(v => v is "Ar" or "En" or "ar" or "en").WithMessage(l["Validation.Language"]);
     }
 }

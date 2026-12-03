@@ -39,6 +39,15 @@ class AppStrings {
   String get statusAvailable => 'statusAvailable'.tr();
   String get statusHeld => 'statusHeld'.tr();
   String get statusBooked => 'statusBooked'.tr();
+  String get statusInProgress => 'statusInProgress'.tr();
+  String get statusClosedForBooking => 'statusClosedForBooking'.tr();
+  String get nickname => 'nickname'.tr();
+  String get nicknameHint => 'nicknameHint'.tr();
+  String get errorNickname => 'errorNickname'.tr();
+  String get playerFallback => 'playerFallback'.tr();
+  String get nicknamePromptTitle => 'nicknamePromptTitle'.tr();
+  String get nicknamePromptMessage => 'nicknamePromptMessage'.tr();
+  String get nicknamePromptAction => 'nicknamePromptAction'.tr();
   String get statusClosed => 'statusClosed'.tr();
   String get statusPast => 'statusPast'.tr();
   String get actionBook => 'actionBook'.tr();
@@ -125,6 +134,9 @@ class AppStrings {
   String get book => 'book'.tr();
   String get holdTitle => 'holdTitle'.tr();
   String get holdHint => 'holdHint'.tr();
+  String get resumeHold => 'resumeHold'.tr();
+  String get holdBannerTitle => 'holdBannerTitle'.tr();
+  String holdExpiresIn(String time) => 'holdExpiresIn'.tr(namedArgs: {'time': time});
   String get releaseSlot => 'releaseSlot'.tr();
   String get holdReleased => 'holdReleased'.tr();
   String get holdReleasedHint => 'holdReleasedHint'.tr();

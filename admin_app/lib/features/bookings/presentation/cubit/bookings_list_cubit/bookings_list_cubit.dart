@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
@@ -42,5 +43,30 @@ class BookingsListCubit extends Cubit<BookingsListState> {
         emit(BookingsListLoaded([...current.items, ...page.items], hasMore: page.hasMore));
       },
     );
+  }
+
+  /// Poll tick: reload the first page without loading or error states.
+  /// Skipped while a page is loading; emits only when the page actually
+  /// changed; a failure keeps the last good list. Nothing on screen flickers.
+  Future<void> silentRefresh() async {
+    final current = state;
+    if (current is! BookingsListLoaded || current.loadingMore) return;
+    final result = await _repository.list(date: date, status: status, query: query, page: 1);
+    if (state is! BookingsListLoaded) return;
+    result.fold(
+      (_) {},
+      (page) {
+        if (listEquals(current.items, page.items) && current.hasMore == page.hasMore) return;
+        _page = 1;
+        emit(BookingsListLoaded(page.items, hasMore: page.hasMore));
+      },
+    );
+  }
+
+  /// App resume: silent when a list is on screen, full load otherwise.
+  Future<void> resumeRefresh() {
+    final current = state;
+    if (current is BookingsListLoaded) return silentRefresh();
+    return load();
   }
 }

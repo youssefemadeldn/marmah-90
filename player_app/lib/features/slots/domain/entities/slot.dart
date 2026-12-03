@@ -4,11 +4,13 @@ enum SlotStatus {
   available,
   held,
   booked,
+  inProgress,
+  closedForBooking,
   closed,
   past;
 
-  static SlotStatus parse(String value) =>
-      SlotStatus.values.firstWhere((s) => s.name == value.toLowerCase(), orElse: () => SlotStatus.closed);
+  static SlotStatus parse(String value) => SlotStatus.values
+      .firstWhere((s) => s.name.toLowerCase() == value.toLowerCase(), orElse: () => SlotStatus.closed);
 }
 
 class Slot extends Equatable {
@@ -17,8 +19,30 @@ class Slot extends Equatable {
   final DateTime endsAt;
   final double price;
   final SlotStatus status;
-  const Slot({required this.id, required this.startsAt, required this.endsAt, required this.price, required this.status});
+  final String? bookedByName;
+  const Slot({
+    required this.id,
+    required this.startsAt,
+    required this.endsAt,
+    required this.price,
+    required this.status,
+    this.bookedByName,
+  });
+
+  /// Time-derived status between server refreshes: flips to inProgress / closedForBooking / past
+  /// exactly at the slot boundaries without waiting for the next fetch. Booking changes
+  /// (available <-> held <-> booked) still come from the server.
+  SlotStatus displayStatus(DateTime now) {
+    if (!now.isBefore(endsAt)) return SlotStatus.past;
+    if (status == SlotStatus.closed) return SlotStatus.closed;
+    if (!now.isBefore(startsAt)) {
+      return (status == SlotStatus.booked || status == SlotStatus.inProgress)
+          ? SlotStatus.inProgress
+          : SlotStatus.closedForBooking;
+    }
+    return status;
+  }
 
   @override
-  List<Object?> get props => [id, startsAt, endsAt, price, status];
+  List<Object?> get props => [id, startsAt, endsAt, price, status, bookedByName];
 }

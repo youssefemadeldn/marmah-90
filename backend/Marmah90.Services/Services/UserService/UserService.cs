@@ -38,6 +38,9 @@ public class UserService(
 
         user.FullName = dto.FullName.Trim();
         user.PhoneNumber = PhoneNormalizer.Normalize(dto.Phone);
+        // Optional: null clears, a value is trimmed; empty after trim clears too.
+        if (dto.Nickname is not null)
+            user.Nickname = string.IsNullOrWhiteSpace(dto.Nickname) ? null : dto.Nickname.Trim();
         user.PreferredLanguage = Enum.Parse<AppLanguage>(dto.PreferredLanguage, ignoreCase: true);
         await unitOfWork.SaveChangesAsync();
 
