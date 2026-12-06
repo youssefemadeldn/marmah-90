@@ -45,7 +45,93 @@ class ScheduleKeys {
   static ValueKey<String> slotMenu(String slotId) =>
       ValueKey('schedule.slotMenu.$slotId');
 
+  /// One item inside that menu: `schedule.slotMenuItem.<slot id>.<action>`,
+  /// for example `schedule.slotMenuItem.slot-1.editPrice`.
+  static ValueKey<String> slotMenuItem(String slotId, String action) =>
+      ValueKey('schedule.slotMenuItem.$slotId.$action');
+
   static const List<Key> all = [generateButton, addSlotFab, calendarButton];
+}
+
+/// The slot editor. Create and edit share one screen; edit adds the closed
+/// switch and Delete.
+class SlotEditorKeys {
+  static const Key startTimeTile = Key('slotEditor.startTimeTile');
+  static const Key endTimeTile = Key('slotEditor.endTimeTile');
+  static const Key priceField = Key('slotEditor.priceField');
+  static const Key saveButton = Key('slotEditor.saveButton');
+
+  /// Edit mode only.
+  static const Key closedSwitch = Key('slotEditor.closedSwitch');
+  static const Key deleteButton = Key('slotEditor.deleteButton');
+
+  static const List<Key> all = [
+    startTimeTile,
+    endTimeTile,
+    priceField,
+    saveButton,
+  ];
+  static const List<Key> editOnly = [closedSwitch, deleteButton];
+}
+
+/// Generate slots / bulk price.
+class GeneratePricesKeys {
+  static const Key modeSelector = Key('generatePrices.modeSelector');
+  static const Key fromDateTile = Key('generatePrices.fromDateTile');
+  static const Key toDateTile = Key('generatePrices.toDateTile');
+  static const Key fromTimeTile = Key('generatePrices.fromTimeTile');
+  static const Key toTimeTile = Key('generatePrices.toTimeTile');
+  static const Key submitButton = Key('generatePrices.submitButton');
+
+  /// Bulk-price mode only.
+  static const Key priceField = Key('generatePrices.priceField');
+
+  /// One per weekday chip, numbered by `DateTime.weekday` (1 = Monday):
+  /// `generatePrices.weekdayChip.1`.
+  static ValueKey<String> weekdayChip(int weekday) =>
+      ValueKey('generatePrices.weekdayChip.$weekday');
+
+  static const List<Key> all = [
+    modeSelector,
+    fromDateTile,
+    toDateTile,
+    submitButton,
+  ];
+
+  /// Only in bulk-price mode: the price field and the optional time window.
+  static const List<Key> priceModeOnly = [
+    priceField,
+    fromTimeTile,
+    toTimeTile,
+  ];
+}
+
+/// The edit-price bottom sheet that opens from a slot's action menu.
+class PriceSheetKeys {
+  static const Key priceField = Key('priceSheet.priceField');
+  static const Key saveButton = Key('priceSheet.saveButton');
+
+  static const List<Key> all = [priceField, saveButton];
+}
+
+/// The announcement list.
+class AnnouncementsKeys {
+  static const Key newAnnouncementFab = Key('announcements.newAnnouncementFab');
+  static const Key refreshIndicator = Key('announcements.refreshIndicator');
+
+  /// Shown only when the list is empty: the template picker that starts a new
+  /// announcement.
+  static const Key templateList = Key('announcements.templateList');
+  static ValueKey<String> templateCard(int index) =>
+      ValueKey('announcements.templateCard.$index');
+
+  /// Cancel, on a scheduled announcement only:
+  /// `announcements.cancelButton.<announcement id>`.
+  static ValueKey<String> cancelButton(String announcementId) =>
+      ValueKey('announcements.cancelButton.$announcementId');
+
+  static const List<Key> all = [newAnnouncementFab, refreshIndicator];
+  static const List<Key> emptyOnly = [templateList];
 }
 
 class AddBookingKeys {

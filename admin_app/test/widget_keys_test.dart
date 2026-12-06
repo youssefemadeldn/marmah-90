@@ -8,6 +8,8 @@
 // No network, no backend, no Firebase: every repository and service a screen
 // reaches for in initState is a hand-written fake, registered in getIt per test.
 // ignore_for_file: depend_on_referenced_packages
+import 'dart:convert';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dartz/dartz.dart';
@@ -30,10 +32,13 @@ import 'package:admin_app/core/live/live_slots_service.dart';
 import 'package:admin_app/core/network/failure.dart';
 import 'package:admin_app/core/router/args/add_booking_args.dart';
 import 'package:admin_app/core/router/args/cancel_booking_args.dart';
+import 'package:admin_app/core/router/args/slot_editor_args.dart';
 import 'package:admin_app/core/storage/secure_storage_helper.dart';
 import 'package:admin_app/features/announcements/domain/entities/announcement.dart';
 import 'package:admin_app/features/announcements/domain/repositories/announcements_repository.dart';
+import 'package:admin_app/features/announcements/presentation/cubit/announcements_list_cubit/announcements_list_cubit.dart';
 import 'package:admin_app/features/announcements/presentation/cubit/compose_cubit/compose_cubit.dart';
+import 'package:admin_app/features/announcements/presentation/pages/announcements_screen/announcements_screen.dart';
 import 'package:admin_app/features/announcements/presentation/pages/compose_screen/compose_screen.dart';
 import 'package:admin_app/features/auth/domain/entities/admin_user.dart';
 import 'package:admin_app/features/auth/domain/repositories/auth_repository.dart';
@@ -53,7 +58,10 @@ import 'package:admin_app/features/schedule/domain/entities/slot_batch_result.da
 import 'package:admin_app/features/schedule/domain/repositories/schedule_repository.dart';
 import 'package:admin_app/features/schedule/presentation/cubit/schedule_action_cubit/schedule_action_cubit.dart';
 import 'package:admin_app/features/schedule/presentation/cubit/schedule_list_cubit/schedule_list_cubit.dart';
+import 'package:admin_app/features/schedule/presentation/pages/generate_prices_screen/generate_prices_screen.dart';
+import 'package:admin_app/features/schedule/presentation/pages/schedule_screen/price_sheet.dart';
 import 'package:admin_app/features/schedule/presentation/pages/schedule_screen/schedule_screen.dart';
+import 'package:admin_app/features/schedule/presentation/pages/slot_editor_screen/slot_editor_screen.dart';
 import 'package:admin_app/features/settings/domain/entities/pitch_settings.dart';
 import 'package:admin_app/features/settings/domain/repositories/settings_repository.dart';
 import 'package:admin_app/features/settings/presentation/pages/settings_screen/settings_form.dart';
@@ -64,6 +72,10 @@ import 'package:admin_app/features/users/presentation/cubit/users_list_cubit/use
 import 'package:admin_app/features/users/presentation/pages/users_screen.dart';
 
 final _now = DateTime.now();
+
+/// The app's English copy, so the guard can tap a framework control that cannot
+/// carry a key (the SegmentedButton's segments) without hard-coding a string.
+late Map<String, String> _en;
 final _today = DateTime(_now.year, _now.month, _now.day);
 final _start = DateTime(_now.year, _now.month, _now.day, 15);
 final _end = DateTime(_now.year, _now.month, _now.day, 16, 30);
@@ -105,6 +117,38 @@ final _adminBooking = AdminBooking(
 );
 
 const _user = AppUser(id: 'u1', fullName: 'Ahmed', phone: '0100', email: 'ahmed@example.test', isBlocked: false, bookingsCount: 2);
+
+final _scheduledAnnouncement = Announcement(
+  id: 'a-sched',
+  title: 'Closed tonight',
+  body: 'The pitch is closed tonight.',
+  titleAr: 'مغلق الليلة',
+  bodyAr: 'الملعب مغلق الليلة.',
+  type: 'Announcement',
+  audience: 'AllPlayers',
+  status: 'Scheduled',
+  scheduledFor: _now.add(const Duration(hours: 2)),
+  sentAt: null,
+  recipientCount: 0,
+  deliveredCount: 0,
+  failedCount: 0,
+);
+
+final _sentAnnouncement = Announcement(
+  id: 'a-sent',
+  title: 'Offer tonight',
+  body: 'Half price after 10.',
+  titleAr: 'عرض الليلة',
+  bodyAr: 'نصف السعر بعد العاشرة.',
+  type: 'Offer',
+  audience: 'AllPlayers',
+  status: 'Sent',
+  scheduledFor: _now.subtract(const Duration(days: 1)),
+  sentAt: _now.subtract(const Duration(days: 1)),
+  recipientCount: 10,
+  deliveredCount: 9,
+  failedCount: 1,
+);
 
 class _FakeStorage extends SecureStorageHelper {
   _FakeStorage() : super(const FlutterSecureStorage());
@@ -209,8 +253,12 @@ class _FakeSettings implements SettingsRepository {
 }
 
 class _FakeAnnouncements implements AnnouncementsRepository {
+  _FakeAnnouncements({this.items = const []});
+
+  final List<Announcement> items;
+
   @override
-  Future<Either<Failure, AnnouncementsPage>> list({required int page}) => throw UnimplementedError();
+  Future<Either<Failure, AnnouncementsPage>> list({required int page}) async => Right(AnnouncementsPage(items, hasMore: false));
 
   @override
   Future<Either<Failure, AudiencePreview>> preview(String audience) => throw UnimplementedError();
@@ -219,14 +267,16 @@ class _FakeAnnouncements implements AnnouncementsRepository {
   Future<Either<Failure, Announcement>> create(AnnouncementDraft draft) => throw UnimplementedError();
 
   @override
-  Future<Either<Failure, Announcement>> cancel(String id) => throw UnimplementedError();
+  Future<Either<Failure, Announcement>> cancel(String id) async => Right(_scheduledAnnouncement);
 }
 
 /// 390 wide at 1x, tall enough that a whole screen (a long ListView form, a
 /// list plus its filters) is built without scrolling: lazy list children below
 /// the fold are not in the tree, so a short viewport would hide their keys.
-void _sizeUp(WidgetTester tester) {
-  tester.view.physicalSize = const Size(390, 3000);
+/// A wider viewport is only used where the app's own layout cannot fit a phone
+/// width (see the generate-prices test).
+void _sizeUp(WidgetTester tester, {double width = 390, double height = 3000}) {
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
@@ -275,7 +325,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
-    await rootBundle.loadString('assets/translations/en.json');
+    _en = (jsonDecode(await rootBundle.loadString('assets/translations/en.json')) as Map<String, dynamic>).cast<String, String>();
     tzdata.initializeTimeZones();
     await initializeDateFormatting('en');
     await initializeDateFormatting('ar');
@@ -309,6 +359,23 @@ void main() {
     _expectAll(ScheduleKeys.all, 'schedule');
     expect(find.byKey(ScheduleKeys.dayTab(FormatHelper.pitchNowDate())), findsOneWidget, reason: 'schedule is missing the key for today\'s date card');
     expect(find.byKey(ScheduleKeys.slotMenu('slot-1')), findsOneWidget, reason: 'schedule is missing the key for the per-slot action menu');
+
+    // The two menu items the slot flows walk through: Edit and Edit price.
+    await tester.tap(find.byKey(ScheduleKeys.slotMenu('slot-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(ScheduleKeys.slotMenuItem('slot-1', 'edit')),
+      findsOneWidget,
+      reason: 'schedule is missing the key for the Edit item in a slot\'s menu',
+    );
+    expect(
+      find.byKey(ScheduleKeys.slotMenuItem('slot-1', 'editPrice')),
+      findsOneWidget,
+      reason: 'schedule is missing the key for the Edit price item in a slot\'s menu',
+    );
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump(const Duration(milliseconds: 300));
 
     await _tearDown(tester);
   });
@@ -424,6 +491,123 @@ void main() {
     }
     expect(find.byKey(ComposeKeys.audienceChip('AllPlayers')), findsOneWidget, reason: 'compose is missing the key for the AllPlayers chip');
     expect(find.byKey(ComposeKeys.audienceChip('BookedThisWeek')), findsOneWidget, reason: 'compose is missing the key for the BookedThisWeek chip');
+  });
+
+  testWidgets('slot editor, create', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => ScheduleActionCubit(_FakeSchedule()),
+        child: SlotEditorScreen(args: SlotEditorArgs(date: _today)),
+      ),
+    );
+
+    _expectAll(SlotEditorKeys.all, 'slotEditor');
+  });
+
+  testWidgets('slot editor, edit', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => ScheduleActionCubit(_FakeSchedule()),
+        child: SlotEditorScreen(
+          args: SlotEditorArgs(
+            date: _today,
+            slotId: 'slot-1',
+            startsAt: _start,
+            endsAt: _end,
+            price: 200,
+            isClosed: false,
+          ),
+        ),
+      ),
+    );
+
+    _expectAll([...SlotEditorKeys.all, ...SlotEditorKeys.editOnly], 'slotEditor');
+  });
+
+  testWidgets('generate prices screen', (tester) async {
+    // Wider than a phone on purpose: the From/To date tiles put a full date in
+    // the ListTile trailing slot, which trips ListTile's layout assertion at
+    // 390 wide. That is a pre-existing layout bug in the screen, not something
+    // this change touches, so the guard renders it wide enough to reach the keys.
+    _sizeUp(tester, width: 900);
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => ScheduleActionCubit(_FakeSchedule()),
+        child: GeneratePricesScreen(initialDate: _today),
+      ),
+    );
+
+    _expectAll(GeneratePricesKeys.all, 'generatePrices');
+
+    // The SegmentedButton's segments cannot carry a key, so bulk-price mode is
+    // reached by its label; everything inside that mode is keyed.
+    await tester.tap(find.text(_en['bulkPrice']!));
+    await tester.pump();
+
+    _expectAll(GeneratePricesKeys.priceModeOnly, 'generatePrices');
+    for (var weekday = 1; weekday <= 7; weekday++) {
+      expect(
+        find.byKey(GeneratePricesKeys.weekdayChip(weekday)),
+        findsOneWidget,
+        reason: 'generatePrices is missing the key for the weekday $weekday chip',
+      );
+    }
+  });
+
+  testWidgets('price sheet', (tester) async {
+    _sizeUp(tester);
+    await _pump(tester, const Scaffold(body: PriceSheet(initial: 200)));
+
+    _expectAll(PriceSheetKeys.all, 'priceSheet');
+  });
+
+  testWidgets('announcements screen', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => AnnouncementsListCubit(
+          _FakeAnnouncements(items: [_scheduledAnnouncement, _sentAnnouncement]),
+        ),
+        child: const AnnouncementsScreen(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    _expectAll(AnnouncementsKeys.all, 'announcements');
+    expect(
+      find.byKey(AnnouncementsKeys.cancelButton('a-sched')),
+      findsOneWidget,
+      reason: 'announcements is missing the key for the cancel action on a scheduled announcement',
+    );
+
+    await _tearDown(tester);
+  });
+
+  testWidgets('announcements screen, empty', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => AnnouncementsListCubit(_FakeAnnouncements()),
+        child: const AnnouncementsScreen(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    _expectAll(AnnouncementsKeys.emptyOnly, 'announcements');
+    expect(
+      find.byKey(AnnouncementsKeys.templateCard(0)),
+      findsOneWidget,
+      reason: 'announcements is missing the key for the first template card',
+    );
+
+    await _tearDown(tester);
   });
 
   testWidgets('shared dialogs', (tester) async {

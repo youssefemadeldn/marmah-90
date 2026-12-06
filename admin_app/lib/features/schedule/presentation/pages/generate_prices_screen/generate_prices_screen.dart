@@ -6,6 +6,7 @@ import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../cubit/schedule_action_cubit/schedule_action_cubit.dart';
@@ -107,6 +108,7 @@ class _GeneratePricesScreenState extends State<GeneratePricesScreen> {
               padding: EdgeInsetsDirectional.all(AppSpacing.s16),
               children: [
                 SegmentedButton<bool>(
+                  key: GeneratePricesKeys.modeSelector,
                   segments: [
                     ButtonSegment(value: false, label: Text(l10n.generateSlots)),
                     ButtonSegment(value: true, label: Text(l10n.bulkPrice)),
@@ -115,12 +117,23 @@ class _GeneratePricesScreenState extends State<GeneratePricesScreen> {
                   onSelectionChanged: (s) => setState(() => _isPrice = s.first),
                 ),
                 SizedBox(height: AppSpacing.v16),
-                _Tile(label: l10n.fromDate, value: FormatHelper.fullDate(_from), onTap: () => _pickDate(true)),
+                _Tile(
+                  key: GeneratePricesKeys.fromDateTile,
+                  label: l10n.fromDate,
+                  value: FormatHelper.fullDate(_from),
+                  onTap: () => _pickDate(true),
+                ),
                 SizedBox(height: AppSpacing.v8),
-                _Tile(label: l10n.toDate, value: FormatHelper.fullDate(_to), onTap: () => _pickDate(false)),
+                _Tile(
+                  key: GeneratePricesKeys.toDateTile,
+                  label: l10n.toDate,
+                  value: FormatHelper.fullDate(_to),
+                  onTap: () => _pickDate(false),
+                ),
                 if (_isPrice) ...[
                   SizedBox(height: AppSpacing.v16),
                   TextField(
+                    key: GeneratePricesKeys.priceField,
                     controller: _price,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: InputDecoration(labelText: l10n.priceLabel),
@@ -133,6 +146,7 @@ class _GeneratePricesScreenState extends State<GeneratePricesScreen> {
                     children: [
                       for (final d in weekdayDates)
                         FilterChip(
+                          key: GeneratePricesKeys.weekdayChip(d.weekday),
                           label: Text(FormatHelper.weekday(d)),
                           selected: _weekdays.contains(d.weekday),
                           onSelected: (on) => setState(() => on ? _weekdays.add(d.weekday) : _weekdays.remove(d.weekday)),
@@ -140,12 +154,23 @@ class _GeneratePricesScreenState extends State<GeneratePricesScreen> {
                     ],
                   ),
                   SizedBox(height: AppSpacing.v16),
-                  _Tile(label: l10n.fromTime, value: _timeText(_fromTime), onTap: () => _pickTime(true)),
+                  _Tile(
+                    key: GeneratePricesKeys.fromTimeTile,
+                    label: l10n.fromTime,
+                    value: _timeText(_fromTime),
+                    onTap: () => _pickTime(true),
+                  ),
                   SizedBox(height: AppSpacing.v8),
-                  _Tile(label: l10n.toTime, value: _timeText(_toTime), onTap: () => _pickTime(false)),
+                  _Tile(
+                    key: GeneratePricesKeys.toTimeTile,
+                    label: l10n.toTime,
+                    value: _timeText(_toTime),
+                    onTap: () => _pickTime(false),
+                  ),
                 ],
                 SizedBox(height: AppSpacing.v24),
                 LoadingButton(
+                  key: GeneratePricesKeys.submitButton,
                   onPressed: _submit,
                   loading: loading,
                   label: _isPrice ? l10n.applyPrices : l10n.generateSlots,
@@ -163,7 +188,7 @@ class _Tile extends StatelessWidget {
   final String label;
   final String value;
   final VoidCallback onTap;
-  const _Tile({required this.label, required this.value, required this.onTap});
+  const _Tile({super.key, required this.label, required this.value, required this.onTap});
 
   @override
   Widget build(BuildContext context) {

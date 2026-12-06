@@ -105,7 +105,12 @@ class ScheduleSlotCard extends StatelessWidget {
                 icon: const Icon(LucideIcons.ellipsisVertical),
                 onSelected: onAction,
                 itemBuilder: (_) => [
-                  for (final action in actions) PopupMenuItem(value: action, child: Text(_label(context, action))),
+                  for (final action in actions)
+                    PopupMenuItem(
+                      key: ScheduleKeys.slotMenuItem(slot.id, action.name),
+                      value: action,
+                      child: Text(_label(context, action)),
+                    ),
                 ],
               ),
           ],
