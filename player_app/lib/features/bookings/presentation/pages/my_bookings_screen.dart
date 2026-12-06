@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/router/app_routes.dart';
@@ -31,7 +32,10 @@ class MyBookingsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.tabMyBookings),
-          bottom: TabBar(tabs: [Tab(text: l10n.upcoming), Tab(text: l10n.past)]),
+          bottom: TabBar(tabs: [
+            Tab(key: MyBookingsKeys.upcomingTab, text: l10n.upcoming),
+            Tab(key: MyBookingsKeys.pastTab, text: l10n.past),
+          ]),
         ),
         body: const TabBarView(children: [_BookingsTab(scope: BookingScope.upcoming), _BookingsTab(scope: BookingScope.past)]),
       ),
@@ -100,6 +104,7 @@ class _TabBody extends StatelessWidget {
                     itemBuilder: (_, i) {
                       final b = state.items[i];
                       return BookingCard(
+                        key: MyBookingsKeys.card(b.id),
                         booking: b,
                         onTap: () {
                           AppAnalytics.event('booking_viewed');
@@ -113,6 +118,7 @@ class _TabBody extends StatelessWidget {
                                   // so the confirm screen is rebuilt from the booking itself.
                                   if (b.isResumableHold(DateTime.now())) ...[
                                     FilledButton.icon(
+                                      key: MyBookingsKeys.resumeHoldButton,
                                       icon: const Icon(LucideIcons.timer),
                                       label: Text(l10n.resumeHold),
                                       onPressed: () async {

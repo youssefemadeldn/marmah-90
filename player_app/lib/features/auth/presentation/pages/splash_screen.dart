@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/brand_logo.dart';
 
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -78,6 +79,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         _go();
       },
       child: Scaffold(
+        key: SplashKeys.screen,
         backgroundColor: _ink,
         body: AnimatedBuilder(
           animation: _c,

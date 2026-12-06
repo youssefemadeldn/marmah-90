@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/l10n/locale_cubit.dart';
 import '../../../../core/monitoring/analytics_consent_cubit.dart';
@@ -96,12 +97,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Text(p.email, style: AppTextStyles.bodyMedium),
                             SizedBox(height: AppSpacing.v16),
                             TextFormField(
+                              key: ProfileKeys.fullNameField,
                               controller: _name,
                               decoration: InputDecoration(labelText: l10n.fullName),
                               validator: (v) => (v == null || v.trim().isEmpty) ? l10n.errorRequired : null,
                             ),
                             SizedBox(height: AppSpacing.v12),
                             TextFormField(
+                              key: ProfileKeys.nicknameField,
                               controller: _nickname,
                               decoration: InputDecoration(labelText: l10n.nickname, helperText: l10n.nicknameHint),
                               validator: (v) => (v != null && v.trim().isNotEmpty && (v.trim().length < 3 || v.trim().length > 20))
@@ -110,6 +113,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             SizedBox(height: AppSpacing.v12),
                             TextFormField(
+                              key: ProfileKeys.phoneField,
                               controller: _phone,
                               keyboardType: TextInputType.phone,
                               textDirection: TextDirection.ltr,
@@ -118,6 +122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             SizedBox(height: AppSpacing.v16),
                             LoadingButton(
+                              key: ProfileKeys.saveButton,
                               loading: state.status == ProfileStatus.saving,
                               label: l10n.save,
                               onPressed: () {
@@ -134,6 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             SizedBox(height: AppSpacing.v16),
                             Card(
                               child: ListTile(
+                                key: ProfileKeys.notificationsTile,
                                 leading: const Icon(LucideIcons.bell, color: AppColors.primary),
                                 title: Text(l10n.notificationsTitle, style: AppTextStyles.bodyLarge),
                                 trailing: const _UnreadBadge(),
@@ -146,6 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 value: getIt<AnalyticsConsentCubit>(),
                                 child: BlocBuilder<AnalyticsConsentCubit, AnalyticsConsent>(
                                   builder: (context, consent) => SwitchListTile(
+                                    key: ProfileKeys.analyticsSwitch,
                                     title: Text(l10n.analyticsToggleTitle, style: AppTextStyles.bodyLarge),
                                     subtitle: Text(l10n.analyticsToggleSubtitle, style: AppTextStyles.bodyMedium),
                                     value: consent == AnalyticsConsent.accepted,
@@ -157,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             SizedBox(height: AppSpacing.v8),
                             Card(
                               child: ListTile(
+                                key: ProfileKeys.privacyTile,
                                 leading: const Icon(LucideIcons.info, color: AppColors.primary),
                                 title: Text(l10n.privacyTitle, style: AppTextStyles.bodyLarge),
                                 trailing: const Icon(LucideIcons.chevronLeft, size: 18),
@@ -167,6 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             Text(l10n.language, style: AppTextStyles.labelLarge),
                             SizedBox(height: AppSpacing.v8),
                             SegmentedButton<String>(
+                              key: ProfileKeys.languageSelector,
                               segments: [
                                 ButtonSegment(value: 'ar', label: Text(l10n.languageArabic)),
                                 ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
@@ -179,6 +188,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             SizedBox(height: AppSpacing.v32),
                             OutlinedButton.icon(
+                              key: ProfileKeys.logoutButton,
                               onPressed: _logout,
                               icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                               label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),

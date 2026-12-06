@@ -1,4 +1,5 @@
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,6 +79,7 @@ class _UsersScreenState extends State<UsersScreen> {
               Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(AppSpacing.s16, AppSpacing.v8, AppSpacing.s16, AppSpacing.v8),
                 child: TextField(
+                  key: UsersKeys.searchField,
                   controller: _search,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(hintText: l10n.searchUsers, prefixIcon: const Icon(LucideIcons.search)),
@@ -136,9 +138,15 @@ class _UserCard extends StatelessWidget {
             Text(l10n.bookingsCount(user.bookingsCount), style: AppTextStyles.bodyMedium),
             Row(
               children: [
-                TextButton.icon(onPressed: () => LaunchHelper.call(user.phone), icon: const Icon(LucideIcons.phone, size: 18), label: Text(FormatHelper.phone(user.phone))),
+                TextButton.icon(
+                  key: UsersKeys.callButton(user.id),
+                  onPressed: () => LaunchHelper.call(user.phone),
+                  icon: const Icon(LucideIcons.phone, size: 18),
+                  label: Text(FormatHelper.phone(user.phone)),
+                ),
                 const Spacer(),
                 TextButton(
+                  key: UsersKeys.blockButton(user.id),
                   onPressed: onToggle,
                   style: TextButton.styleFrom(foregroundColor: user.isBlocked ? AppColors.primary : AppColors.error),
                   child: Text(user.isBlocked ? l10n.unblockUser : l10n.blockUser),

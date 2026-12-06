@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/bottom_sheet_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 
@@ -41,6 +42,7 @@ class _PriceSheetState extends State<PriceSheet> {
           Text(l10n.editPrice, style: AppTextStyles.titleLarge),
           SizedBox(height: AppSpacing.v16),
           TextField(
+            key: PriceSheetKeys.priceField,
             controller: _controller,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -48,7 +50,11 @@ class _PriceSheetState extends State<PriceSheet> {
             onSubmitted: (_) => _save(),
           ),
           SizedBox(height: AppSpacing.v16),
-          ElevatedButton(onPressed: _save, child: Text(l10n.save)),
+          ElevatedButton(
+            key: PriceSheetKeys.saveButton,
+            onPressed: _save,
+            child: Text(l10n.save),
+          ),
         ],
       ),
     );

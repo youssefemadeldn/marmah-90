@@ -13,7 +13,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 class BookingCard extends StatelessWidget {
   final AdminBooking booking;
   final VoidCallback? onCancel;
-  const BookingCard({super.key, required this.booking, this.onCancel});
+
+  /// Key on the cancel button, so a goal test can cancel one named booking.
+  final Key? cancelButtonKey;
+  const BookingCard({super.key, required this.booking, this.onCancel, this.cancelButtonKey});
 
   Color get _color => switch (booking.status) {
         'Confirmed' => AppColors.primary,
@@ -66,6 +69,7 @@ class BookingCard extends StatelessWidget {
                 const Spacer(),
                 if (onCancel != null)
                   TextButton(
+                    key: cancelButtonKey,
                     onPressed: onCancel,
                     style: TextButton.styleFrom(foregroundColor: AppColors.error),
                     child: Text(l10n.actionCancelBooking),

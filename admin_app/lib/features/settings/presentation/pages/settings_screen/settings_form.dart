@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/pitch_settings.dart';
@@ -91,9 +92,10 @@ class _SettingsFormState extends State<SettingsForm> {
 
   String? _number(String? v) => (v == null || int.tryParse(v.trim()) == null || int.parse(v.trim()) < 1) ? context.l10n.errorNumber : null;
 
-  Widget _numberField(TextEditingController controller, String label) => Padding(
+  Widget _numberField(TextEditingController controller, String label, {Key? key}) => Padding(
         padding: EdgeInsetsDirectional.only(bottom: AppSpacing.v12),
         child: TextFormField(
+          key: key,
           controller: controller,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(labelText: label),
@@ -101,9 +103,10 @@ class _SettingsFormState extends State<SettingsForm> {
         ),
       );
 
-  Widget _timeTile(String label, String value, bool isOpen) => Padding(
+  Widget _timeTile(String label, String value, bool isOpen, {Key? key}) => Padding(
         padding: EdgeInsetsDirectional.only(bottom: AppSpacing.v12),
         child: ListTile(
+          key: key,
           tileColor: Theme.of(context).inputDecorationTheme.fillColor,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Text(label, style: AppTextStyles.bodyMedium),
@@ -112,9 +115,10 @@ class _SettingsFormState extends State<SettingsForm> {
         ),
       );
 
-  Widget _field(TextEditingController c, String label, {bool required = true, TextInputType? type}) => Padding(
+  Widget _field(TextEditingController c, String label, {bool required = true, TextInputType? type, Key? key}) => Padding(
         padding: EdgeInsetsDirectional.only(bottom: AppSpacing.v12),
         child: TextFormField(
+          key: key,
           controller: c,
           keyboardType: type,
           textDirection: type == TextInputType.phone ? TextDirection.ltr : null,
@@ -131,24 +135,45 @@ class _SettingsFormState extends State<SettingsForm> {
       child: ListView(
         padding: EdgeInsetsDirectional.all(AppSpacing.s16),
         children: [
-          _field(_name, l10n.pitchName),
-          _field(_nameAr, l10n.pitchNameAr, required: false),
-          _field(_phone, l10n.contactPhone, type: TextInputType.phone),
-          _timeTile(l10n.openingTime, _open, true),
-          _timeTile(l10n.closingTime, _close, false),
-          _numberField(_slotMinutes, l10n.slotMinutes),
-          _field(_price, l10n.defaultPrice, type: const TextInputType.numberWithOptions(decimal: true)),
-          _numberField(_hold, l10n.holdMinutes),
-          _numberField(_cancel, l10n.playerCancelMinutes),
-          _numberField(_reminder, l10n.reminderMinutes),
+          _field(_name, l10n.pitchName, key: SettingsKeys.pitchNameField),
+          _field(_nameAr, l10n.pitchNameAr, required: false, key: SettingsKeys.pitchNameArField),
+          _field(_phone, l10n.contactPhone, type: TextInputType.phone, key: SettingsKeys.contactPhoneField),
+          _timeTile(l10n.openingTime, _open, true, key: SettingsKeys.openingTimeTile),
+          _timeTile(l10n.closingTime, _close, false, key: SettingsKeys.closingTimeTile),
+          _numberField(_slotMinutes, l10n.slotMinutes, key: SettingsKeys.slotMinutesField),
+          _field(_price, l10n.defaultPrice, type: const TextInputType.numberWithOptions(decimal: true), key: SettingsKeys.defaultPriceField),
+          _numberField(_hold, l10n.holdMinutes, key: SettingsKeys.holdMinutesField),
+          _numberField(_cancel, l10n.playerCancelMinutes, key: SettingsKeys.playerCancelMinutesField),
+          _numberField(_reminder, l10n.reminderMinutes, key: SettingsKeys.reminderMinutesField),
           SizedBox(height: AppSpacing.v8),
           Text(l10n.playerLimits, style: AppTextStyles.titleMedium),
           Text(l10n.limitsHint, style: AppTextStyles.bodySmall),
-          LimitField(label: l10n.limitWindowDays, enabled: _windowOn, controller: _window, onToggle: (v) => setState(() => _windowOn = v)),
-          LimitField(label: l10n.limitActiveHolds, enabled: _holdsOn, controller: _holds, onToggle: (v) => setState(() => _holdsOn = v)),
-          LimitField(label: l10n.limitUpcoming, enabled: _upcomingOn, controller: _upcoming, onToggle: (v) => setState(() => _upcomingOn = v)),
+          LimitField(
+            label: l10n.limitWindowDays,
+            enabled: _windowOn,
+            controller: _window,
+            switchKey: SettingsKeys.windowDaysSwitch,
+            fieldKey: SettingsKeys.windowDaysField,
+            onToggle: (v) => setState(() => _windowOn = v),
+          ),
+          LimitField(
+            label: l10n.limitActiveHolds,
+            enabled: _holdsOn,
+            controller: _holds,
+            switchKey: SettingsKeys.activeHoldsSwitch,
+            fieldKey: SettingsKeys.activeHoldsField,
+            onToggle: (v) => setState(() => _holdsOn = v),
+          ),
+          LimitField(
+            label: l10n.limitUpcoming,
+            enabled: _upcomingOn,
+            controller: _upcoming,
+            switchKey: SettingsKeys.upcomingSwitch,
+            fieldKey: SettingsKeys.upcomingField,
+            onToggle: (v) => setState(() => _upcomingOn = v),
+          ),
           SizedBox(height: AppSpacing.v24),
-          LoadingButton(onPressed: _submit, loading: widget.saving, label: l10n.save),
+          LoadingButton(key: SettingsKeys.saveButton, onPressed: _submit, loading: widget.saving, label: l10n.save),
         ],
       ),
     );
