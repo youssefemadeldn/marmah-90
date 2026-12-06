@@ -158,6 +158,58 @@ class DialogKeys {
   static const List<Key> all = [confirmButton, cancelButton, okButton];
 }
 
+/// The notifications inbox.
+class NotificationsKeys {
+  static const Key markAllReadButton = Key('notifications.markAllReadButton');
+  static const Key refreshIndicator = Key('notifications.refreshIndicator');
+  static const Key announcementsSwitch = Key(
+    'notifications.announcementsSwitch',
+  );
+  static const Key offersSwitch = Key('notifications.offersSwitch');
+  static const Key scheduleChangesSwitch = Key(
+    'notifications.scheduleChangesSwitch',
+  );
+
+  /// The push diagnostics card shows one of these two, never both: Enable when
+  /// the permission is denied or not asked yet, Send test when it is granted.
+  static const Key enablePushButton = Key('notifications.enablePushButton');
+  static const Key sendTestButton = Key('notifications.sendTestButton');
+
+  /// One per notification in the list: `notifications.tile.<notification id>`.
+  static ValueKey<String> tile(String notificationId) =>
+      ValueKey('notifications.tile.$notificationId');
+
+  static const List<Key> all = [
+    markAllReadButton,
+    refreshIndicator,
+    announcementsSwitch,
+    offersSwitch,
+    scheduleChangesSwitch,
+  ];
+}
+
+class ForgotPasswordKeys {
+  static const Key emailField = Key('forgotPassword.emailField');
+  static const Key submitButton = Key('forgotPassword.submitButton');
+
+  static const List<Key> all = [emailField, submitButton];
+}
+
+/// The privacy policy has no tappable element, so the key names the screen
+/// itself: a walk can assert it arrived.
+class PrivacyKeys {
+  static const Key screen = Key('privacy.screen');
+
+  static const List<Key> all = [screen];
+}
+
+/// The brand intro has no tappable element either; the key names the screen.
+class SplashKeys {
+  static const Key screen = Key('splash.screen');
+
+  static const List<Key> all = [screen];
+}
+
 /// `yyyy-MM-dd` for the keys that name a day.
 String isoDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';

@@ -38,10 +38,14 @@ import 'package:player_app/core/router/args/hold_args.dart';
 import 'package:player_app/core/storage/secure_storage_helper.dart';
 import 'package:player_app/core/widgets/main_shell.dart';
 import 'package:player_app/features/auth/domain/repositories/auth_repository.dart';
+import 'package:player_app/features/auth/presentation/cubit/forgot_cubit/forgot_cubit.dart';
 import 'package:player_app/features/auth/presentation/cubit/login_cubit/login_cubit.dart';
 import 'package:player_app/features/auth/presentation/cubit/register_cubit/register_cubit.dart';
+import 'package:player_app/features/auth/presentation/cubit/splash_cubit/splash_cubit.dart';
+import 'package:player_app/features/auth/presentation/pages/forgot_password_screen.dart';
 import 'package:player_app/features/auth/presentation/pages/login_screen.dart';
 import 'package:player_app/features/auth/presentation/pages/register_screen.dart';
+import 'package:player_app/features/auth/presentation/pages/splash_screen.dart';
 import 'package:player_app/features/bookings/domain/entities/booking.dart';
 import 'package:player_app/features/bookings/domain/repositories/bookings_repository.dart';
 import 'package:player_app/features/bookings/presentation/cubit/booking_details/booking_details_cubit.dart';
@@ -49,9 +53,13 @@ import 'package:player_app/features/bookings/presentation/pages/booking_details_
 import 'package:player_app/features/bookings/presentation/pages/hold_screen.dart';
 import 'package:player_app/features/bookings/presentation/pages/my_bookings_screen.dart';
 import 'package:player_app/features/notifications/data/notifications_repository.dart';
+import 'package:player_app/features/notifications/domain/notification_models.dart';
+import 'package:player_app/features/notifications/presentation/cubit/notifications_cubit.dart';
+import 'package:player_app/features/notifications/presentation/pages/notifications_screen.dart';
 import 'package:player_app/features/profile/domain/entities/profile.dart';
 import 'package:player_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:player_app/features/profile/presentation/cubit/profile_cubit/profile_cubit.dart';
+import 'package:player_app/features/profile/presentation/pages/privacy_screen.dart';
 import 'package:player_app/features/profile/presentation/pages/profile_screen.dart';
 import 'package:player_app/features/slots/domain/entities/held_booking.dart';
 import 'package:player_app/features/slots/domain/entities/pitch_calendar.dart';
@@ -69,6 +77,15 @@ final _start = DateTime(_now.year, _now.month, _now.day + 1, 15);
 final _end = DateTime(_now.year, _now.month, _now.day + 1, 16, 30);
 
 final _slot = Slot(id: 's1', startsAt: _start, endsAt: _end, price: 200, status: SlotStatus.available);
+
+final _inboxItem = InboxItem(
+  id: 'n1',
+  type: 'Offer',
+  title: 'Offer tonight',
+  body: 'Half price after 10',
+  createdAt: _now,
+  isRead: false,
+);
 
 /// A live hold: resumable, so the home banner and My bookings both show Resume.
 final _hold = Booking(
@@ -116,13 +133,17 @@ class _FakeStorage extends SecureStorageHelper {
 }
 
 class _FakePush extends PushService {
-  _FakePush() : super(ApiManager(Dio()), _FakeStorage());
+  _FakePush({this.state = PushPermission.unavailable}) : super(ApiManager(Dio()), _FakeStorage());
+
+  /// The permission the diagnostics card sees, so the guard can show either of
+  /// its two buttons.
+  final PushPermission state;
 
   @override
   Stream<String> get slotsChanged => const Stream<String>.empty();
 
   @override
-  Future<PushPermission> permission() async => PushPermission.unavailable;
+  Future<PushPermission> permission() async => state;
 
   @override
   Future<bool> wasPrompted() async => true;
@@ -240,12 +261,33 @@ class _FakeNotifications extends NotificationsRepository {
   _FakeNotifications() : super(ApiManager(Dio()));
 
   @override
-  Future<Either<Failure, int>> unreadCount() async => const Right<Failure, int>(0);
+  Future<Either<Failure, int>> unreadCount() async => const Right<Failure, int>(1);
+
+  @override
+  Future<Either<Failure, PagedData<InboxItem>>> list(int page) async =>
+      Right(PagedData(items: [_inboxItem], page: 1, pageSize: 10, total: 1));
+
+  @override
+  Future<Either<Failure, NotificationSettings>> settings() async =>
+      const Right(NotificationSettings(announcements: true, offers: true, scheduleChanges: false));
+
+  @override
+  Future<Either<Failure, NotificationSettings>> saveSettings(NotificationSettings s) async => Right(s);
+
+  @override
+  Future<Either<Failure, Unit>> markRead(String id) async => Right(unit);
+
+  @override
+  Future<Either<Failure, Unit>> markAllRead() async => Right(unit);
+
+  @override
+  Future<Either<Failure, (int, int, int)>> sendTest() async => const Right((1, 1, 0));
 }
 
-/// 390x844 at 1x, the design size the app is laid out for.
-void _sizeUp(WidgetTester tester) {
-  tester.view.physicalSize = const Size(390, 844);
+/// 390 wide at 1x, the design size the app is laid out for. A taller viewport
+/// builds list children that sit below the fold on a phone.
+void _sizeUp(WidgetTester tester, {double height = 844}) {
+  tester.view.physicalSize = Size(390, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
@@ -439,6 +481,80 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     _expectAll(ProfileKeys.all, 'profile');
+  });
+
+  testWidgets('notifications screen', (tester) async {
+    _sizeUp(tester, height: 1600);
+    getIt.registerSingleton<PushService>(_FakePush(state: PushPermission.denied));
+    getIt.registerSingleton<NotificationsRepository>(_FakeNotifications());
+
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => NotificationsCubit(getIt<NotificationsRepository>()),
+        child: const NotificationsScreen(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    _expectAll(NotificationsKeys.all, 'notifications');
+    expect(find.byKey(NotificationsKeys.tile('n1')), findsOneWidget, reason: 'notifications is missing the key for a notification in the list');
+    expect(
+      find.byKey(NotificationsKeys.enablePushButton),
+      findsOneWidget,
+      reason: 'notifications is missing the key for the enable-push button while the permission is blocked',
+    );
+
+    await _tearDown(tester);
+  });
+
+  testWidgets('notifications screen, push granted', (tester) async {
+    _sizeUp(tester, height: 1600);
+    getIt.registerSingleton<PushService>(_FakePush(state: PushPermission.granted));
+    getIt.registerSingleton<NotificationsRepository>(_FakeNotifications());
+
+    await _pump(
+      tester,
+      BlocProvider(
+        create: (_) => NotificationsCubit(getIt<NotificationsRepository>()),
+        child: const NotificationsScreen(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      find.byKey(NotificationsKeys.sendTestButton),
+      findsOneWidget,
+      reason: 'notifications is missing the key for the send-test button while push is granted',
+    );
+
+    await _tearDown(tester);
+  });
+
+  testWidgets('forgot password screen', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(create: (_) => ForgotCubit(_FakeAuth()), child: const ForgotPasswordScreen()),
+    );
+    _expectAll(ForgotPasswordKeys.all, 'forgotPassword');
+  });
+
+  testWidgets('privacy screen', (tester) async {
+    _sizeUp(tester);
+    await _pump(tester, const PrivacyScreen());
+    _expectAll(PrivacyKeys.all, 'privacy');
+  });
+
+  testWidgets('splash screen', (tester) async {
+    _sizeUp(tester);
+    await _pump(
+      tester,
+      BlocProvider(create: (_) => SplashCubit(_FakeAuth()), child: const SplashScreen()),
+    );
+    _expectAll(SplashKeys.all, 'splash');
+    // The intro is still animating, so it has not navigated away yet.
+    await _tearDown(tester);
   });
 
   testWidgets('shared dialogs', (tester) async {
