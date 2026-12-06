@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/helpers/launch_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -100,6 +101,7 @@ class ScheduleSlotCard extends StatelessWidget {
             ),
             if (actions.isNotEmpty)
               PopupMenuButton<SlotAction>(
+                key: ScheduleKeys.slotMenu(slot.id),
                 icon: const Icon(LucideIcons.ellipsisVertical),
                 onSelected: onAction,
                 itemBuilder: (_) => [

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 
@@ -85,7 +86,7 @@ class _ScheduleDateBarState extends State<ScheduleDateBar> {
           child: Row(
             children: [
               Expanded(child: Text(FormatHelper.fullDate(widget.date), style: AppTextStyles.titleMedium)),
-              IconButton(icon: const Icon(LucideIcons.calendar), onPressed: _pick),
+              IconButton(key: ScheduleKeys.calendarButton, icon: const Icon(LucideIcons.calendar), onPressed: _pick),
             ],
           ),
         ),
@@ -101,6 +102,7 @@ class _ScheduleDateBarState extends State<ScheduleDateBar> {
               final day = DateTime(_start.year, _start.month, _start.day + i);
               final isSelected = day == DateTime(widget.date.year, widget.date.month, widget.date.day);
               return GestureDetector(
+                key: ScheduleKeys.dayTab(day),
                 onTap: () => widget.onChanged(day),
                 child: Container(
                   width: 60.w,

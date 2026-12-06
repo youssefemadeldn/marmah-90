@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/widgets/brand_logo.dart';
@@ -65,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Text(l10n.adminSubtitle, style: AppTextStyles.bodyMedium, textAlign: TextAlign.center),
                       SizedBox(height: AppSpacing.v32),
                       TextFormField(
+                        key: LoginKeys.emailField,
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
@@ -73,12 +75,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       SizedBox(height: AppSpacing.v16),
                       TextFormField(
+                        key: LoginKeys.passwordField,
                         controller: _password,
                         obscureText: _obscure,
                         autofillHints: const [AutofillHints.password],
                         decoration: InputDecoration(
                           labelText: l10n.password,
                           suffixIcon: IconButton(
+                            key: LoginKeys.passwordVisibilityToggle,
                             icon: Icon(_obscure ? LucideIcons.eyeOff : LucideIcons.eye),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
@@ -87,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onFieldSubmitted: (_) => _submit(),
                       ),
                       SizedBox(height: AppSpacing.v24),
-                      LoadingButton(onPressed: _submit, loading: loading, label: l10n.signIn),
+                      LoadingButton(key: LoginKeys.signInButton, onPressed: _submit, loading: loading, label: l10n.signIn),
                     ],
                   ),
                 ),

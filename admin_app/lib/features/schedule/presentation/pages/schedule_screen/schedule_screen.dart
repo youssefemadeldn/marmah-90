@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/live/live_slots_service.dart';
@@ -172,6 +173,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObse
           title: Text(l10n.tabSchedule),
           actions: [
             IconButton(
+              key: ScheduleKeys.generateButton,
               tooltip: l10n.generateAndPrices,
               icon: const Icon(LucideIcons.wandSparkles),
               onPressed: () => _push(AppRoutes.generatePrices, listCubit.date),
@@ -179,6 +181,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObse
           ],
         ),
         floatingActionButton: FloatingActionButton(
+          key: ScheduleKeys.addSlotFab,
           tooltip: l10n.addSlot,
           onPressed: () => _push(AppRoutes.slotEditor, SlotEditorArgs(date: listCubit.date)),
           child: const Icon(LucideIcons.plus),

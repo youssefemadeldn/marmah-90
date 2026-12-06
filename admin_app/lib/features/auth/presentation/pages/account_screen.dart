@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/l10n/locale_cubit.dart';
 import '../../../../core/router/app_routes.dart';
@@ -184,6 +185,7 @@ class _AccountScreenState extends State<AccountScreen> {
               SizedBox(height: AppSpacing.v16),
               Card(
                 child: ListTile(
+                  key: AccountKeys.announcementsTile,
                   leading: const Icon(LucideIcons.megaphone, color: AppColors.primary),
                   title: Text(l10n.announcementsTitle, style: AppTextStyles.bodyLarge),
                   trailing: const Icon(LucideIcons.chevronLeft, size: 18),
@@ -194,6 +196,7 @@ class _AccountScreenState extends State<AccountScreen> {
               Text(l10n.language, style: AppTextStyles.labelLarge),
               SizedBox(height: AppSpacing.v8),
               SegmentedButton<String>(
+                key: AccountKeys.languageSelector,
                 segments: [
                   ButtonSegment(value: 'ar', label: Text(l10n.languageArabic)),
                   ButtonSegment(value: 'en', label: Text(l10n.languageEnglish)),
@@ -210,6 +213,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               SizedBox(height: AppSpacing.v32),
               OutlinedButton.icon(
+                key: AccountKeys.logoutButton,
                 onPressed: () => _confirmLogout(context),
                 icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                 label: Text(

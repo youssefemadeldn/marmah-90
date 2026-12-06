@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/args/add_booking_args.dart';
@@ -69,6 +70,7 @@ class _AddBookingScreenState extends State<AddBookingScreen> {
                   Text(FormatHelper.price(l10n, args.price), style: AppTextStyles.bodyMedium),
                   SizedBox(height: AppSpacing.v24),
                   TextFormField(
+                    key: AddBookingKeys.customerNameField,
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(labelText: l10n.customerName),
@@ -76,6 +78,7 @@ class _AddBookingScreenState extends State<AddBookingScreen> {
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(
+                    key: AddBookingKeys.customerPhoneField,
                     controller: _phone,
                     keyboardType: TextInputType.phone,
                     textDirection: TextDirection.ltr,
@@ -83,7 +86,7 @@ class _AddBookingScreenState extends State<AddBookingScreen> {
                     validator: (v) => (v == null || v.trim().length < 8) ? l10n.errorPhone : null,
                   ),
                   SizedBox(height: AppSpacing.v24),
-                  LoadingButton(onPressed: _submit, loading: loading, label: l10n.confirmBooking),
+                  LoadingButton(key: AddBookingKeys.submitButton, onPressed: _submit, loading: loading, label: l10n.confirmBooking),
                 ],
               ),
             ),

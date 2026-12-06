@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/router/app_routes.dart';
@@ -170,7 +171,11 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
                           if (i >= items.length) return const AppLoadingIndicator();
                           final b = items[i];
                           final cancellable = b.status == 'Held' || b.status == 'Confirmed';
-                          return BookingCard(booking: b, onCancel: cancellable ? () => _cancel(b) : null);
+                          return BookingCard(
+                            booking: b,
+                            cancelButtonKey: BookingsKeys.cancelButton(b.id),
+                            onCancel: cancellable ? () => _cancel(b) : null,
+                          );
                         },
                       ),
                     ),

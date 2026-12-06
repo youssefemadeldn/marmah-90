@@ -6,6 +6,7 @@ import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/args/cancel_booking_args.dart';
@@ -73,6 +74,7 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
                 Text(FormatHelper.price(l10n, args.price), style: AppTextStyles.bodyMedium),
                 SizedBox(height: AppSpacing.v24),
                 TextField(
+                  key: CancelBookingKeys.reasonField,
                   controller: _reason,
                   maxLength: 200,
                   maxLines: 3,
@@ -80,6 +82,7 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
                 ),
                 SizedBox(height: AppSpacing.v16),
                 LoadingButton(
+                  key: CancelBookingKeys.submitButton,
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
                   onPressed: _submit,
                   loading: loading,
