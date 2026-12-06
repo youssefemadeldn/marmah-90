@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/format_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
@@ -79,7 +80,7 @@ class _HoldView extends StatelessWidget {
                     child: Text(
                       FormatHelper.countdown(state.remaining),
                       textAlign: TextAlign.center,
-                      key: const Key('holdCountdown'),
+                      key: HoldKeys.countdown,
                       style: AppTextStyles.displayLarge.copyWith(color: state.remaining.inMinutes < 1 ? AppColors.error : AppColors.primary),
                     ),
                   ),
@@ -92,12 +93,17 @@ class _HoldView extends StatelessWidget {
                   Text(l10n.cashAtPitch, textAlign: TextAlign.center, style: AppTextStyles.bodySmall),
                   const Spacer(),
                   LoadingButton(
+                    key: HoldKeys.confirmButton,
                     onPressed: state.phase == HoldPhase.holding ? cubit.confirm : null,
                     loading: state.phase == HoldPhase.confirming,
                     label: l10n.confirmBooking,
                   ),
                   SizedBox(height: AppSpacing.v12),
-                  OutlinedButton(onPressed: state.phase == HoldPhase.holding ? cubit.cancel : null, child: Text(l10n.releaseSlot)),
+                  OutlinedButton(
+                    key: HoldKeys.releaseButton,
+                    onPressed: state.phase == HoldPhase.holding ? cubit.cancel : null,
+                    child: Text(l10n.releaseSlot),
+                  ),
                 ],
               ),
             ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/widgets/brand_logo.dart';
@@ -70,6 +71,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const Center(child: BrandLogo(width: 150)),
                   SizedBox(height: AppSpacing.v24),
                   TextFormField(
+                    key: RegisterKeys.fullNameField,
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(labelText: l10n.fullName),
@@ -77,12 +79,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(
+                    key: RegisterKeys.nicknameField,
                     controller: _nickname,
                     decoration: InputDecoration(labelText: l10n.nickname, helperText: l10n.nicknameHint),
                     validator: (v) => (v == null || v.trim().length < 3 || v.trim().length > 20) ? l10n.errorNickname : null,
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(
+                    key: RegisterKeys.phoneField,
                     controller: _phone,
                     keyboardType: TextInputType.phone,
                     textDirection: TextDirection.ltr,
@@ -91,6 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(
+                    key: RegisterKeys.emailField,
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(labelText: l10n.email),
@@ -98,6 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   SizedBox(height: AppSpacing.v16),
                   TextFormField(
+                    key: RegisterKeys.passwordField,
                     controller: _password,
                     obscureText: true,
                     decoration: InputDecoration(labelText: l10n.password),
@@ -105,7 +111,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   SizedBox(height: AppSpacing.v24),
-                  LoadingButton(onPressed: _submit, loading: loading, label: l10n.createAccount),
+                  LoadingButton(key: RegisterKeys.submitButton, onPressed: _submit, loading: loading, label: l10n.createAccount),
                 ],
               ),
             ),

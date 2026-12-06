@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/helpers/format_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/helpers/launch_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -53,6 +54,7 @@ class _CancelSectionState extends State<CancelSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OutlinedButton(
+            key: BookingKeys.cancelButton,
             onPressed: widget.cancelling ? null : widget.onCancel,
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.error, side: const BorderSide(color: AppColors.error)),
             child: widget.cancelling
@@ -69,7 +71,12 @@ class _CancelSectionState extends State<CancelSection> {
         Text(l10n.cancelContactAdmin, style: AppTextStyles.bodyMedium),
         if (phone != null) ...[
           SizedBox(height: AppSpacing.v8),
-          OutlinedButton.icon(onPressed: () => LaunchHelper.call(phone), icon: const Icon(LucideIcons.phone), label: Text(l10n.callAdmin)),
+          OutlinedButton.icon(
+            key: BookingKeys.callAdminButton,
+            onPressed: () => LaunchHelper.call(phone),
+            icon: const Icon(LucideIcons.phone),
+            label: Text(l10n.callAdmin),
+          ),
         ],
       ],
     );

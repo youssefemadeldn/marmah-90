@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/pitch_calendar.dart';
@@ -27,6 +28,7 @@ class HomeDateStrip extends StatelessWidget {
           final isSelected = day.date == selected;
           final enabled = day.availableCount > 0 || isSelected;
           return GestureDetector(
+            key: HomeKeys.dayTab(day.date),
             onTap: () => onSelect(day.date),
             child: Opacity(
               opacity: enabled ? 1 : 0.5,
