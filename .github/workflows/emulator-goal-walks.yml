@@ -115,6 +115,7 @@ jobs:
           # command, so every walk is one line and a failed line stops the rest.
           script: |
             bash scripts/emulator-walk.sh player_app integration_test/harness_smoke_test.dart player-smoke com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 com.marmah90.player.staging
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
