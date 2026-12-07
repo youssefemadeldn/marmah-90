@@ -39,7 +39,7 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
-| `g_player_20_test.dart` (G-PLAYER-20, held) | the staging player account | one `DeviceTokens` row for that account |
+| `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -104,13 +104,17 @@ walk before its first step when the dart define is empty. Nothing is skipped.
 
 ## The push goal and the system permission
 
-G-PLAYER-20 (test notification) lives on this held branch and is not in the
-required set on staging: its app half walks, but on the API 34 google_apis image
-a notification cannot be delivered (Play services answers
-`SERVICE_VERSION_UPDATE_REQUIRED` for the cloud messaging service), so the goal
-cannot be proven end to end there. This branch walks that one goal on a
-Play-services image to find out whether a real FCM token is registered and
-whether the notification lands. The harness keeps
+G-PLAYER-20 (test notification) needs an image that can deliver a push: the
+API 34 `google_apis` image cannot (Play services answers
+`SERVICE_VERSION_UPDATE_REQUIRED` for the cloud messaging service). It therefore
+runs in its own job, on api-level 35 `google_apis_playstore`, where the
+notification does land on the device and the walk proves it. That image is heavy
+enough that a shared job lost its emulator three walks in, so the walks that were
+green on the older image keep it.
+
+A walk that never attached is reported as a device failure, not a failed walk:
+`emulator-walk.sh` waits for the device before it starts, and says so plainly when
+the emulator goes offline or stops answering mid-walk. The harness keeps
 the two options it needs (`GRANT_NOTIFICATIONS`, `CHECK_NOTIFICATION_TEXT`) so
 the held branch is the only thing that has to change.
 
