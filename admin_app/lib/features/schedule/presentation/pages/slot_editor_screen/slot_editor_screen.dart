@@ -25,7 +25,7 @@ class SlotEditorScreen extends StatefulWidget {
 }
 
 class _SlotEditorScreenState extends State<SlotEditorScreen> {
-  late final TextEditingController _price = TextEditingController(text: (widget.args.price ?? 0).toStringAsFixed(0));
+  late final TextEditingController _price = TextEditingController(text: FormatHelper.priceAmount(widget.args.price ?? 0));
   late TimeOfDay _start = _initialTime(widget.args.startsAt, const TimeOfDay(hour: 15, minute: 0));
   late TimeOfDay _end = _initialTime(widget.args.endsAt, const TimeOfDay(hour: 16, minute: 30));
   late bool _closed = widget.args.isClosed;

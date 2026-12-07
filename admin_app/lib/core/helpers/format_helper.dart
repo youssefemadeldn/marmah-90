@@ -41,10 +41,13 @@ class FormatHelper {
   static String timeRange(AppStrings l10n, DateTime startUtc, DateTime endUtc) =>
       l10n.timeRange(time(l10n, startUtc), time(l10n, endUtc));
 
-  static String price(AppStrings l10n, num amount) {
-    final text = amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toStringAsFixed(2);
-    return l10n.price(text);
-  }
+  static String price(AppStrings l10n, num amount) => l10n.price(priceAmount(amount));
+
+  /// A price as text: whole amounts bare, anything else with exactly two
+  /// decimals (money-rules M-07). The same text goes into a price input, so a
+  /// stored 200.50 loads as "200.50" and saves back as 200.50, not 201.
+  static String priceAmount(num amount) =>
+      amount == amount.roundToDouble() ? amount.toStringAsFixed(0) : amount.toStringAsFixed(2);
 
   static String day(DateTime date) => DateFormat('E d MMM', LocaleHolder.code).format(date).replaceAllMapped(
         RegExp(r'[\u0660-\u0669]'),
