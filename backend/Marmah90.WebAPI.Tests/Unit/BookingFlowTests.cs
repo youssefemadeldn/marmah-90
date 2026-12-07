@@ -188,6 +188,73 @@ public class BookingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Player_cancel_before_the_slot_starts_still_works_inside_the_window()
+    {
+        var slot = _slots[3]; // 19:30 Cairo: held at 19:25, cancelled at 19:28
+        _host.Clock.UtcNow = slot.StartsAt.AddMinutes(-5);
+        var held = await Hold(_player.Id, slot);
+        (await Confirm(_player.Id, held.Data!.Id)).Success.Should().BeTrue();
+        _host.Clock.Advance(TimeSpan.FromMinutes(3));
+
+        var result = await Cancel(_player.Id, held.Data.Id);
+        result.Success.Should().BeTrue();
+        result.Data!.Status.Should().Be("Cancelled");
+        result.Data.CancelledBy.Should().Be("Player");
+    }
+
+    [Fact]
+    public async Task Player_cancel_after_the_slot_starts_is_refused_with_CANCEL_SLOT_STARTED()
+    {
+        // The reported case: held at 19:25 for the 19:30 slot, cancelled at 19:31 with the 10-minute window still open.
+        var slot = _slots[3];
+        _host.Clock.UtcNow = slot.StartsAt.AddMinutes(-5);
+        var held = await Hold(_player.Id, slot);
+        (await Confirm(_player.Id, held.Data!.Id)).Success.Should().BeTrue();
+        _host.Clock.Advance(TimeSpan.FromMinutes(6));
+
+        var result = await Cancel(_player.Id, held.Data.Id);
+        result.Success.Should().BeFalse();
+        result.ErrorCode.Should().Be(ErrorCodes.CancelSlotStarted);
+        result.StatusCode.Should().Be(409);
+        result.Message.Should().Contain("started");
+
+        var stillBooked = await _host.Run(sp => sp.GetRequiredService<IBookingService>().GetAsync(_player.Id, held.Data.Id));
+        stillBooked.Data!.Status.Should().Be("Confirmed");
+    }
+
+    [Fact]
+    public async Task Player_cancel_after_the_slot_starts_is_refused_even_when_the_window_is_closed()
+    {
+        // 20 minutes after the hold: past the start and past the 10-minute window, so the slot-start refusal wins.
+        var slot = _slots[3];
+        _host.Clock.UtcNow = slot.StartsAt.AddMinutes(-5);
+        var held = await Hold(_player.Id, slot);
+        (await Confirm(_player.Id, held.Data!.Id)).Success.Should().BeTrue();
+        _host.Clock.Advance(TimeSpan.FromMinutes(20));
+
+        var result = await Cancel(_player.Id, held.Data.Id);
+        result.ErrorCode.Should().Be(ErrorCodes.CancelSlotStarted);
+    }
+
+    [Fact]
+    public async Task Admin_cancel_still_succeeds_after_the_slot_starts()
+    {
+        var slot = _slots[3];
+        _host.Clock.UtcNow = slot.StartsAt.AddMinutes(-5);
+        var held = await Hold(_player.Id, slot);
+        (await Confirm(_player.Id, held.Data!.Id)).Success.Should().BeTrue();
+        _host.Clock.Advance(TimeSpan.FromMinutes(10)); // 19:40, the slot is under way
+
+        var result = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
+            .AdminCancelAsync(_admin.Id, held.Data.Id, new CancelBookingDto { Reason = "Called to cancel" }));
+
+        result.Success.Should().BeTrue();
+        result.Data!.Status.Should().Be("Cancelled");
+        result.Data.CancelledBy.Should().Be("Admin");
+        result.Data.CancelReason.Should().Be("Called to cancel");
+    }
+
+    [Fact]
     public async Task Admin_can_cancel_any_time_with_a_reason()
     {
         var held = await Hold(_player.Id, _slots[2]);
