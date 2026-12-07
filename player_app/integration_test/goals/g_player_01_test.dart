@@ -44,6 +44,10 @@ void main() {
 
     final walk = Walk(binding, 'G-PLAYER-01');
 
+    // No screenshot on this step: reading a picture back from the device takes
+    // longer than the native launch window lives, so the shot would always be
+    // the brand intro behind it. The launch window is in run.mp4, and the next
+    // step's screenshot is the intro the goal names.
     await walk.step(
       tester,
       'launch',
@@ -52,6 +56,7 @@ void main() {
         await launchApp();
         await tester.pump();
       },
+      shoot: false,
     );
 
     // The brand intro is the one screen here that is already leaving: it hands

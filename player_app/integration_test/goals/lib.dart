@@ -115,22 +115,29 @@ class Walk {
   /// [settle] is for screens that stay put. Pass false for a screen that is
   /// already on its way out (the brand splash), because the settle advances the
   /// app's own animation clock and the screen would be gone by the capture.
+  ///
+  /// [shoot] is for a step whose screen the capture cannot reach: reading a
+  /// screenshot back from the device costs more than a second on the emulator,
+  /// which is longer than the native launch window lives, so a picture of it is
+  /// always the next screen. Such a step keeps its assertion and its name in the
+  /// failure message, and the screen itself is in `run.mp4`.
   Future<void> step(
     WidgetTester tester,
     String slug,
     String what,
     Future<void> Function() body, {
     bool settle = true,
+    bool shoot = true,
   }) async {
     _step += 1;
     final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
     try {
       await body();
     } catch (error) {
-      await _shoot(tester, '$name-failed', settle: settle);
+      if (shoot) await _shoot(tester, '$name-failed', settle: settle);
       fail('$goalId step $_step ($what) failed: $error');
     }
-    await _shoot(tester, name, settle: settle);
+    if (shoot) await _shoot(tester, name, settle: settle);
   }
 
   /// Keeps the step's picture.
