@@ -148,18 +148,23 @@ public class BookingService(
             return Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404);
 
         var activeHold = booking.Status == BookingStatus.Held && booking.HoldExpiresAt > now;
-        if (booking.Status == BookingStatus.Confirmed)
-        {
-            // Counted from the hold, as the design doc says. After this the admin cancels by phone.
-            if (now > booking.CreatedAt.AddMinutes(settings.PlayerCancelMinutes))
-            {
-                logger.LogWarning("Cancel window closed for {Entity} {Id}", nameof(Booking), bookingId);
-                return Fail<BookingDetailsDto>(ErrorCodes.CancelWindowClosed, 403);
-            }
-        }
-        else if (!activeHold)
-        {
+        if (booking.Status != BookingStatus.Confirmed && !activeHold)
             return Fail<BookingDetailsDto>(ErrorCodes.BookingNotCancellable, 409);
+
+        // The slot is under way: a player cannot cancel it, whatever the cancel window says. Only the admin
+        // can, by phone. Checked before the window so the app can tell the two refusals apart.
+        if (now >= booking.Slot.StartsAt)
+        {
+            logger.LogWarning("Slot already started, player cancel refused for {Entity} {Id}", nameof(Booking), bookingId);
+            return Fail<BookingDetailsDto>(ErrorCodes.CancelSlotStarted, 409);
+        }
+
+        // Counted from the hold, as the design doc says. After this the admin cancels by phone.
+        if (booking.Status == BookingStatus.Confirmed
+            && now > booking.CreatedAt.AddMinutes(settings.PlayerCancelMinutes))
+        {
+            logger.LogWarning("Cancel window closed for {Entity} {Id}", nameof(Booking), bookingId);
+            return Fail<BookingDetailsDto>(ErrorCodes.CancelWindowClosed, 403);
         }
 
         Cancel(booking, Data.Enums.CancelledBy.Player, null, null, now);
