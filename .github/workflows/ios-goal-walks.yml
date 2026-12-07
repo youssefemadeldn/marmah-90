@@ -29,10 +29,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-goal-walks-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
   PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
