@@ -1,0 +1,114 @@
+// Shared helpers for the user-goal walks under integration_test/goals/.
+//
+// Every walk:
+//   - runs against staging only, and says so loudly before its first step;
+//   - reaches every element through the keys in lib/core/keys.dart, never
+//     through visible text (text changes with language, copy edits and layout);
+//   - keeps one screenshot per step, named <goal id>-<step>-<slug>, which
+//     test_driver/integration_test.dart writes to SCREENSHOT_DIR on the runner;
+//   - names the step in the failure message, so a red run says where it stopped.
+//
+// The goals themselves live in tests/goals/, which is frozen: a walk compares
+// against it and never edits it.
+
+import 'package:flutter/widgets.dart' show Key;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:player_app/core/constants/api_constants.dart';
+
+/// The staging API every walk must talk to. api_constants.dart carries the same
+/// URL; the guard below fails when the build under test resolves anywhere else.
+const String stagingApiUrl =
+    'https://marmah-staging-api.169.58.64.110.sslip.io/api/v1';
+
+/// The production API. A build that resolves to this URL is never walked.
+const String productionApiUrl =
+    'https://marmah-api.169.58.64.110.sslip.io/api/v1';
+
+/// The environment this build was compiled for.
+const String buildEnvironment =
+    String.fromEnvironment('ENVIRONMENT', defaultValue: 'dev');
+
+/// Fails the walk before its first step unless the app under test is the
+/// staging build pointed at the staging API.
+void assertStagingBuild() {
+  if (buildEnvironment != 'staging') {
+    fail(
+      'REFUSING TO WALK: this build has ENVIRONMENT=$buildEnvironment. '
+      'Walks run on the staging build only.',
+    );
+  }
+  final baseUrl = ApiConstants.baseUrl;
+  if (baseUrl == productionApiUrl || baseUrl.contains('//marmah-api.')) {
+    fail('REFUSING TO WALK: the app points at production ($baseUrl).');
+  }
+  if (baseUrl != stagingApiUrl) {
+    fail('REFUSING TO WALK: the app points at $baseUrl, not the staging API.');
+  }
+}
+
+/// Test accounts on staging, handed to the walk by CI as dart defines from
+/// repository secrets. The values are never written in a file in this repo.
+class TestAccounts {
+  static const String playerEmail = String.fromEnvironment('PLAYER_EMAIL');
+  static const String playerPassword = String.fromEnvironment(
+    'PLAYER_PASSWORD',
+  );
+  static const String adminEmail = String.fromEnvironment('ADMIN_EMAIL');
+  static const String adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
+}
+
+/// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
+/// arrives is a finding, not a reason to wait forever.
+Future<bool> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (condition()) return true;
+  }
+  return false;
+}
+
+/// Whether [key] is on screen right now.
+bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
+
+/// One user-goal walk: numbered steps, a screenshot after each one, and a
+/// failure that names the step it happened in.
+class Walk {
+  Walk(this.binding, this.goalId);
+
+  final IntegrationTestWidgetsFlutterBinding binding;
+  final String goalId;
+
+  int _step = 0;
+
+  /// Runs one step of the goal and keeps its screenshot.
+  ///
+  /// [what] is the step in a person's words, straight from the goals file; it is
+  /// what the failure message and the artifact name carry.
+  Future<void> step(
+    WidgetTester tester,
+    String slug,
+    String what,
+    Future<void> Function() body,
+  ) async {
+    _step += 1;
+    final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
+    try {
+      await body();
+    } catch (error) {
+      await _shoot(tester, '$name-failed');
+      fail('$goalId step $_step ($what) failed: $error');
+    }
+    await _shoot(tester, name);
+  }
+
+  Future<void> _shoot(WidgetTester tester, String name) async {
+    await tester.pump(const Duration(milliseconds: 200));
+    await binding.takeScreenshot(name);
+  }
+}

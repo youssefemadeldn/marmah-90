@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Runs one user-goal walk (or the harness smoke test) on the Android emulator CI
+# has already booted, and keeps the evidence: one screenshot per step, a screen
+# recording of the run, and the device log.
+#
+# Usage:
+#   scripts/emulator-walk.sh <app-dir> <target> <run-name> <package-id>
+#
+# Example:
+#   scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart \
+#     player-G-PLAYER-01 com.marmah90.player.staging
+#
+# Staging only. The script refuses to run unless the build is the staging flavor
+# pointed at the staging API; nothing here can point at production.
+#
+# Evidence lands in <app-dir>/build/emulator-evidence/<run-name>/:
+#   screenshots/*.png   one per step, written by test_driver/integration_test.dart
+#   run.mp4             screen recording of the whole walk
+#   logcat.txt          device log for the run (errors and failed calls)
+#   walk.log            the flutter drive output
+#
+# The walk starts from a fresh install: the app is uninstalled first, so a goal
+# that begins with "app freshly installed, no session stored" really does.
+
+set -euo pipefail
+
+APP_DIR="${1:?app directory, e.g. player_app}"
+TARGET="${2:?integration test file, e.g. integration_test/harness_smoke_test.dart}"
+RUN_NAME="${3:?run name, e.g. player-G-PLAYER-01}"
+PACKAGE_ID="${4:?android package id, e.g. com.marmah90.player.staging}"
+
+ENVIRONMENT="${ENVIRONMENT:-staging}"
+STAGING_API_URL="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
+PRODUCTION_API_URL="${PRODUCTION_API_URL:-https://marmah-api.169.58.64.110.sslip.io/api/v1}"
+DEVICE="${DEVICE:-emulator-5554}"
+APK_PATH="build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk"
+
+# --- staging guard: fail loudly rather than walk production -------------------
+if [ "$ENVIRONMENT" != "staging" ]; then
+  echo "REFUSING TO RUN: ENVIRONMENT is '$ENVIRONMENT'; the walks run on staging only." >&2
+  exit 1
+fi
+if [ "$STAGING_API_URL" = "$PRODUCTION_API_URL" ]; then
+  echo "REFUSING TO RUN: the staging API URL is the production URL ($PRODUCTION_API_URL)." >&2
+  exit 1
+fi
+case "$STAGING_API_URL" in
+  *marmah-staging-api*) ;;
+  *)
+    echo "REFUSING TO RUN: '$STAGING_API_URL' is not a staging API URL." >&2
+    exit 1
+    ;;
+esac
+
+cd "$APP_DIR"
+if ! grep -q "$STAGING_API_URL" lib/core/constants/api_constants.dart; then
+  echo "REFUSING TO RUN: $APP_DIR/lib/core/constants/api_constants.dart does not carry the staging API URL." >&2
+  exit 1
+fi
+
+EVIDENCE_DIR="build/emulator-evidence/$RUN_NAME"
+rm -rf "$EVIDENCE_DIR"
+mkdir -p "$EVIDENCE_DIR/screenshots"
+
+echo "== $RUN_NAME: building the staging test build for $TARGET"
+flutter build apk --debug --flavor staging --target "$TARGET" \
+  --dart-define=ENVIRONMENT=staging \
+  --dart-define=GIT_SHA="${GITHUB_SHA:-local}" \
+  --dart-define=PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:-}" \
+  --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \
+  --dart-define=ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}" \
+  --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}"
+
+echo "== $RUN_NAME: fresh install, so the walk starts with no stored session"
+adb -s "$DEVICE" uninstall "$PACKAGE_ID" >/dev/null 2>&1 || true
+adb -s "$DEVICE" logcat -c || true
+
+echo "== $RUN_NAME: recording the screen"
+adb -s "$DEVICE" shell rm -f /sdcard/run.mp4 || true
+adb -s "$DEVICE" shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/run.mp4 &
+RECORDER_PID=$!
+sleep 3
+
+echo "== $RUN_NAME: walking $TARGET"
+set +e
+SCREENSHOT_DIR="$EVIDENCE_DIR/screenshots" flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target="$TARGET" \
+  --use-application-binary="$APK_PATH" \
+  --flavor staging \
+  --dart-define=ENVIRONMENT=staging \
+  -d "$DEVICE" 2>&1 | tee "$EVIDENCE_DIR/walk.log"
+DRIVE_STATUS=${PIPESTATUS[0]}
+set -e
+
+sleep 1
+adb -s "$DEVICE" shell pkill -INT screenrecord >/dev/null 2>&1 || true
+kill -INT "$RECORDER_PID" >/dev/null 2>&1 || true
+wait "$RECORDER_PID" >/dev/null 2>&1 || true
+sleep 2
+adb -s "$DEVICE" pull /sdcard/run.mp4 "$EVIDENCE_DIR/run.mp4" || echo "no recording pulled" >&2
+adb -s "$DEVICE" logcat -d >"$EVIDENCE_DIR/logcat.txt" || true
+
+echo "== $RUN_NAME: evidence in $APP_DIR/$EVIDENCE_DIR"
+ls -1 "$EVIDENCE_DIR" || true
+echo "== $RUN_NAME: screenshots: $(ls -1 "$EVIDENCE_DIR/screenshots" 2>/dev/null | wc -l), flutter drive exit $DRIVE_STATUS"
+exit "$DRIVE_STATUS"

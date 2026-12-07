@@ -1,0 +1,180 @@
+name: Emulator goal walks
+
+# Boots a real Android emulator on the runner and walks the apps' user goals
+# against the staging API, keeping one screenshot per step and a screen
+# recording of every run as artifacts. The APK builds stay in build-apks.yml;
+# this workflow is the emulator side only.
+#
+# Staging only. scripts/emulator-walk.sh refuses to run unless the flavor is
+# staging and the API URL is the staging one, and each walk asserts the same
+# thing inside the app before its first step.
+#
+# What a walk leaves behind on staging: one sign-in per account the goal uses,
+# and once a goal reaches booking, one booking (cancelled, never deleted). The
+# goal in this workflow, G-PLAYER-01, stops at the sign-in screen, so it creates
+# no data and signs nobody in. A future goal that books must say so here.
+#
+# Credentials: repository secrets, referenced by name only, passed to the walk as
+# --dart-define values so they never reach the repository, a test file or a log:
+#   MARMAH_STAGING_PLAYER_EMAIL, MARMAH_STAGING_PLAYER_PASSWORD
+#   MARMAH_STAGING_ADMIN_EMAIL,  MARMAH_STAGING_ADMIN_PASSWORD
+# The smoke test and G-PLAYER-01 run without them; they are wired here for the
+# goals that sign in.
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - 'player_app/**'
+      - 'admin_app/**'
+      - 'scripts/emulator-walk.sh'
+      - '.github/workflows/emulator-goal-walks.yml'
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'player_app/**'
+      - 'admin_app/**'
+      - 'scripts/emulator-walk.sh'
+      - '.github/workflows/emulator-goal-walks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-goal-walks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
+  PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
+  DEVICE: emulator-5554
+
+jobs:
+  staging-guard:
+    name: Refuse anything that points at production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the staging API URL and the build environment
+        run: |
+          set -euo pipefail
+          for app in player_app admin_app; do
+            grep -q "$STAGING_API_URL" "$app/lib/core/constants/api_constants.dart" \
+              || { echo "::error::$app does not carry the staging API URL"; exit 1; }
+          done
+          # The pattern is written so it does not match this line itself.
+          if grep -nE 'ENVIRONMENT=(prod|production)' .github/workflows/emulator-goal-walks.yml scripts/emulator-walk.sh; then
+            echo "::error::the emulator workflow asks for the production environment"
+            exit 1
+          fi
+          echo "staging guard passed: $STAGING_API_URL"
+
+  player:
+    name: Player app on the emulator
+    needs: staging-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        working-directory: player_app
+        run: flutter pub get
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: "Emulator: smoke test, then the G-PLAYER-01 goal walk"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          # The emulator action runs each line of `script` as its own shell
+          # command, so every walk is one line and a failed line stops the rest.
+          script: |
+            bash scripts/emulator-walk.sh player_app integration_test/harness_smoke_test.dart player-smoke com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 com.marmah90.player.staging
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-player-${{ github.run_id }}-${{ github.run_attempt }}
+          path: player_app/build/emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  admin:
+    name: Admin app on the emulator
+    needs: staging-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        working-directory: admin_app
+        run: flutter pub get
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: "Emulator: harness smoke test"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          # The emulator action runs each line of `script` as its own shell
+          # command, so every walk is one line and a failed line stops the rest.
+          script: |
+            bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-admin-${{ github.run_id }}-${{ github.run_attempt }}
+          path: admin_app/build/emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
