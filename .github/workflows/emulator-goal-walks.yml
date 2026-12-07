@@ -16,10 +16,12 @@ name: Emulator goal walks
 # behind; G-PLAYER-32 signs nobody in (its password is wrong on purpose). On the
 # admin side G-ADMIN-01 signs the staging admin account in (one refresh token)
 # and G-ADMIN-28 signs nobody in. G-PLAYER-21 signs the player in and leaves
-# NotifyOffers=false. G-PLAYER-20 (test notification) is held in its own branch:
-# the app's half walks, but a notification cannot be delivered on this emulator
-# image, so it is not in the required set here. A future goal that books must
-# say so here.
+# NotifyOffers=false. G-PLAYER-20 (test notification) is held on this branch: the
+# app's half walks, but a notification could not be delivered on the API 34
+# google_apis image, so the goal is not in the required set on staging. This
+# branch runs that one goal on a Play-services image to find out whether a real
+# FCM token is registered and whether the notification lands. A future goal that
+# books must say so here.
 #
 # Credentials: repository secrets, referenced by name only, passed to the walk as
 # --dart-define values so they never reach the repository, a test file or a log:
@@ -124,8 +126,11 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         with:
-          api-level: 34
-          target: google_apis
+          # The push experiment: a Play-services image, because the API 34
+          # google_apis image answers SERVICE_VERSION_UPDATE_REQUIRED for the
+          # cloud messaging service and cannot deliver a notification at all.
+          api-level: 35
+          target: google_apis_playstore
           arch: x86_64
           profile: pixel_6
           disable-animations: true
@@ -134,13 +139,10 @@ jobs:
             -no-boot-anim -camera-back none
           # The emulator action runs each line of `script` as its own shell
           # command, so every walk is one line and a failed line stops the rest.
+          # This branch walks one goal only: G-PLAYER-20, on its own, so the run
+          # answers one question about push delivery and nothing else.
           script: |
-            bash scripts/emulator-walk.sh player_app integration_test/harness_smoke_test.dart player-smoke com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_31_test.dart player-G-PLAYER-31 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_03_test.dart player-G-PLAYER-03 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_21_test.dart player-G-PLAYER-21 com.marmah90.player.staging
+            GRANT_NOTIFICATIONS=1 CHECK_NOTIFICATION_TEXT='If you can read this' bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_20_test.dart player-G-PLAYER-20 com.marmah90.player.staging
       - name: Check monitoring and push initialised
         if: always()
         run: |

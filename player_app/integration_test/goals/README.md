@@ -39,6 +39,7 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
+| `g_player_20_test.dart` (G-PLAYER-20, held) | the staging player account | one `DeviceTokens` row for that account |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -103,9 +104,13 @@ walk before its first step when the dart define is empty. Nothing is skipped.
 
 ## The push goal and the system permission
 
-G-PLAYER-20 (test notification) is held in its own branch and is not in the
-required set here: its app half walks, but on this emulator image a notification
-cannot be delivered, so the goal cannot be proven end to end. The harness keeps
+G-PLAYER-20 (test notification) lives on this held branch and is not in the
+required set on staging: its app half walks, but on the API 34 google_apis image
+a notification cannot be delivered (Play services answers
+`SERVICE_VERSION_UPDATE_REQUIRED` for the cloud messaging service), so the goal
+cannot be proven end to end there. This branch walks that one goal on a
+Play-services image to find out whether a real FCM token is registered and
+whether the notification lands. The harness keeps
 the two options it needs (`GRANT_NOTIFICATIONS`, `CHECK_NOTIFICATION_TEXT`) so
 the held branch is the only thing that has to change.
 
@@ -113,7 +118,14 @@ The permission dialog is a native window a widget walk cannot answer, so the
 harness grants it with adb before the walk and the goal's evidence says the
 grant was made by the harness, not by a person. The notification arriving on the
 device is checked outside the widget tree, against the device's own notification
-list, because a system notification is not in the tree. That check is never
+list, because a system notification is not in the tree.
+
+That list is read while the walk is still running, every two seconds, and the
+first reading that carries the text is kept. A notification posted by the app is
+cancelled the moment the app is force-stopped, and `flutter drive` force-stops it
+as soon as the walk ends, so a dump taken afterwards is empty for a notification
+that did arrive (run 47870628736: the app posted one and the post-run dump had
+nothing). That check is never
 loosened: a goal that passes without a notification arriving is worse than a
 goal that is honestly blocked.
 

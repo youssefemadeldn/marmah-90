@@ -28,9 +28,11 @@
 #                                native window a widget walk cannot answer, so the
 #                                harness makes the grant and the goal's evidence
 #                                says so.
-#   CHECK_NOTIFICATION_TEXT=...  after the walk, fails unless the device's own
-#                                notification list holds that text. A system
-#                                notification is not in the widget tree.
+#   CHECK_NOTIFICATION_TEXT=...  fails unless the device's own notification list
+#                                holds that text. A system notification is not in
+#                                the widget tree, and it is cancelled when the app
+#                                is force-stopped at the end of the walk, so the
+#                                list is read while the walk is still running.
 #
 # DRIVE_TIMEOUT_SECONDS (default 480) bounds one walk. A driver that never
 # returns is a failed walk, not something to wait out: without this bound a
@@ -107,6 +109,26 @@ adb -s "$DEVICE" shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/
 RECORDER_PID=$!
 sleep 3
 
+# A notification posted by the app is cancelled when the app is force-stopped,
+# and flutter drive force-stops it the moment the walk ends. So the device's
+# notification list is read while the walk is still running, not after it: the
+# post-run dump would be empty for a notification that did arrive.
+POLL_STOP="$EVIDENCE_DIR/.stop-polling"
+POLL_PID=""
+if [ -n "${CHECK_NOTIFICATION_TEXT:-}" ]; then
+  rm -f "$POLL_STOP" "$EVIDENCE_DIR/notifications-hit.txt"
+  (
+    while [ ! -f "$POLL_STOP" ]; do
+      adb -s "$DEVICE" shell dumpsys notification --noredact >"$EVIDENCE_DIR/notifications-live.txt" 2>/dev/null || true
+      if grep -qF "$CHECK_NOTIFICATION_TEXT" "$EVIDENCE_DIR/notifications-live.txt" 2>/dev/null; then
+        cp "$EVIDENCE_DIR/notifications-live.txt" "$EVIDENCE_DIR/notifications-hit.txt"
+      fi
+      sleep 2
+    done
+  ) &
+  POLL_PID=$!
+fi
+
 echo "== $RUN_NAME: walking $TARGET (stopped after ${DRIVE_TIMEOUT_SECONDS}s if the driver does not return)"
 set +e
 timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
@@ -119,6 +141,11 @@ timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
   -d "$DEVICE" 2>&1 | tee "$EVIDENCE_DIR/walk.log"
 DRIVE_STATUS=${PIPESTATUS[0]}
 set -e
+
+if [ -n "$POLL_PID" ]; then
+  touch "$POLL_STOP"
+  wait "$POLL_PID" >/dev/null 2>&1 || true
+fi
 
 if [ "$DRIVE_STATUS" = "124" ] || [ "$DRIVE_STATUS" = "137" ]; then
   echo "== $RUN_NAME: the driver never returned; stopped after ${DRIVE_TIMEOUT_SECONDS}s and counted as a failed walk" | tee -a "$EVIDENCE_DIR/walk.log"
@@ -134,13 +161,17 @@ adb -s "$DEVICE" pull /sdcard/run.mp4 "$EVIDENCE_DIR/run.mp4" || echo "no record
 adb -s "$DEVICE" logcat -d >"$EVIDENCE_DIR/logcat.txt" || true
 
 if [ -n "${CHECK_NOTIFICATION_TEXT:-}" ]; then
-  echo "== $RUN_NAME: waiting for the notification to reach the device"
-  sleep 5
+  echo "== $RUN_NAME: reading the device notification list"
   adb -s "$DEVICE" shell dumpsys notification --noredact > "$EVIDENCE_DIR/notifications.txt" || true
-  if grep -qF "$CHECK_NOTIFICATION_TEXT" "$EVIDENCE_DIR/notifications.txt"; then
-    echo "== $RUN_NAME: the device notification list carries '$CHECK_NOTIFICATION_TEXT'"
+  hit=""
+  for f in "$EVIDENCE_DIR/notifications-hit.txt" "$EVIDENCE_DIR/notifications.txt"; do
+    if [ -f "$f" ] && grep -qF "$CHECK_NOTIFICATION_TEXT" "$f"; then hit="$f"; break; fi
+  done
+  if [ -n "$hit" ]; then
+    echo "== $RUN_NAME: the device notification list carries '$CHECK_NOTIFICATION_TEXT' (seen in $(basename "$hit"))"
+    grep -n -B2 -A2 -F "$CHECK_NOTIFICATION_TEXT" "$hit" | head -20 || true
   else
-    echo "== $RUN_NAME: NO notification carrying '$CHECK_NOTIFICATION_TEXT' on the device" >&2
+    echo "== $RUN_NAME: NO notification carrying '$CHECK_NOTIFICATION_TEXT' on the device, in any reading taken during the walk" >&2
     DRIVE_STATUS=1
   fi
 fi
