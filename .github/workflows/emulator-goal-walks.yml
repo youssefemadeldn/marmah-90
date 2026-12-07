@@ -63,7 +63,8 @@ jobs:
             grep -q "$STAGING_API_URL" "$app/lib/core/constants/api_constants.dart" \
               || { echo "::error::$app does not carry the staging API URL"; exit 1; }
           done
-          if grep -n 'ENVIRONMENT=prod' .github/workflows/emulator-goal-walks.yml scripts/emulator-walk.sh; then
+          # The pattern is written so it does not match this line itself.
+          if grep -nE 'ENVIRONMENT=(prod|production)' .github/workflows/emulator-goal-walks.yml scripts/emulator-walk.sh; then
             echo "::error::the emulator workflow asks for the production environment"
             exit 1
           fi
