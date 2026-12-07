@@ -6,6 +6,8 @@ These three files are the approved answer key for the Marmah 90 user-goal tests:
 - `admin-app-goals.md` - the admin app's goals (`admin_app`)
 - `money-rules.md` - every price, count and date rule the numbers in a walk are checked against
 
+**Second approval, 2026-12-07:** Emad decided the first-launch analytics consent dialog is a goal of its own, not something to suppress on staging. `player-app-goals.md` gains `G-PLAYER-31` for it. The handling that keeps that dialog out of every other goal lives in the harness (`player_app/integration_test/goals/lib.dart`, `launchApp`), not in the goals.
+
 **Owner-approved and frozen on 2026-12-07.** Emad approved them as they stood at 13:52 EET that day. From here they are read-only: a walk, a build brief and a report compare against them, and nothing in a run edits them.
 
 Each file's header records the approval and its date (`owner-approved 2026-12-07`). Nothing else in the files was rewritten to match this page.

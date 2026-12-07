@@ -33,9 +33,19 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | Walk | Signs in as | Creates |
 | --- | --- | --- |
 | `g_player_01_test.dart` (G-PLAYER-01) | nobody | nothing |
+| `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
+
+## The first-launch consent dialog
+
+A fresh install shows the analytics consent dialog about three seconds after the
+first frame. Exactly one goal owns it: G-PLAYER-31. Every other goal launches
+through `launchApp()` in `lib.dart`, which writes the stored consent choice
+(`analytics_consent`) before the app starts, so the dialog never appears inside
+a goal that is not about it. A new goal therefore gets that handling for free;
+only a goal about the dialog calls `launchApp(acceptAnalyticsConsent: false)`.
 
 ## Accounts
 

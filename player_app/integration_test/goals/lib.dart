@@ -12,9 +12,13 @@
 // against it and never edits it.
 
 import 'package:flutter/widgets.dart' show Key;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/constants/api_constants.dart';
+import 'package:player_app/core/monitoring/monitoring_service.dart'
+    show kAnalyticsConsentKey;
+import 'package:player_app/main.dart' as app;
 
 /// The staging API every walk must talk to. api_constants.dart carries the same
 /// URL; the guard below fails when the build under test resolves anywhere else.
@@ -56,6 +60,23 @@ class TestAccounts {
   );
   static const String adminEmail = String.fromEnvironment('ADMIN_EMAIL');
   static const String adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
+}
+
+/// Launches the app the way a person does.
+///
+/// Goals that do not own the analytics consent dialog call this. It writes the
+/// stored consent choice first, so the dialog a fresh install shows a few
+/// seconds after the first frame never appears inside a goal that is not about
+/// it. This is the one place that handling lives: a goal that owns the dialog
+/// (G-PLAYER-31) passes `acceptAnalyticsConsent: false` and drives it itself.
+Future<void> launchApp({bool acceptAnalyticsConsent = true}) async {
+  if (acceptAnalyticsConsent) {
+    await const FlutterSecureStorage().write(
+      key: kAnalyticsConsentKey,
+      value: 'yes',
+    );
+  }
+  await app.main();
 }
 
 /// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
