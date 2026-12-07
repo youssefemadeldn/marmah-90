@@ -95,7 +95,7 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: "Emulator: harness smoke test, then the goal walk"
+      - name: "Emulator: smoke test, then the G-PLAYER-01 goal walk"
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
@@ -116,6 +116,9 @@ jobs:
             cd "$GITHUB_WORKSPACE"
             bash scripts/emulator-walk.sh player_app \
               integration_test/harness_smoke_test.dart player-smoke \
+              com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app \
+              integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 \
               com.marmah90.player.staging
       - name: Upload screenshots and recording
         if: always()
