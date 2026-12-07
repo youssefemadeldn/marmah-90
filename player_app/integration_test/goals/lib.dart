@@ -11,7 +11,11 @@
 // The goals themselves live in tests/goals/, which is frozen: a walk compares
 // against it and never edits it.
 
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Key;
+import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -32,6 +36,16 @@ const String productionApiUrl =
 /// The environment this build was compiled for.
 const String buildEnvironment =
     String.fromEnvironment('ENVIRONMENT', defaultValue: 'dev');
+
+/// Prepares the screenshot pipeline, once, before the first capture.
+///
+/// Android captures screenshots from an image surface, which has to be
+/// converted first. iOS captures the live view, so the platform decides.
+Future<void> prepareScreenshots(
+  IntegrationTestWidgetsFlutterBinding binding,
+) async {
+  if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
+}
 
 /// Fails the walk before its first step unless the app under test is the
 /// staging build pointed at the staging API.
@@ -76,19 +90,33 @@ String requireAccount(String name, String value) {
   return value;
 }
 
+/// Storage key the home screen uses to remember that the first-launch push
+/// explainer was already answered (`push_service.dart`, `_kPushPromptedKey`).
+const String kPushPromptedKey = 'push_prompted';
+
 /// Launches the app the way a person does.
 ///
-/// Goals that do not own the analytics consent dialog call this. It writes the
-/// stored consent choice first, so the dialog a fresh install shows a few
-/// seconds after the first frame never appears inside a goal that is not about
-/// it. This is the one place that handling lives: a goal that owns the dialog
-/// (G-PLAYER-31) passes `acceptAnalyticsConsent: false` and drives it itself.
-Future<void> launchApp({bool acceptAnalyticsConsent = true}) async {
+/// A fresh install asks two things before it lets a goal start: the analytics
+/// consent dialog (a few seconds after the first frame) and, once the player is
+/// signed in and the board is up, the push explainer. Neither belongs inside a
+/// goal that is not about it, and both are stored choices, so this is the one
+/// place that answers them: the consent is stored as 'yes' and the push
+/// explainer is stored as already answered (what tapping "Later" does).
+///
+/// Storing "already asked" for push is not a grant: the notification permission
+/// itself is left exactly as the device has it, so nothing about push delivery
+/// is faked. A goal that owns one of these dialogs passes the matching flag as
+/// false and drives the dialog itself (G-PLAYER-31 owns the consent dialog).
+Future<void> launchApp({
+  bool acceptAnalyticsConsent = true,
+  bool answerPushPrompt = true,
+}) async {
+  const storage = FlutterSecureStorage();
   if (acceptAnalyticsConsent) {
-    await const FlutterSecureStorage().write(
-      key: kAnalyticsConsentKey,
-      value: 'yes',
-    );
+    await storage.write(key: kAnalyticsConsentKey, value: 'yes');
+  }
+  if (answerPushPrompt) {
+    await storage.write(key: kPushPromptedKey, value: '1');
   }
   await app.main();
 }
@@ -110,6 +138,24 @@ Future<bool> pumpUntil(
 
 /// Whether [key] is on screen right now.
 bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
+
+/// Leaves the screen the way a person does: the back arrow in the app bar, and
+/// the platform's back gesture when a screen has no arrow.
+///
+/// `tester.pageBack()` cannot be used here. It looks for a button by the English
+/// tooltip "Back", and this app runs in Arabic, so it finds nothing and throws
+/// (run 47858202885: G-PLAYER-21 step 5 died on it). Finding the button by its
+/// type is language-independent, which is the same rule the keys follow.
+Future<void> goBack(WidgetTester tester) async {
+  final backButton = find.byType(BackButton);
+  if (backButton.evaluate().isNotEmpty) {
+    await tester.tap(backButton.first);
+    await tester.pump();
+    return;
+  }
+  await tester.binding.handlePopRoute();
+  await tester.pump();
+}
 
 /// One user-goal walk: numbered steps, a screenshot after each one, and a
 /// failure that names the step it happened in.
@@ -148,6 +194,10 @@ class Walk {
     try {
       await body();
     } catch (error) {
+      // Printed as well as thrown: when the binding reports a pending error of
+      // its own, the thrown reason is not what reaches walk.log, and the step
+      // that stopped the walk has to be readable there.
+      debugPrint('$goalId step $_step ($what) FAILED: $error');
       if (shoot) await _shoot(tester, '$name-failed', settle: settle);
       fail('$goalId step $_step ($what) failed: $error');
     }

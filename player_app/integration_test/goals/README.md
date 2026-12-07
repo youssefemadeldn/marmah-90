@@ -9,7 +9,9 @@ per step and names the step in a failure message.
 A walk:
 
 - reaches every element through the keys in `lib/core/keys.dart`, never through
-  visible text;
+  visible text, and leaves a screen through `goBack()` (the app bar's back
+  control, then the platform back gesture) - `tester.pageBack()` looks for an
+  English "Back" tooltip, and this app runs in Arabic, so it throws;
 - asserts the goal's end state as the goals file writes it, and nothing beyond
   it (no database);
 - runs on the staging build only: `assertStagingBuild()` fails the walk before
@@ -36,6 +38,7 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
+| `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -55,14 +58,33 @@ longer than the native launch window lives, so a step can also pass
 the screen itself is in `run.mp4`. G-PLAYER-01's launch step does that, so the
 intro's own picture is taken early enough to catch the intro.
 
-## The first-launch consent dialog
+## The two first-launch asks
 
-A fresh install shows the analytics consent dialog about three seconds after the
-first frame. Exactly one goal owns it: G-PLAYER-31. Every other goal launches
-through `launchApp()` in `lib.dart`, which writes the stored consent choice
-(`analytics_consent`) before the app starts, so the dialog never appears inside
-a goal that is not about it. A new goal therefore gets that handling for free;
-only a goal about the dialog calls `launchApp(acceptAnalyticsConsent: false)`.
+A fresh install asks two things. The analytics consent dialog appears about
+three seconds after the first frame; the push explainer appears on the home
+board once the player is signed in. Exactly one goal owns the consent dialog:
+G-PLAYER-31. No goal owns the push explainer yet.
+
+Every other goal launches through `launchApp()` in `lib.dart`, which answers
+both before the app starts: the consent choice is stored as `analytics_consent`
+= 'yes', and the push explainer is stored as already answered
+(`push_prompted` = '1', which is what tapping "Later" writes). Storing
+"already asked" is not a grant: the notification permission is left exactly as
+the device has it, so nothing about push delivery is faked, and the held
+G-PLAYER-20 walk still gets its permission from the harness's adb grant. A new goal gets that
+handling for free; a goal about one of these dialogs passes
+`launchApp(acceptAnalyticsConsent: false)` or `answerPushPrompt: false` and
+drives it itself.
+
+## A walk that stops
+
+`scripts/emulator-walk.sh` bounds one walk with `DRIVE_TIMEOUT_SECONDS`
+(default 480). A walk that fails inside the app can leave the driver waiting for
+a reply that never comes: run 47845207249 sat in G-PLAYER-21 for 47 minutes
+until the job's own 60-minute timeout killed it, and no logcat, recording or
+screenshot survived. With the bound, that walk ends in eight minutes, the
+evidence is collected, and the run says the driver never returned. A wedged
+driver is a failed walk, not a wait.
 
 ## A goal that signs in
 
@@ -78,6 +100,22 @@ cover a server error, because no walk makes the staging API fail on purpose.
 
 Both read the account through `requireAccount()` in `lib.dart`, which fails the
 walk before its first step when the dart define is empty. Nothing is skipped.
+
+## The push goal and the system permission
+
+G-PLAYER-20 (test notification) is held in its own branch and is not in the
+required set here: its app half walks, but on this emulator image a notification
+cannot be delivered, so the goal cannot be proven end to end. The harness keeps
+the two options it needs (`GRANT_NOTIFICATIONS`, `CHECK_NOTIFICATION_TEXT`) so
+the held branch is the only thing that has to change.
+
+The permission dialog is a native window a widget walk cannot answer, so the
+harness grants it with adb before the walk and the goal's evidence says the
+grant was made by the harness, not by a person. The notification arriving on the
+device is checked outside the widget tree, against the device's own notification
+list, because a system notification is not in the tree. That check is never
+loosened: a goal that passes without a notification arriving is worse than a
+goal that is honestly blocked.
 
 ## Accounts
 
