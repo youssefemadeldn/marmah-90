@@ -34,9 +34,20 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | --- | --- | --- |
 | `g_player_01_test.dart` (G-PLAYER-01) | nobody | nothing |
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
+| `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
+| `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
+
+## Short-lived screens
+
+`Walk.step` settles a screenshot by pumping frames with time on them, which is
+what a screen that stays put needs. A screen that is already animating away - the
+brand splash in G-PLAYER-01 - is gone by then, because those pumps move the app's
+own clock forward. A step like that passes `settle: false`, which pumps with no
+duration and waits in real time only, so the picture is the screen the step
+asserted. Use it only for a screen with a life shorter than the settle.
 
 ## The first-launch consent dialog
 
@@ -46,6 +57,21 @@ through `launchApp()` in `lib.dart`, which writes the stored consent choice
 (`analytics_consent`) before the app starts, so the dialog never appears inside
 a goal that is not about it. A new goal therefore gets that handling for free;
 only a goal about the dialog calls `launchApp(acceptAnalyticsConsent: false)`.
+
+## A goal that signs in
+
+`g_player_03_test.dart` signs the staging player account in for real: it types
+the email and password CI hands in, taps "Sign in", and waits for the signed-in
+shell and the home board. A refusal from staging is a finding about staging, not
+a reason to weaken the step, so the walk fails and says what it waited for.
+
+`g_player_32_test.dart` walks the refusal the other way round: the same email
+with a password that is wrong on purpose, and the end state is the sign-in
+screen still up with the app's error snack bar and nothing signed in. It cannot
+cover a server error, because no walk makes the staging API fail on purpose.
+
+Both read the account through `requireAccount()` in `lib.dart`, which fails the
+walk before its first step when the dart define is empty. Nothing is skipped.
 
 ## Accounts
 
