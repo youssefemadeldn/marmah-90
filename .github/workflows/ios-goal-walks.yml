@@ -19,6 +19,12 @@ name: iOS goal walks
 
 on:
   workflow_dispatch:
+  # TEMPORARY, for the one proving run: GitHub only dispatches a workflow by
+  # name once it is on the default branch, and this one lives on a staging
+  # branch. Scoped to this one branch so nothing else can start a macOS job.
+  # Removed before this is merged.
+  push:
+    branches: [ios-simulator-walk]
 
 permissions:
   contents: read
