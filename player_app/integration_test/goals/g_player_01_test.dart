@@ -67,10 +67,19 @@ void main() {
       'splash',
       'Player waits for the brand intro',
       () async {
+        // The intro is on screen from the app's first frame, which lands a
+        // moment after main() returns, so this waits for it instead of reading
+        // the tree once.
+        final intro = await pumpUntil(
+          tester,
+          () => onScreen(SplashKeys.screen),
+          timeout: const Duration(seconds: 5),
+        );
         expect(
-          onScreen(SplashKeys.screen),
+          intro,
           isTrue,
-          reason: 'the brand splash is not on screen right after launch',
+          reason: 'the brand splash never came up after launch (waited 5s for '
+              '${SplashKeys.screen})',
         );
       },
       settle: false,
