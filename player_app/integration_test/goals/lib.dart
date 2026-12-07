@@ -62,6 +62,20 @@ class TestAccounts {
   static const String adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
 }
 
+/// Fails the walk before its first step unless the account CI hands in is
+/// there. A goal that signs in is never walked half-way and never skipped: a
+/// missing dart define is a broken harness, and it says so.
+String requireAccount(String name, String value) {
+  if (value.isEmpty) {
+    fail(
+      'REFUSING TO WALK: $name is empty. CI passes the test accounts in as '
+      'dart defines from repository secrets; without it this goal cannot be '
+      'walked, and it is not skipped.',
+    );
+  }
+  return value;
+}
+
 /// Launches the app the way a person does.
 ///
 /// Goals that do not own the analytics consent dialog call this. It writes the

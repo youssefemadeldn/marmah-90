@@ -401,3 +401,16 @@ Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.forgotPasswordBut
 Money: none
 Status: new
 Note: the dialog comes from `AnalyticsConsentGate` about 3 seconds after the first frame, and only when no choice is stored. "No thanks" is `DialogKeys.cancelButton` and ends the same way with analytics off; this goal walks the "Allow" path. Every other goal runs with the choice pre-seeded by the harness, so this dialog never appears inside a goal that does not own it.
+
+## G-PLAYER-32: The sign-in refuses wrong credentials
+Roles: Player; seen by: -
+Start: app freshly installed, no session stored; an existing player account, and a password that is not its own.
+Steps:
+1. Player: types the account's email and a wrong password.
+2. Player: taps "Sign in".
+End, on screen: still the sign-in screen, with the app's error snack bar carrying the message the refusal maps to (`lib/core/network/failure_messages.dart` via `SnackBarHelper.showError`); no shell, no board, nothing signed in.
+End, in the data: no new `RefreshTokens` row.
+Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton
+Money: none
+Status: new
+Note: a server error (5xx) is the same snack bar through the same mapping, but no walk induces one: it would need the staging API to fail on purpose.
