@@ -36,7 +36,10 @@ env:
 jobs:
   player-ios:
     name: Player app on the iOS simulator
-    runs-on: macos-14
+    # macos-14 was refused with "The configuration 'macos-14-arm64-us-default'
+    # is not supported", so this asks for the Intel image, which is the one that
+    # has been available longest on standard runners.
+    runs-on: macos-13
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
