@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
+import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
@@ -24,7 +25,7 @@ class _SettingsFormState extends State<SettingsForm> {
   late final _nameAr = TextEditingController(text: widget.settings.nameAr);
   late final _phone = TextEditingController(text: widget.settings.contactPhone);
   late final _slotMinutes = TextEditingController(text: '${widget.settings.slotMinutes}');
-  late final _price = TextEditingController(text: widget.settings.defaultPrice.toStringAsFixed(0));
+  late final _price = TextEditingController(text: FormatHelper.priceAmount(widget.settings.defaultPrice));
   late final _hold = TextEditingController(text: '${widget.settings.holdMinutes}');
   late final _cancel = TextEditingController(text: '${widget.settings.playerCancelMinutes}');
   late final _reminder = TextEditingController(text: '${widget.settings.reminderMinutesBefore}');

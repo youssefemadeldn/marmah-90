@@ -109,4 +109,4 @@ Flutter needs the flavor on every build or run:
 
 Firebase config is per flavor and is never committed: put the file at `android/app/src/<flavor>/google-services.json`. CI writes it from repository secrets (`GOOGLE_SERVICES_{PLAYER,ADMIN}_STAGING_JSON` for staging, `GOOGLE_SERVICES_{PLAYER,ADMIN}_JSON` for production). The staging flavor is registered in the `marmah-90-staging` Firebase project, production in `marmah-90`. Without the file the app builds but push and crash reporting stay off.
 
-The app version lives in each `pubspec.yaml` (`version: 0.1.8+8`). CI names releases from it: `staging-v<version>` (pre-release) for the `staging` branch and `v<version>` for `main`. Bump `version` in both apps when you want a new release tag; the APK `versionName` follows the same number.
+The app version lives in each `pubspec.yaml` (`version: 0.1.9+9`). CI names releases from it: `staging-v<version>` (pre-release) for the `staging` branch and `v<version>` for `main`. Bump `version` in both apps when you want a new release tag; the APK `versionName` follows the same number.

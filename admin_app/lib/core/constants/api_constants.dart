@@ -7,6 +7,10 @@ class ApiConstants {
   static const String _stagingUrl = String.fromEnvironment('STAGING_API_URL', defaultValue: 'https://marmah-staging-api.169.58.64.110.sslip.io/api/v1');
   static const String _prodUrl = String.fromEnvironment('PROD_API_URL', defaultValue: 'https://marmah-api.169.58.64.110.sslip.io/api/v1');
 
+  /// The HTTP log is on for dev and staging builds and never for prod, so a
+  /// failed call is readable from a release staging build's logcat.
+  static bool get httpLogEnabled => _environment == 'dev' || _environment == 'staging';
+
   static String get baseUrl => switch (_environment) {
         'prod' => _prodUrl,
         'staging' => _stagingUrl,

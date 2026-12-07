@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/bottom_sheet_helper.dart';
+import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
@@ -18,7 +19,7 @@ class PriceSheet extends StatefulWidget {
 }
 
 class _PriceSheetState extends State<PriceSheet> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial.toStringAsFixed(0));
+  late final TextEditingController _controller = TextEditingController(text: FormatHelper.priceAmount(widget.initial));
 
   @override
   void dispose() {
