@@ -12,7 +12,10 @@
 //
 // Driven only through the keys in lib/core/keys.dart, never through visible
 // text. The start state is the harness's job: scripts/emulator-walk.sh
-// uninstalls the app before the run, so nothing is stored on the device.
+// uninstalls the app before the run, so nothing is stored on the device, and
+// launchApp pre-seeds the analytics consent choice so the dialog that a fresh
+// install shows a few seconds later never lands inside this goal (that dialog is
+// G-PLAYER-31).
 //
 // This walk creates no data on staging and signs nobody in.
 //
@@ -25,7 +28,6 @@ import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/keys.dart';
-import 'package:player_app/main.dart' as app;
 
 import 'lib.dart';
 
@@ -47,7 +49,7 @@ void main() {
       'launch',
       'Player opens the app',
       () async {
-        await app.main();
+        await launchApp();
         await tester.pump();
       },
     );

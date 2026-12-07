@@ -387,3 +387,17 @@ End, in the data: none changed.
 Keys: ShellKeys.homeTab
 Money: none
 Status: new
+
+## G-PLAYER-31: Accept the analytics consent on first launch
+Roles: Player; seen by: -
+Start: app freshly installed, no session stored, no consent choice stored, device online.
+Steps (in words, as a person does them):
+1. Player: opens the app and lands on the sign-in screen.
+2. Player: a few seconds later the analytics consent dialog appears over the sign-in screen ("Help improve Marmah 90").
+3. Player: taps "Allow".
+End, on screen: the dialog is gone and the sign-in screen is still there with email, password, "Forgot password", "Sign in" and "Create account"; the choice is stored, so the dialog does not come back on the next launch.
+End, in the data: the consent choice is stored on the device (`analytics_consent` in secure storage); no server row.
+Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.forgotPasswordButton, LoginKeys.signInButton, LoginKeys.createAccountButton, DialogKeys.confirmButton, DialogKeys.cancelButton
+Money: none
+Status: new
+Note: the dialog comes from `AnalyticsConsentGate` about 3 seconds after the first frame, and only when no choice is stored. "No thanks" is `DialogKeys.cancelButton` and ends the same way with analytics off; this goal walks the "Allow" path. Every other goal runs with the choice pre-seeded by the harness, so this dialog never appears inside a goal that does not own it.
