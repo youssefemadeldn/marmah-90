@@ -129,6 +129,19 @@ if [ -n "${CHECK_NOTIFICATION_TEXT:-}" ]; then
   POLL_PID=$!
 fi
 
+# The emulator has to be answering before a walk starts. A device that has gone
+# offline makes flutter drive fail to attach, and that is a device failure, not a
+# failed walk: the two have to read differently in the report.
+echo "== $RUN_NAME: checking the device is answering"
+if ! timeout 60 adb -s "$DEVICE" wait-for-device; then
+  echo "== $RUN_NAME: the device never came back; this is a device failure, not a failed walk" >&2
+  exit 2
+fi
+if [ "$(adb -s "$DEVICE" get-state 2>/dev/null)" != "device" ]; then
+  echo "== $RUN_NAME: the device is not in the device state; this is a device failure, not a failed walk" >&2
+  exit 2
+fi
+
 echo "== $RUN_NAME: walking $TARGET (stopped after ${DRIVE_TIMEOUT_SECONDS}s if the driver does not return)"
 set +e
 timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
@@ -145,6 +158,14 @@ set -e
 if [ -n "$POLL_PID" ]; then
   touch "$POLL_STOP"
   wait "$POLL_PID" >/dev/null 2>&1 || true
+fi
+
+# A walk that never attached did not fail; the device did. Say which, because the
+# two call for different work: a lost emulator is a runner problem, a failed step
+# is the app's.
+if grep -qE 'adb: device offline|Service has disappeared|Connection refused.*errno = 111' "$EVIDENCE_DIR/walk.log" 2>/dev/null; then
+  echo "== $RUN_NAME: the emulator went offline or stopped answering during the walk, so the driver never attached or lost the app; this is a device failure, not a failed walk" >&2
+  DRIVE_STATUS=2
 fi
 
 if [ "$DRIVE_STATUS" = "124" ] || [ "$DRIVE_STATUS" = "137" ]; then

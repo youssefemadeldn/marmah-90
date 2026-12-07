@@ -106,9 +106,15 @@ walk before its first step when the dart define is empty. Nothing is skipped.
 
 G-PLAYER-20 (test notification) needs an image that can deliver a push: the
 API 34 `google_apis` image cannot (Play services answers
-`SERVICE_VERSION_UPDATE_REQUIRED` for the cloud messaging service), so the player
-job runs on api-level 35 `google_apis_playstore`. There the notification does
-land on the device, and the walk proves it. The harness keeps
+`SERVICE_VERSION_UPDATE_REQUIRED` for the cloud messaging service). It therefore
+runs in its own job, on api-level 35 `google_apis_playstore`, where the
+notification does land on the device and the walk proves it. That image is heavy
+enough that a shared job lost its emulator three walks in, so the walks that were
+green on the older image keep it.
+
+A walk that never attached is reported as a device failure, not a failed walk:
+`emulator-walk.sh` waits for the device before it starts, and says so plainly when
+the emulator goes offline or stops answering mid-walk. The harness keeps
 the two options it needs (`GRANT_NOTIFICATIONS`, `CHECK_NOTIFICATION_TEXT`) so
 the held branch is the only thing that has to change.
 
