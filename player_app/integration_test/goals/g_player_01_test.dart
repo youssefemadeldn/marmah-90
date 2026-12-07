@@ -44,6 +44,10 @@ void main() {
 
     final walk = Walk(binding, 'G-PLAYER-01');
 
+    // No screenshot on this step: reading a picture back from the device takes
+    // longer than the native launch window lives, so the shot would always be
+    // the brand intro behind it. The launch window is in run.mp4, and the next
+    // step's screenshot is the intro the goal names.
     await walk.step(
       tester,
       'launch',
@@ -52,6 +56,7 @@ void main() {
         await launchApp();
         await tester.pump();
       },
+      shoot: false,
     );
 
     // The brand intro is the one screen here that is already leaving: it hands
@@ -62,10 +67,19 @@ void main() {
       'splash',
       'Player waits for the brand intro',
       () async {
+        // The intro is on screen from the app's first frame, which lands a
+        // moment after main() returns, so this waits for it instead of reading
+        // the tree once.
+        final intro = await pumpUntil(
+          tester,
+          () => onScreen(SplashKeys.screen),
+          timeout: const Duration(seconds: 5),
+        );
         expect(
-          onScreen(SplashKeys.screen),
+          intro,
           isTrue,
-          reason: 'the brand splash is not on screen right after launch',
+          reason: 'the brand splash never came up after launch (waited 5s for '
+              '${SplashKeys.screen})',
         );
       },
       settle: false,

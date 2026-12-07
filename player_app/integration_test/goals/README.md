@@ -49,6 +49,12 @@ own clock forward. A step like that passes `settle: false`, which pumps with no
 duration and waits in real time only, so the picture is the screen the step
 asserted. Use it only for a screen with a life shorter than the settle.
 
+Reading a screenshot back from the emulator costs more than a second, which is
+longer than the native launch window lives, so a step can also pass
+`shoot: false`: it keeps its assertion and its name in the failure message, and
+the screen itself is in `run.mp4`. G-PLAYER-01's launch step does that, so the
+intro's own picture is taken early enough to catch the intro.
+
 ## The first-launch consent dialog
 
 A fresh install shows the analytics consent dialog about three seconds after the
