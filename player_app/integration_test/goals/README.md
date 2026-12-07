@@ -36,6 +36,8 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
+| `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
+| `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -78,6 +80,21 @@ cover a server error, because no walk makes the staging API fail on purpose.
 
 Both read the account through `requireAccount()` in `lib.dart`, which fails the
 walk before its first step when the dart define is empty. Nothing is skipped.
+
+## The push goals and the system permission
+
+`g_player_20_test.dart` needs the notification permission, and the Android
+permission dialog is a native window that a widget walk cannot answer. The
+harness grants it with adb before the walk (`GRANT_NOTIFICATIONS=1`), and the
+goal's evidence says the grant was made by the harness, not by a person. Driving
+the native dialog blind would be a guess dressed as evidence.
+
+What the walk then proves is what the app owns: with the permission held, the
+diagnostics card offers "Send test" (the app shows that button only when the
+permission is granted), the app asks the backend to send, and the backend answers
+that it sent to a registered device. The notification arriving on the device is
+checked outside the widget tree, against the device's own notification list
+(`CHECK_NOTIFICATION_TEXT`), because a system notification is not in the tree.
 
 ## Accounts
 

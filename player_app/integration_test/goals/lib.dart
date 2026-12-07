@@ -11,6 +11,8 @@
 // The goals themselves live in tests/goals/, which is frozen: a walk compares
 // against it and never edits it.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +34,16 @@ const String productionApiUrl =
 /// The environment this build was compiled for.
 const String buildEnvironment =
     String.fromEnvironment('ENVIRONMENT', defaultValue: 'dev');
+
+/// Prepares the screenshot pipeline, once, before the first capture.
+///
+/// Android captures screenshots from an image surface, which has to be
+/// converted first. iOS captures the live view, so the platform decides.
+Future<void> prepareScreenshots(
+  IntegrationTestWidgetsFlutterBinding binding,
+) async {
+  if (Platform.isAndroid) await binding.convertFlutterSurfaceToImage();
+}
 
 /// Fails the walk before its first step unless the app under test is the
 /// staging build pointed at the staging API.
