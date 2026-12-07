@@ -111,30 +111,52 @@ class Walk {
   ///
   /// [what] is the step in a person's words, straight from the goals file; it is
   /// what the failure message and the artifact name carry.
+  ///
+  /// [settle] is for screens that stay put. Pass false for a screen that is
+  /// already on its way out (the brand splash), because the settle advances the
+  /// app's own animation clock and the screen would be gone by the capture.
   Future<void> step(
     WidgetTester tester,
     String slug,
     String what,
-    Future<void> Function() body,
-  ) async {
+    Future<void> Function() body, {
+    bool settle = true,
+  }) async {
     _step += 1;
     final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
     try {
       await body();
     } catch (error) {
-      await _shoot(tester, '$name-failed');
+      await _shoot(tester, '$name-failed', settle: settle);
       fail('$goalId step $_step ($what) failed: $error');
     }
-    await _shoot(tester, name);
+    await _shoot(tester, name, settle: settle);
   }
 
-  Future<void> _shoot(WidgetTester tester, String name) async {
-    // Android captures the last frame handed to the image surface, which is the
-    // frame before the one the step just produced. Pump, give the device a real
-    // moment to present it, then pump once more, so the picture matches the step.
-    await tester.pump(const Duration(milliseconds: 120));
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 120));
+  /// Keeps the step's picture.
+  ///
+  /// Android captures the last frame handed to the image surface, which is the
+  /// frame before the one the step just produced, so the shot is taken after the
+  /// device has been given a real moment to present the current frame.
+  ///
+  /// With [settle] the frames are pumped with time on them, which is what a
+  /// stable screen needs and what a screen that is animating away cannot take:
+  /// those pumps move the app's clock forward, so a splash that lives a second
+  /// has left by the time the picture is read. A short-lived screen therefore
+  /// pumps with no duration and waits in real time only.
+  Future<void> _shoot(
+    WidgetTester tester,
+    String name, {
+    bool settle = true,
+  }) async {
+    if (settle) {
+      await tester.pump(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 120));
+    } else {
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
     await binding.takeScreenshot(name);
   }
 }
