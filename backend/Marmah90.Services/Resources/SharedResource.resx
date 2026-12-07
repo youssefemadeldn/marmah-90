@@ -10,6 +10,7 @@
   <data name="BOOKING_LIMIT_REACHED" xml:space="preserve"><value>You reached the limit of upcoming bookings.</value></data>
   <data name="BOOKING_WINDOW_EXCEEDED" xml:space="preserve"><value>This date is too far ahead to book.</value></data>
   <data name="CANCEL_WINDOW_CLOSED" xml:space="preserve"><value>The cancel time has passed. Please contact the admin.</value></data>
+  <data name="CANCEL_SLOT_STARTED" xml:space="preserve"><value>The slot has already started, so this booking can no longer be cancelled. Please contact the admin.</value></data>
   <data name="BOOKING_NOT_CANCELLABLE" xml:space="preserve"><value>This booking cannot be cancelled.</value></data>
   <data name="USER_BLOCKED" xml:space="preserve"><value>Your account is blocked. Please contact the admin.</value></data>
   <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>This slot has a booking. Cancel the booking first.</value></data>
