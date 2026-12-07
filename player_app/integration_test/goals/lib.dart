@@ -129,7 +129,12 @@ class Walk {
   }
 
   Future<void> _shoot(WidgetTester tester, String name) async {
-    await tester.pump(const Duration(milliseconds: 200));
+    // Android captures the last frame handed to the image surface, which is the
+    // frame before the one the step just produced. Pump, give the device a real
+    // moment to present it, then pump once more, so the picture matches the step.
+    await tester.pump(const Duration(milliseconds: 120));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 120));
     await binding.takeScreenshot(name);
   }
 }
