@@ -21,6 +21,12 @@ name: Emulator goal walks
 #   MARMAH_STAGING_ADMIN_EMAIL,  MARMAH_STAGING_ADMIN_PASSWORD
 # The smoke test and G-PLAYER-01 run without them; they are wired here for the
 # goals that sign in.
+#
+# Monitoring and push: each job writes the staging google-services.json into
+# android/app/src/staging/ from GOOGLE_SERVICES_PLAYER_STAGING_JSON and
+# GOOGLE_SERVICES_ADMIN_STAGING_JSON through scripts/write-monitoring-config.sh.
+# The file is never committed and never printed; without it the apps start with
+# Firebase off and log "not configured", which the check steps here catch.
 
 on:
   push:
@@ -29,6 +35,7 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   pull_request:
     branches: [staging]
@@ -36,6 +43,7 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
 
@@ -96,6 +104,12 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Write the staging monitoring config
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
+        run: |
+          printf '%s' "$GS_STAGING" \
+            | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -118,6 +132,22 @@ jobs:
             bash scripts/emulator-walk.sh player_app integration_test/harness_smoke_test.dart player-smoke com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_31_test.dart player-G-PLAYER-31 com.marmah90.player.staging
+      - name: Check monitoring and push initialised
+        if: always()
+        run: |
+          set -euo pipefail
+          logs=$(ls -1 player_app/build/emulator-evidence/*/logcat.txt 2>/dev/null || true)
+          if [ -z "$logs" ]; then
+            echo "::warning::no device log was captured, so Firebase init was not checked"
+            exit 0
+          fi
+          if grep -H "Firebase not configured" $logs; then
+            echo "::error::the app still starts without Firebase: the monitoring config did not reach the build"
+            exit 1
+          fi
+          echo "no 'Firebase not configured' lines in the device logs"
+          grep -hoE 'FirebaseApp initialization successful|Firebase Installations|FirebaseMessaging' $logs \
+            | sort | uniq -c || true
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
@@ -152,6 +182,12 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Write the staging monitoring config
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
+        run: |
+          printf '%s' "$GS_STAGING" \
+            | bash scripts/write-monitoring-config.sh admin_app staging com.marmah90.admin.staging
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -172,6 +208,20 @@ jobs:
           # command, so every walk is one line and a failed line stops the rest.
           script: |
             bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
+      - name: Check monitoring initialised
+        if: always()
+        run: |
+          set -euo pipefail
+          logs=$(ls -1 admin_app/build/emulator-evidence/*/logcat.txt 2>/dev/null || true)
+          if [ -z "$logs" ]; then
+            echo "::warning::no device log was captured, so Firebase init was not checked"
+            exit 0
+          fi
+          if grep -H "Crashlytics not configured" $logs; then
+            echo "::error::the admin app still starts without Firebase: the monitoring config did not reach the build"
+            exit 1
+          fi
+          echo "no 'Crashlytics not configured' lines in the device log"
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
