@@ -13,6 +13,7 @@
 
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Key;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,19 +89,33 @@ String requireAccount(String name, String value) {
   return value;
 }
 
+/// Storage key the home screen uses to remember that the first-launch push
+/// explainer was already answered (`push_service.dart`, `_kPushPromptedKey`).
+const String kPushPromptedKey = 'push_prompted';
+
 /// Launches the app the way a person does.
 ///
-/// Goals that do not own the analytics consent dialog call this. It writes the
-/// stored consent choice first, so the dialog a fresh install shows a few
-/// seconds after the first frame never appears inside a goal that is not about
-/// it. This is the one place that handling lives: a goal that owns the dialog
-/// (G-PLAYER-31) passes `acceptAnalyticsConsent: false` and drives it itself.
-Future<void> launchApp({bool acceptAnalyticsConsent = true}) async {
+/// A fresh install asks two things before it lets a goal start: the analytics
+/// consent dialog (a few seconds after the first frame) and, once the player is
+/// signed in and the board is up, the push explainer. Neither belongs inside a
+/// goal that is not about it, and both are stored choices, so this is the one
+/// place that answers them: the consent is stored as 'yes' and the push
+/// explainer is stored as already answered (what tapping "Later" does).
+///
+/// Storing "already asked" for push is not a grant: the notification permission
+/// itself is left exactly as the device has it, so nothing about push delivery
+/// is faked. A goal that owns one of these dialogs passes the matching flag as
+/// false and drives the dialog itself (G-PLAYER-31 owns the consent dialog).
+Future<void> launchApp({
+  bool acceptAnalyticsConsent = true,
+  bool answerPushPrompt = true,
+}) async {
+  const storage = FlutterSecureStorage();
   if (acceptAnalyticsConsent) {
-    await const FlutterSecureStorage().write(
-      key: kAnalyticsConsentKey,
-      value: 'yes',
-    );
+    await storage.write(key: kAnalyticsConsentKey, value: 'yes');
+  }
+  if (answerPushPrompt) {
+    await storage.write(key: kPushPromptedKey, value: '1');
   }
   await app.main();
 }
@@ -160,6 +175,10 @@ class Walk {
     try {
       await body();
     } catch (error) {
+      // Printed as well as thrown: when the binding reports a pending error of
+      // its own, the thrown reason is not what reaches walk.log, and the step
+      // that stopped the walk has to be readable there.
+      debugPrint('$goalId step $_step ($what) FAILED: $error');
       if (shoot) await _shoot(tester, '$name-failed', settle: settle);
       fail('$goalId step $_step ($what) failed: $error');
     }

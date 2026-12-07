@@ -57,14 +57,33 @@ longer than the native launch window lives, so a step can also pass
 the screen itself is in `run.mp4`. G-PLAYER-01's launch step does that, so the
 intro's own picture is taken early enough to catch the intro.
 
-## The first-launch consent dialog
+## The two first-launch asks
 
-A fresh install shows the analytics consent dialog about three seconds after the
-first frame. Exactly one goal owns it: G-PLAYER-31. Every other goal launches
-through `launchApp()` in `lib.dart`, which writes the stored consent choice
-(`analytics_consent`) before the app starts, so the dialog never appears inside
-a goal that is not about it. A new goal therefore gets that handling for free;
-only a goal about the dialog calls `launchApp(acceptAnalyticsConsent: false)`.
+A fresh install asks two things. The analytics consent dialog appears about
+three seconds after the first frame; the push explainer appears on the home
+board once the player is signed in. Exactly one goal owns the consent dialog:
+G-PLAYER-31. No goal owns the push explainer yet.
+
+Every other goal launches through `launchApp()` in `lib.dart`, which answers
+both before the app starts: the consent choice is stored as `analytics_consent`
+= 'yes', and the push explainer is stored as already answered
+(`push_prompted` = '1', which is what tapping "Later" writes). Storing
+"already asked" is not a grant: the notification permission is left exactly as
+the device has it, so nothing about push delivery is faked, and G-PLAYER-20
+still gets its permission from the harness's adb grant. A new goal gets that
+handling for free; a goal about one of these dialogs passes
+`launchApp(acceptAnalyticsConsent: false)` or `answerPushPrompt: false` and
+drives it itself.
+
+## A walk that stops
+
+`scripts/emulator-walk.sh` bounds one walk with `DRIVE_TIMEOUT_SECONDS`
+(default 480). A walk that fails inside the app can leave the driver waiting for
+a reply that never comes: run 47845207249 sat in G-PLAYER-21 for 47 minutes
+until the job's own 60-minute timeout killed it, and no logcat, recording or
+screenshot survived. With the bound, that walk ends in eight minutes, the
+evidence is collected, and the run says the driver never returned. A wedged
+driver is a failed walk, not a wait.
 
 ## A goal that signs in
 

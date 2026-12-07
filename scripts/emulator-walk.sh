@@ -31,6 +31,11 @@
 #   CHECK_NOTIFICATION_TEXT=...  after the walk, fails unless the device's own
 #                                notification list holds that text. A system
 #                                notification is not in the widget tree.
+#
+# DRIVE_TIMEOUT_SECONDS (default 480) bounds one walk. A driver that never
+# returns is a failed walk, not something to wait out: without this bound a
+# walk that fails inside the app can sit until the job's own timeout, which
+# costs the whole run and leaves no evidence behind.
 
 set -euo pipefail
 
@@ -43,6 +48,7 @@ ENVIRONMENT="${ENVIRONMENT:-staging}"
 STAGING_API_URL="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
 PRODUCTION_API_URL="${PRODUCTION_API_URL:-https://marmah-api.169.58.64.110.sslip.io/api/v1}"
 DEVICE="${DEVICE:-emulator-5554}"
+DRIVE_TIMEOUT_SECONDS="${DRIVE_TIMEOUT_SECONDS:-480}"
 APK_PATH="build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk"
 
 # --- staging guard: fail loudly rather than walk production -------------------
@@ -101,9 +107,10 @@ adb -s "$DEVICE" shell screenrecord --bit-rate 4000000 --time-limit 180 /sdcard/
 RECORDER_PID=$!
 sleep 3
 
-echo "== $RUN_NAME: walking $TARGET"
+echo "== $RUN_NAME: walking $TARGET (stopped after ${DRIVE_TIMEOUT_SECONDS}s if the driver does not return)"
 set +e
-SCREENSHOT_DIR="$EVIDENCE_DIR/screenshots" flutter drive \
+timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
+  env SCREENSHOT_DIR="$EVIDENCE_DIR/screenshots" flutter drive \
   --driver=test_driver/integration_test.dart \
   --target="$TARGET" \
   --use-application-binary="$APK_PATH" \
@@ -112,6 +119,11 @@ SCREENSHOT_DIR="$EVIDENCE_DIR/screenshots" flutter drive \
   -d "$DEVICE" 2>&1 | tee "$EVIDENCE_DIR/walk.log"
 DRIVE_STATUS=${PIPESTATUS[0]}
 set -e
+
+if [ "$DRIVE_STATUS" = "124" ] || [ "$DRIVE_STATUS" = "137" ]; then
+  echo "== $RUN_NAME: the driver never returned; stopped after ${DRIVE_TIMEOUT_SECONDS}s and counted as a failed walk" | tee -a "$EVIDENCE_DIR/walk.log"
+  DRIVE_STATUS=1
+fi
 
 sleep 1
 adb -s "$DEVICE" shell pkill -INT screenrecord >/dev/null 2>&1 || true
