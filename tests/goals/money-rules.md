@@ -1,6 +1,6 @@
 # Money rules and the answer key: Marmah 90
 
-Kept with the goals files in `tests/goals/`. Built from the code on 2026-12-06 (staging branch, merge `3e69585`). Owner approval pending: nothing here is an approved answer key yet.
+Kept with the goals files in `tests/goals/`. Built from the code on 2026-12-06 (staging branch, merge `3e69585`). Owner-approved on 2026-12-07: this is the answer key.
 
 No money moves through either app. There is no payment, card, wallet, invoice, refund or fee anywhere in `backend/`, `player_app/` or `admin_app/` (searched for fee, tax, discount, coupon, total, refund, payment). A booking is paid in cash at the pitch: player app string `cashAtPitch` = "Pay cash at the pitch" / "الدفع نقداً في الملعب". So every rule below is either a price that is shown and stored, or a count/date that decides whether a person can book or cancel.
 

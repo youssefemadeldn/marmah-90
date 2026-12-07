@@ -8,7 +8,7 @@ These three files are the approved answer key for the Marmah 90 user-goal tests:
 
 **Owner-approved and frozen on 2026-12-07.** Emad approved them as they stood at 13:52 EET that day. From here they are read-only: a walk, a build brief and a report compare against them, and nothing in a run edits them.
 
-The files keep the text they were written with, including their header lines that say owner approval was still pending. Those lines predate the freeze and were left untouched; the approval is recorded on this page.
+Each file's header records the approval and its date (`owner-approved 2026-12-07`). Nothing else in the files was rewritten to match this page.
 
 ## Changing a frozen file means going back to the owner
 

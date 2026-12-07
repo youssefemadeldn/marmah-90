@@ -5,7 +5,7 @@ Devices: Android emulator, one profile per role: 411x891 dp, 420 dpi, Android 14
 Roles: Player (this app); Admin (admin_app) as an observer and the other actor in cross-role goals.
 Reset: none yet. Booking cleanup is a soft cancel (status Cancelled), never a delete. A player may hold at most 3 future bookings and 1 live hold at a time (money-rules.md C-04, C-05), so walks must start from a known state. See the seed/reset proposal in the run report.
 Accounts: Player `Marmah 90 staging player` (vault; staging.player@marmah90.com, role Player). Admin `Marmah 90 staging admin` (vault) for the "seen by" steps.
-Answer key: money-rules.md (not approved yet; owner approval pending)
+Answer key: money-rules.md (owner-approved 2026-12-07)
 Last walk: none yet
 
 Money: no money moves in this app. Payment is cash at the pitch ("Pay cash at the pitch", `assets/translations/en.json` `cashAtPitch`). Every price is the slot's price (money-rules.md M-01..M-08).
@@ -153,11 +153,11 @@ Status: new
 
 ## G-PLAYER-12: Cancel a confirmed booking inside the cancel window
 Roles: Player; seen by: Admin
-Start: a confirmed booking created less than PlayerCancelMinutes ago (staging value 180 minutes on 2026-12-06).
+Start: a confirmed booking created less than PlayerCancelMinutes ago (staging 10 minutes, owner baseline set 2026-12-07; the window counts from the hold).
 Steps:
 1. Player: opens My bookings, Upcoming, and the booking's card.
 2. Player: taps "Cancel booking  <countdown>", then confirms "Yes".
-End, on screen: a "Booking cancelled" message; the card shows Cancelled; the slot is Available again on home.
+End, on screen: a "Booking cancelled" message; the card shows Cancelled; the slot is Available again on home. A cancel attempted once the slot has started is refused with its own message, and the booking stays Confirmed.
 End, in the data: Status=Cancelled, CancelledBy=Player, CancelledAt set.
 Keys: MyBookingsKeys.card(<booking id>), BookingKeys.cancelButton, DialogKeys.confirmButton
 Money: C-02, C-03

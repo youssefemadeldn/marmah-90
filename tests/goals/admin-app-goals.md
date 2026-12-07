@@ -5,7 +5,7 @@ Devices: Android emulator, admin profile: 411x891 dp, 420 dpi, Android 14 (recor
 Roles: Admin (this app); Player (player_app) as the other actor in cross-role goals.
 Reset: none yet. A slot can be hard-deleted only while it has no bookings at all (`SlotService.cs:184-186`); a booking is never deleted, only cancelled. Slots are generated for the whole booking window, so a "clean" day cannot be made by deleting slots that already carry bookings.
 Accounts: Admin `Marmah 90 staging admin` (vault; staging.admin@marmah90.com). Player `Marmah 90 staging player` (vault; staging.player@marmah90.com) for the "seen by" steps and to have a booking to look at.
-Answer key: money-rules.md (not approved yet; owner approval pending)
+Answer key: money-rules.md (owner-approved 2026-12-07)
 Last walk: none yet
 
 Money: no money moves in this app either; it sets the prices the player app shows (money-rules.md M-01..M-07) and the counts and dates that decide who may book (C-01..C-15).
