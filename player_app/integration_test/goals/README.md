@@ -118,7 +118,14 @@ The permission dialog is a native window a widget walk cannot answer, so the
 harness grants it with adb before the walk and the goal's evidence says the
 grant was made by the harness, not by a person. The notification arriving on the
 device is checked outside the widget tree, against the device's own notification
-list, because a system notification is not in the tree. That check is never
+list, because a system notification is not in the tree.
+
+That list is read while the walk is still running, every two seconds, and the
+first reading that carries the text is kept. A notification posted by the app is
+cancelled the moment the app is force-stopped, and `flutter drive` force-stops it
+as soon as the walk ends, so a dump taken afterwards is empty for a notification
+that did arrive (run 47870628736: the app posted one and the post-run dump had
+nothing). That check is never
 loosened: a goal that passes without a notification arriving is worse than a
 goal that is honestly blocked.
 
