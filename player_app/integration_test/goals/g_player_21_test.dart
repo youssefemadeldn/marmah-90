@@ -156,7 +156,7 @@ void main() {
       'reopened',
       'Player reopens the screen and the switch is still off',
       () async {
-        await tester.pageBack();
+        await goBack(tester);
         final backOnProfile = await pumpUntil(
           tester,
           () => onScreen(ProfileKeys.notificationsTile),

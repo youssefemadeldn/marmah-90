@@ -9,7 +9,9 @@ per step and names the step in a failure message.
 A walk:
 
 - reaches every element through the keys in `lib/core/keys.dart`, never through
-  visible text;
+  visible text, and leaves a screen through `goBack()` (the app bar's back
+  control, then the platform back gesture) - `tester.pageBack()` looks for an
+  English "Back" tooltip, and this app runs in Arabic, so it throws;
 - asserts the goal's end state as the goals file writes it, and nothing beyond
   it (no database);
 - runs on the staging build only: `assertStagingBuild()` fails the walk before

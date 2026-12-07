@@ -15,6 +15,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Key;
+import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -137,6 +138,24 @@ Future<bool> pumpUntil(
 
 /// Whether [key] is on screen right now.
 bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
+
+/// Leaves the screen the way a person does: the back arrow in the app bar, and
+/// the platform's back gesture when a screen has no arrow.
+///
+/// `tester.pageBack()` cannot be used here. It looks for a button by the English
+/// tooltip "Back", and this app runs in Arabic, so it finds nothing and throws
+/// (run 47858202885: G-PLAYER-21 step 5 died on it). Finding the button by its
+/// type is language-independent, which is the same rule the keys follow.
+Future<void> goBack(WidgetTester tester) async {
+  final backButton = find.byType(BackButton);
+  if (backButton.evaluate().isNotEmpty) {
+    await tester.tap(backButton.first);
+    await tester.pump();
+    return;
+  }
+  await tester.binding.handlePopRoute();
+  await tester.pump();
+}
 
 /// One user-goal walk: numbered steps, a screenshot after each one, and a
 /// failure that names the step it happened in.
