@@ -54,6 +54,9 @@ void main() {
       },
     );
 
+    // The brand intro is the one screen here that is already leaving: it hands
+    // over to sign-in on its own. Its picture is taken without pumping time onto
+    // the app's clock, or the capture would land on the sign-in screen instead.
     await walk.step(
       tester,
       'splash',
@@ -65,6 +68,7 @@ void main() {
           reason: 'the brand splash is not on screen right after launch',
         );
       },
+      settle: false,
     );
 
     await walk.step(

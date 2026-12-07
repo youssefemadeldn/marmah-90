@@ -38,6 +38,15 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
 
+## Short-lived screens
+
+`Walk.step` settles a screenshot by pumping frames with time on them, which is
+what a screen that stays put needs. A screen that is already animating away - the
+brand splash in G-PLAYER-01 - is gone by then, because those pumps move the app's
+own clock forward. A step like that passes `settle: false`, which pumps with no
+duration and waits in real time only, so the picture is the screen the step
+asserted. Use it only for a screen with a life shorter than the settle.
+
 ## The first-launch consent dialog
 
 A fresh install shows the analytics consent dialog about three seconds after the
