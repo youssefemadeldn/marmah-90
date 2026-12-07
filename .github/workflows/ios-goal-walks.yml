@@ -30,10 +30,10 @@ env:
 jobs:
   player-ios:
     name: Player app on the iOS simulator
-    # macos-14 was refused with "The configuration 'macos-14-arm64-us-default'
-    # is not supported", so this asks for the Intel image, which is the one that
-    # has been available longest on standard runners.
-    runs-on: macos-13
+    # Both earlier labels are retired: macos-13 on 4 December 2025 and macos-14
+    # on 2 November 2026. A retired label can sit queued instead of failing, which
+    # is what run 47838483951 did for three hours. macos-15 is a supported label.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
