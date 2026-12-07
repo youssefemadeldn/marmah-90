@@ -39,7 +39,6 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
-| `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -71,8 +70,8 @@ both before the app starts: the consent choice is stored as `analytics_consent`
 = 'yes', and the push explainer is stored as already answered
 (`push_prompted` = '1', which is what tapping "Later" writes). Storing
 "already asked" is not a grant: the notification permission is left exactly as
-the device has it, so nothing about push delivery is faked, and G-PLAYER-20
-still gets its permission from the harness's adb grant. A new goal gets that
+the device has it, so nothing about push delivery is faked, and the held
+G-PLAYER-20 walk still gets its permission from the harness's adb grant. A new goal gets that
 handling for free; a goal about one of these dialogs passes
 `launchApp(acceptAnalyticsConsent: false)` or `answerPushPrompt: false` and
 drives it itself.
@@ -102,20 +101,21 @@ cover a server error, because no walk makes the staging API fail on purpose.
 Both read the account through `requireAccount()` in `lib.dart`, which fails the
 walk before its first step when the dart define is empty. Nothing is skipped.
 
-## The push goals and the system permission
+## The push goal and the system permission
 
-`g_player_20_test.dart` needs the notification permission, and the Android
-permission dialog is a native window that a widget walk cannot answer. The
-harness grants it with adb before the walk (`GRANT_NOTIFICATIONS=1`), and the
-goal's evidence says the grant was made by the harness, not by a person. Driving
-the native dialog blind would be a guess dressed as evidence.
+G-PLAYER-20 (test notification) is held in its own branch and is not in the
+required set here: its app half walks, but on this emulator image a notification
+cannot be delivered, so the goal cannot be proven end to end. The harness keeps
+the two options it needs (`GRANT_NOTIFICATIONS`, `CHECK_NOTIFICATION_TEXT`) so
+the held branch is the only thing that has to change.
 
-What the walk then proves is what the app owns: with the permission held, the
-diagnostics card offers "Send test" (the app shows that button only when the
-permission is granted), the app asks the backend to send, and the backend answers
-that it sent to a registered device. The notification arriving on the device is
-checked outside the widget tree, against the device's own notification list
-(`CHECK_NOTIFICATION_TEXT`), because a system notification is not in the tree.
+The permission dialog is a native window a widget walk cannot answer, so the
+harness grants it with adb before the walk and the goal's evidence says the
+grant was made by the harness, not by a person. The notification arriving on the
+device is checked outside the widget tree, against the device's own notification
+list, because a system notification is not in the tree. That check is never
+loosened: a goal that passes without a notification arriving is worse than a
+goal that is honestly blocked.
 
 ## Accounts
 
