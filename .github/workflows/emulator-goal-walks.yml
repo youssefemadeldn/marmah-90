@@ -13,8 +13,9 @@ name: Emulator goal walks
 # and once a goal reaches booking, one booking (cancelled, never deleted).
 # G-PLAYER-01 and G-PLAYER-31 stop at the sign-in screen and sign nobody in.
 # G-PLAYER-03 signs the staging player account in and leaves one refresh token
-# behind; G-PLAYER-32 signs nobody in (its password is wrong on purpose). A
-# future goal that books must say so here.
+# behind; G-PLAYER-32 signs nobody in (its password is wrong on purpose). On the
+# admin side G-ADMIN-01 signs the staging admin account in (one refresh token)
+# and G-ADMIN-28 signs nobody in. A future goal that books must say so here.
 #
 # Credentials: repository secrets, referenced by name only, passed to the walk as
 # --dart-define values so they never reach the repository, a test file or a log:
@@ -175,6 +176,8 @@ jobs:
           # command, so every walk is one line and a failed line stops the rest.
           script: |
             bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_01_test.dart admin-G-ADMIN-01 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 com.marmah90.admin.staging
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4

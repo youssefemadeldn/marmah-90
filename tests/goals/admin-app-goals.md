@@ -358,3 +358,16 @@ Keys: AnnouncementsKeys.newAnnouncementFab, ComposeKeys.titleArField, ComposeKey
 Money: C-10
 Status: new
 Note: the hourly and daily caps (20 / 100) are not worth walking by hand; they are listed for the frozen tests only if a test can set them low.
+
+## G-ADMIN-28: The admin sign-in refuses wrong credentials
+Roles: Admin; seen by: -
+Start: app freshly installed, no session; the seeded admin account, and a password that is not its own.
+Steps:
+1. Admin: types the account's email and a wrong password.
+2. Admin: taps "Sign in".
+End, on screen: still the sign-in screen, with the app's error snack bar carrying the message the refusal maps to (`lib/core/network/failure_messages.dart` via `SnackBarHelper.showError`); no board, nothing signed in.
+End, in the data: no new `RefreshTokens` row.
+Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton
+Money: none
+Status: new
+Note: a server error (5xx) is the same snack bar through the same mapping, but no walk induces one: it would need the staging API to fail on purpose.
