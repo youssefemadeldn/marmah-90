@@ -41,7 +41,7 @@ void main() {
       'PLAYER_PASSWORD',
       TestAccounts.playerPassword,
     );
-    await binding.convertFlutterSurfaceToImage();
+    await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-32');
 
