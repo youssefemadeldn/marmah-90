@@ -14,6 +14,12 @@ class MyBookingsCubit extends Cubit<MyBookingsState> {
     emit(state.copyWith(status: MyBookingsStatus.loading));
     final phone = scope == BookingScope.upcoming ? await _repository.contactPhone() : null;
     final result = await _repository.mine(scope, 1);
+    // The screen that owns this cubit can be gone by the time the round trip
+    // lands: the tab reloads every time it is shown again, so a player who
+    // leaves while it is loading closes the cubit under the response. Emitting
+    // then throws "Cannot emit new states after calling close" and fails the
+    // walk with a state error nobody asked for (G-PLAYER-14, run 48091770032).
+    if (isClosed) return;
     result.fold(
       (failure) => emit(state.copyWith(status: MyBookingsStatus.error, message: core.failureToMessage(failure))),
       (paged) => emit(MyBookingsState(
@@ -30,6 +36,7 @@ class MyBookingsCubit extends Cubit<MyBookingsState> {
     if (!state.hasMore || state.loadingMore || state.status != MyBookingsStatus.loaded) return;
     emit(state.copyWith(loadingMore: true));
     final result = await _repository.mine(scope, state.page + 1);
+    if (isClosed) return;
     result.fold(
       (failure) => emit(state.copyWith(loadingMore: false)),
       (paged) => emit(state.copyWith(items: [...state.items, ...paged.items], page: state.page + 1, hasMore: paged.hasMore, loadingMore: false)),
