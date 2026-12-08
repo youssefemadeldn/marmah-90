@@ -222,6 +222,16 @@ fi
 # happened on admin-G-ADMIN-07 (run 48059954043) and left a red walk with no
 # reason in the log. Print the walk's own last words so the reason always lands
 # where the run is read.
+if [ "$DRIVE_STATUS" != "0" ]; then
+  # The app's own screenshot path is the first thing to go quiet when a walk goes
+  # wrong: G-PLAYER-07 failed on run 48065302616 and took no screenshot at all,
+  # not even for the steps that passed, so the only picture of that run came from
+  # the video. The device can always be asked directly, and the app is still on
+  # screen here because the driver is what stopped.
+  adb -s "$DEVICE" exec-out screencap -p >"$EVIDENCE_DIR/failed.png" 2>/dev/null \
+    || echo "== $RUN_NAME: no screencap of the failed screen" >&2
+fi
+
 if [ "$DRIVE_STATUS" != "0" ] && [ -f "$EVIDENCE_DIR/walk.log" ]; then
   if ! grep -q "FAILED:" "$EVIDENCE_DIR/walk.log"; then
     echo "== $RUN_NAME: the walk failed without naming a step; its last lines follow" >&2
