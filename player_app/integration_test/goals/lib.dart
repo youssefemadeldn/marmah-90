@@ -372,6 +372,24 @@ const Duration cancelWindowLead = Duration(hours: 3);
 /// board the way a person does, and stops as soon as a card beyond the cancel
 /// lead is built.
 Future<Finder> availableSlotCard(WidgetTester tester) async {
+  // The board paints its empty state until the day's slots arrive, and the empty
+  // state has no list to scroll, so a walk that asks for a free card the instant
+  // it lands on the board is told the day is full when it is not: G-PLAYER-08
+  // failed that way on run 48074217580. Wait for the board itself first.
+  final boardUp = await pumpUntil(
+    tester,
+    () =>
+        byKeyPrefix('home.slotCard.').evaluate().isNotEmpty ||
+        onScreen(HomeKeys.slotList),
+    timeout: const Duration(seconds: 45),
+  );
+  if (!boardUp) {
+    fail(
+      'the board never showed a single slot for this day, so a booking goal '
+      'cannot start; waited 45s for the board to load',
+    );
+  }
+
   final lead = DateTime.now().add(cancelWindowLead);
   String? bestId;
   DateTime? bestStart;
