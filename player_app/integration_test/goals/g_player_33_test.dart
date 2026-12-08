@@ -19,6 +19,7 @@
 // is covered by AccountDeletionTests in the API, not here; this walk asserts what
 // a person sees, including that the account cannot sign in afterwards.
 
+import 'package:flutter/widgets.dart' show Offset, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/keys.dart';
@@ -112,6 +113,24 @@ void main() {
       'signed-in',
       'Player creates the account and lands signed in',
       () async {
+        // The form is filled, so the keyboard is up, and its insets push the
+        // submit button out of the form's built range: the finder then finds
+        // nothing at all and the tap throws (run 48081713048, this step). The
+        // form scrolls, so scroll it until the button is built, then tap the
+        // button that was found.
+        final submit = find.byKey(RegisterKeys.submitButton);
+        if (submit.evaluate().isEmpty) {
+          await tester.dragUntilVisible(
+            submit,
+            find.byType(Scrollable).first,
+            const Offset(0, -200),
+          );
+        }
+        expect(
+          onScreen(RegisterKeys.submitButton),
+          isTrue,
+          reason: 'the submit button is not on the form after scrolling to it',
+        );
         await tester.tap(find.byKey(RegisterKeys.submitButton));
         final signedIn = await pumpUntil(
           tester,

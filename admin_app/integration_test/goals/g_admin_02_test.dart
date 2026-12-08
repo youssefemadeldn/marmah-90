@@ -63,7 +63,13 @@ void main() {
         final loaded = await pumpUntil(
           tester,
           () => builtSlotIds(tester).isNotEmpty,
-          timeout: const Duration(seconds: 30),
+          // The board's first paint on this emulator is slow: run 48081713048
+          // logged a single frame that took 30.6s to present, so a 30s wait
+          // expired a moment before the cards appeared and the walk called a
+          // board that was on screen empty. The wait is a tolerance for a slow
+          // first paint, not a looser assertion: the cards still have to be
+          // there.
+          timeout: const Duration(seconds: 60),
         );
         expect(
           loaded,
