@@ -154,12 +154,31 @@ void main() {
         await tester.tap(find.byKey(ShellKeys.profileTab));
         final onProfile = await pumpUntil(
           tester,
-          () => onScreen(ProfileKeys.deleteAccountTile),
+          () => onScreen(ProfileKeys.notificationsTile),
         );
         expect(
           onProfile,
           isTrue,
-          reason: 'the Profile screen never showed the delete row',
+          reason: 'the Profile tab never came up',
+        );
+        // The delete row is the last thing on Profile, under the logout button,
+        // and Profile is a lazy ListView: off the screen it is not built at all,
+        // so finding it means scrolling to it the way a person does (run
+        // 48091770032, this step: "the Profile screen never showed the delete
+        // row").
+        final deleteTile = find.byKey(ProfileKeys.deleteAccountTile);
+        if (deleteTile.evaluate().isEmpty) {
+          await tester.dragUntilVisible(
+            deleteTile,
+            find.byType(Scrollable).first,
+            const Offset(0, -250),
+          );
+        }
+        expect(
+          onScreen(ProfileKeys.deleteAccountTile),
+          isTrue,
+          reason: 'the Profile screen never showed the delete row, even after '
+              'scrolling to the bottom of it',
         );
         await tester.ensureVisible(find.byKey(ProfileKeys.deleteAccountTile));
         await tester.pump(const Duration(milliseconds: 200));
