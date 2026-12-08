@@ -52,7 +52,7 @@ void main() {
       'hold',
       'Player holds a slot and sits on the hold screen',
       () async {
-        slotId = await holdSlot(tester, availableSlotCard(tester));
+        slotId = await holdSlot(tester, await availableSlotCard(tester));
       },
     );
 

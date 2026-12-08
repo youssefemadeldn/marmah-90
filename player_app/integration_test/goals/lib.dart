@@ -346,6 +346,8 @@ Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
   'myBookings.card.',
 ).evaluate().map((e) => (e.widget.key! as ValueKey<String>).value).toSet();
 
+const Duration cancelWindowLead = Duration(hours: 3);
+
 /// A slot card on the board that reads Available, as a Finder.
 ///
 /// A walk cannot know a slot id before it has read the board, so it reads the
@@ -361,27 +363,59 @@ Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
 /// when the walk ends. When no card is that far ahead, the latest-starting
 /// Available card is the next best, since it is the one furthest from the
 /// window.
-const Duration cancelWindowLead = Duration(hours: 3);
-
-Finder availableSlotCard(WidgetTester tester) {
-  final now = DateTime.now();
-  final lead = now.add(cancelWindowLead);
+///
+/// The board is a lazy list, so it builds only the cards near the screen. A day
+/// whose free slots sit below the fold has no Available card in the tree at all,
+/// and reading the tree alone reports an empty board that is not empty: on
+/// 2026-12-08 the 14:45 board showed six ended slots and one booked, and the
+/// five Available slots below them were not built yet. So the walk scrolls the
+/// board the way a person does, and stops as soon as a card beyond the cancel
+/// lead is built.
+Future<Finder> availableSlotCard(WidgetTester tester) async {
+  final lead = DateTime.now().add(cancelWindowLead);
   Finder? latestAvailable;
   DateTime? latestStart;
-  for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
-    final card = element.widget as SlotCard;
-    if (card.slot.displayStatus(now) != SlotStatus.available) continue;
-    final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
-    if (card.slot.startsAt.isAfter(lead)) return finder;
-    if (latestStart == null || card.slot.startsAt.isAfter(latestStart)) {
-      latestStart = card.slot.startsAt;
-      latestAvailable = finder;
+
+  void readBuiltCards() {
+    for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
+      final card = element.widget as SlotCard;
+      if (card.slot.displayStatus(DateTime.now()) != SlotStatus.available) {
+        continue;
+      }
+      final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
+      if (card.slot.startsAt.isAfter(lead)) {
+        latestStart = card.slot.startsAt;
+        latestAvailable = finder;
+        return;
+      }
+      if (latestStart == null || card.slot.startsAt.isAfter(latestStart!)) {
+        latestStart = card.slot.startsAt;
+        latestAvailable = finder;
+      }
     }
   }
-  if (latestAvailable != null) return latestAvailable;
+
+  bool haveCardBeyondLead() => latestStart != null && latestStart!.isAfter(lead);
+
+  readBuiltCards();
+  var built = byKeyPrefix('home.slotCard.').evaluate().length;
+  for (var scrolls = 0; scrolls < 12 && !haveCardBeyondLead(); scrolls++) {
+    final list = find.byKey(HomeKeys.slotList);
+    if (list.evaluate().isEmpty) break;
+    await tester.drag(list, const Offset(0, -420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final builtNow = byKeyPrefix('home.slotCard.').evaluate().length;
+    readBuiltCards();
+    if (builtNow == built && !haveCardBeyondLead()) break;
+    built = builtNow;
+  }
+
+  if (latestAvailable != null) return latestAvailable!;
   fail(
     'the board shows no Available slot card, so a booking goal cannot start; '
-    'the slots on this day are all taken, running, closed or past',
+    'the slots on this day are all taken, running, closed or past, and the '
+    'whole day was scrolled to the end to check',
   );
 }
 
