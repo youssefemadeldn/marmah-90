@@ -10,8 +10,9 @@
 // has nothing to pre-seed and simply starts the app.
 
 import 'package:admin_app/core/constants/api_constants.dart';
+import 'package:admin_app/core/keys.dart';
 import 'package:admin_app/main.dart' as app;
-import 'package:flutter/widgets.dart' show Key;
+import 'package:flutter/widgets.dart' show Key, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -91,6 +92,75 @@ Future<bool> pumpUntil(
 
 /// Whether [key] is on screen right now.
 bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
+
+
+/// Finds every widget whose key starts with [prefix].
+///
+/// Some keys carry an id the walk cannot know before it has read the board:
+/// `schedule.dayTab.<yyyy-MM-dd>`, `schedule.slotMenu.<slot id>`,
+/// `bookings.cancelButton.<booking id>`, `users.blockButton.<user id>`.
+/// A walk reaches those by their prefix and then reads the id off the widget it
+/// found. It never falls back to visible text, which changes with the language
+/// and the copy.
+Finder byKeyPrefix(String prefix) => find.byWidgetPredicate(
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith(prefix),
+);
+
+/// The key a widget carries, as text.
+String keyText(WidgetTester tester, Finder finder) =>
+    (tester.widget(finder).key! as ValueKey<String>).value;
+
+/// Signs the staging admin account in and waits for the schedule board.
+Future<void> signInAdmin(
+  WidgetTester tester, {
+  required String email,
+  required String password,
+}) async {
+  final arrived = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(
+    arrived,
+    isTrue,
+    reason: 'the sign-in screen never came up (waited 30s for '
+        '${LoginKeys.emailField})',
+  );
+  await tester.enterText(find.byKey(LoginKeys.emailField), email);
+  await tester.enterText(find.byKey(LoginKeys.passwordField), password);
+  await tester.pump();
+  await tester.tap(find.byKey(LoginKeys.signInButton));
+  final signedIn = await pumpUntil(
+    tester,
+    () => onScreen(ShellKeys.navBar),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    signedIn,
+    isTrue,
+    reason: 'the app never signed in (waited 45s for ${ShellKeys.navBar}); the '
+        'staging API refused the account or the sign-in did not complete',
+  );
+}
+
+/// Opens one of the five tabs by its key and waits for a key on that screen.
+Future<void> openTab(WidgetTester tester, Key tab, Key landmark) async {
+  await tester.tap(find.byKey(tab));
+  final opened = await pumpUntil(tester, () => onScreen(landmark));
+  expect(
+    opened,
+    isTrue,
+    reason: 'the tab $tab never showed $landmark (waited 30s)',
+  );
+}
+
+/// Taps a control that may sit below the fold: a tap on a widget the list has not
+/// built, or that sits off screen, does nothing at all.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(finder);
+  await tester.pump();
+}
 
 /// One user-goal walk: numbered steps, a screenshot after each one, and a
 /// failure that names the step it happened in.
