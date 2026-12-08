@@ -63,6 +63,10 @@ void main() {
         final loaded = await pumpUntil(
           tester,
           () => builtSlotIds(tester).isNotEmpty,
+          // Counts the cards themselves. This used to count the per-slot action
+          // menu, and a finished slot has no menu: run 48091770032 had seven
+          // cards on screen and the walk still called the board empty, which is
+          // why it only failed once the day was over.
           timeout: const Duration(seconds: 30),
         );
         expect(

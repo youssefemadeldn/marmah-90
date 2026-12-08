@@ -12,9 +12,10 @@
 // against it and never edits it.
 
 import 'dart:io' show Platform;
+import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Key, ValueKey;
+import 'package:flutter/foundation.dart' show FlutterError, debugPrint;
+import 'package:flutter/widgets.dart' show FocusManager, Key, Scrollable, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,7 +136,19 @@ Future<void> launchApp({
   if (answerPushPrompt) {
     await storage.write(key: kPushPromptedKey, value: '1');
   }
+  // main() installs Crashlytics as FlutterError.onError and as the platform
+  // dispatcher's error handler. Under the integration_test binding that takes
+  // every error away from the test: a failing step's reason never reaches
+  // walk.log, the framework can only complain that it could not report the
+  // error, and the walk then sits until the driver bound (run 48081713048,
+  // admin-G-ADMIN-02 and player-G-PLAYER-33). The walk keeps the binding's own
+  // handlers, so a failure is reported where the run is read. The app is
+  // unchanged; the harness is the only thing that stops overriding.
+  final bindingOnError = FlutterError.onError;
+  final bindingOnPlatformError = PlatformDispatcher.instance.onError;
   await app.main();
+  FlutterError.onError = bindingOnError;
+  PlatformDispatcher.instance.onError = bindingOnPlatformError;
 }
 
 /// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
@@ -236,6 +249,58 @@ class WalkAccount {
   final String password;
 }
 
+/// Closes the soft keyboard.
+///
+/// The sign-in and register screens open with the keyboard up, and it covers the
+/// lower half of the form: a control under it is either covered, so the tap lands
+/// on the keyboard, or, inside a ListView, not built at all.
+Future<void> dismissKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Types into a form field that a lazy list may not have built yet.
+///
+/// The register form is a ListView, so a field below the fold is not in the tree
+/// at all, and enterText then throws "Bad state: No element" instead of failing
+/// with a reason: G-PLAYER-15 on run 48115216040 filled in the full name,
+/// nickname, phone and email, and the password field under the keyboard was not
+/// there to type into. Scroll the field into view first.
+Future<void> enterWalkText(WidgetTester tester, Key key, String text) async {
+  final field = find.byKey(key);
+  for (var attempt = 0; attempt < 5; attempt++) {
+    // The keyboard covers the lower half of the form, and scrolling a field up
+    // while it is up can leave the field outside the list's cache extent, which
+    // disposes it again. Put the keyboard down, then bring the field up.
+    await dismissKeyboard(tester);
+    if (field.evaluate().isEmpty) {
+      try {
+        await tester.scrollUntilVisible(
+          field,
+          120,
+          scrollable: find.byType(Scrollable).first,
+          maxScrolls: 40,
+        );
+      } catch (_) {
+        // Nothing to scroll yet; the check below decides whether to give up.
+      }
+      await tester.pump();
+    }
+    if (field.evaluate().isEmpty) continue;
+    await tester.ensureVisible(field);
+    await tester.pump(const Duration(milliseconds: 200));
+    if (field.evaluate().isEmpty) continue;
+    try {
+      await tester.enterText(field, text);
+      await tester.pump();
+      return;
+    } catch (_) {
+      // The list rebuilt between the check and the keyboard: look again.
+    }
+  }
+  fail('could not type into $key: the field kept leaving the register form');
+}
+
 /// Registers an account for this walk through the app's own registration screen,
 /// and leaves the app signed in as it.
 ///
@@ -267,7 +332,22 @@ Future<WalkAccount> registerWalkAccount(
     reason: 'the sign-in screen never came up (waited 30s for '
         '${LoginKeys.emailField}), so this walk cannot make its own account',
   );
-  await tester.tap(find.byKey(LoginKeys.createAccountButton));
+  // The sign-in screen comes up with the keyboard open and the "Create account"
+  // button under it: G-PLAYER-12 tapped it there, the tap went to the keyboard,
+  // and the walk reported "the button did not open the form" when the button had
+  // in fact been covered (run 48115216040).
+  await dismissKeyboard(tester);
+  final createAccount = find.byKey(LoginKeys.createAccountButton);
+  final button = await pumpUntil(
+    tester,
+    () => createAccount.evaluate().isNotEmpty,
+  );
+  expect(
+    button,
+    isTrue,
+    reason: 'the sign-in screen never built its "Create account" button',
+  );
+  await tapVisible(tester, createAccount);
   final form = await pumpUntil(
     tester,
     () => onScreen(RegisterKeys.fullNameField),
@@ -277,25 +357,31 @@ Future<WalkAccount> registerWalkAccount(
     isTrue,
     reason: 'the "Create account" button did not open the registration form',
   );
-  await tester.enterText(
-    find.byKey(RegisterKeys.fullNameField),
-    'Walk $goalId',
-  );
-  await tester.enterText(
-    find.byKey(RegisterKeys.nicknameField),
+  await enterWalkText(tester, RegisterKeys.fullNameField, 'Walk $goalId');
+  await enterWalkText(
+    tester,
+    RegisterKeys.nicknameField,
     'walk${stamp.substring(stamp.length - 6)}',
   );
-  await tester.enterText(
-    find.byKey(RegisterKeys.phoneField),
+  await enterWalkText(
+    tester,
+    RegisterKeys.phoneField,
     '+2010${stamp.substring(stamp.length - 8)}',
   );
-  await tester.enterText(find.byKey(RegisterKeys.emailField), account.email);
-  await tester.enterText(
-    find.byKey(RegisterKeys.passwordField),
-    account.password,
+  await enterWalkText(tester, RegisterKeys.emailField, account.email);
+  await enterWalkText(tester, RegisterKeys.passwordField, account.password);
+  await dismissKeyboard(tester);
+  final submit = find.byKey(RegisterKeys.submitButton);
+  final submitReady = await pumpUntil(
+    tester,
+    () => submit.evaluate().isNotEmpty,
   );
-  await tester.pump();
-  await tester.tap(find.byKey(RegisterKeys.submitButton));
+  expect(
+    submitReady,
+    isTrue,
+    reason: 'the register form never built its submit button',
+  );
+  await tapVisible(tester, submit);
   final signedIn = await pumpUntil(
     tester,
     () => onScreen(ShellKeys.navBar),
@@ -346,6 +432,8 @@ Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
   'myBookings.card.',
 ).evaluate().map((e) => (e.widget.key! as ValueKey<String>).value).toSet();
 
+const Duration cancelWindowLead = Duration(hours: 3);
+
 /// A slot card on the board that reads Available, as a Finder.
 ///
 /// A walk cannot know a slot id before it has read the board, so it reads the
@@ -361,27 +449,90 @@ Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
 /// when the walk ends. When no card is that far ahead, the latest-starting
 /// Available card is the next best, since it is the one furthest from the
 /// window.
-const Duration cancelWindowLead = Duration(hours: 3);
+///
+/// The board is a lazy list, so it builds only the cards near the screen. A day
+/// whose free slots sit below the fold has no Available card in the tree at all,
+/// and reading the tree alone reports an empty board that is not empty: on
+/// 2026-12-08 the 14:45 board showed six ended slots and one booked, and the
+/// five Available slots below them were not built yet. So the walk scrolls the
+/// board the way a person does, and stops as soon as a card beyond the cancel
+/// lead is built.
+Future<Finder> availableSlotCard(WidgetTester tester) async {
+  // The board paints its empty state until the day's slots arrive, and the empty
+  // state has no list to scroll, so a walk that asks for a free card the instant
+  // it lands on the board is told the day is full when it is not: G-PLAYER-08
+  // failed that way on run 48074217580. Wait for the board itself first.
+  final boardUp = await pumpUntil(
+    tester,
+    () =>
+        byKeyPrefix('home.slotCard.').evaluate().isNotEmpty ||
+        onScreen(HomeKeys.slotList),
+    timeout: const Duration(seconds: 45),
+  );
+  if (!boardUp) {
+    fail(
+      'the board never showed a single slot for this day, so a booking goal '
+      'cannot start; waited 45s for the board to load',
+    );
+  }
 
-Finder availableSlotCard(WidgetTester tester) {
-  final now = DateTime.now();
-  final lead = now.add(cancelWindowLead);
-  Finder? latestAvailable;
-  DateTime? latestStart;
-  for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
-    final card = element.widget as SlotCard;
-    if (card.slot.displayStatus(now) != SlotStatus.available) continue;
-    final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
-    if (card.slot.startsAt.isAfter(lead)) return finder;
-    if (latestStart == null || card.slot.startsAt.isAfter(latestStart)) {
-      latestStart = card.slot.startsAt;
-      latestAvailable = finder;
+  final lead = DateTime.now().add(cancelWindowLead);
+  String? bestId;
+  DateTime? bestStart;
+
+  void readBuiltCards() {
+    for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
+      final card = element.widget as SlotCard;
+      if (card.slot.displayStatus(DateTime.now()) != SlotStatus.available) {
+        continue;
+      }
+      if (card.slot.startsAt.isAfter(lead)) {
+        bestId = card.slot.id;
+        bestStart = card.slot.startsAt;
+        return;
+      }
+      if (bestStart == null || card.slot.startsAt.isAfter(bestStart!)) {
+        bestStart = card.slot.startsAt;
+        bestId = card.slot.id;
+      }
     }
   }
-  if (latestAvailable != null) return latestAvailable;
+
+  bool haveCardBeyondLead() => bestStart != null && bestStart!.isAfter(lead);
+
+  readBuiltCards();
+  var built = byKeyPrefix('home.slotCard.').evaluate().length;
+  for (var scrolls = 0; scrolls < 12 && !haveCardBeyondLead(); scrolls++) {
+    final list = find.byKey(HomeKeys.slotList);
+    if (list.evaluate().isEmpty) break;
+    await tester.drag(list, const Offset(0, -420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final builtNow = byKeyPrefix('home.slotCard.').evaluate().length;
+    readBuiltCards();
+    if (builtNow == built && !haveCardBeyondLead()) break;
+    built = builtNow;
+  }
+
+  if (bestId != null) {
+    // A card found earlier may be outside the built range by the time the loop
+    // ends, and a finder for a card that is no longer in the tree fails later
+    // with a message about a missing widget rather than about the board. Look for
+    // it again by id and scroll back up to it if it went above the fold.
+    final card = find.byKey(HomeKeys.slotCard(bestId!));
+    for (var back = 0; back < 12 && card.evaluate().isEmpty; back++) {
+      final list = find.byKey(HomeKeys.slotList);
+      if (list.evaluate().isEmpty) break;
+      await tester.drag(list, const Offset(0, 420));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    if (card.evaluate().isNotEmpty) return card;
+  }
   fail(
     'the board shows no Available slot card, so a booking goal cannot start; '
-    'the slots on this day are all taken, running, closed or past',
+    'the slots on this day are all taken, running, closed or past, and the '
+    'whole day was scrolled to the end to check',
   );
 }
 
@@ -546,6 +697,26 @@ class Walk {
 
   int _step = 0;
 
+  /// A cheap fingerprint of the screen the walk is looking at: every
+  /// `ValueKey<String>` in the tree, in order. Two reads of it are equal when the
+  /// step between them did not move the screen: no navigation, no list change,
+  /// no dialog.
+  ///
+  /// This is what decides whether a step may keep the same picture as the one
+  /// before it. The walk never declares it, because a declaration is only as
+  /// good as the next edit: a step whose body changes the tree loses the
+  /// exemption by itself (run 48081713048 had a green whose pictures were
+  /// identical across a change the step claimed to prove).
+  String _screenFingerprint(WidgetTester tester) {
+    final keys = <String>[];
+    for (final element in find
+        .byWidgetPredicate((widget) => widget.key is ValueKey<String>)
+        .evaluate()) {
+      keys.add((element.widget.key! as ValueKey<String>).value);
+    }
+    return '${keys.length}|${keys.join(',')}';
+  }
+
   /// Runs one step of the goal and keeps its screenshot.
   ///
   /// [what] is the step in a person's words, straight from the goals file; it is
@@ -570,17 +741,59 @@ class Walk {
   }) async {
     _step += 1;
     final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
+    // Printed before the step runs: when a failure reaches the test framework
+    // instead of the step, the log keeps only "it could not report the error" and
+    // the step that died is lost (G-ADMIN-02, runs 48059954043 and 48074217580).
+    // The last line of this shape names it.
+    debugPrint('== $goalId step $_step ($what) starting');
+    final screenBefore = _screenFingerprint(tester);
     try {
       await body();
-    } catch (error) {
+    } catch (error, stack) {
       // Printed as well as thrown: when the binding reports a pending error of
       // its own, the thrown reason is not what reaches walk.log, and the step
-      // that stopped the walk has to be readable there.
+      // that stopped the walk has to be readable there. The stack goes with it:
+      // "Bad state: No element" reads the same whether a field was missing or a
+      // list was empty, and without the stack the log does not say which line
+      // threw (run 48115216040, G-PLAYER-15).
       debugPrint('$goalId step $_step ($what) FAILED: $error');
-      if (shoot) await _shoot(tester, '$name-failed', settle: settle);
+      debugPrint('$goalId step $_step ($what) failed at:\n$stack');
+      if (shoot) {
+        try {
+          await _shoot(tester, '$name-failed', settle: settle);
+        } catch (_) {
+          // The step's own reason is what the log needs; a picture that cannot
+          // be read must not replace it.
+        }
+      }
       fail('$goalId step $_step ($what) failed: $error');
     }
-    if (shoot) await _shoot(tester, name, settle: settle);
+    if (shoot) {
+      // A picture that throws used to escape the step and reach the test
+      // framework, which kept only "it could not report the error" (run
+      // 48081713048: G-PLAYER-01 finished its steps and left no picture at
+      // all). The picture is half the evidence, so losing it fails the step
+      // by name instead.
+      //
+      // A step that left the screen alone carries -still in its name, and only
+      // such a picture may repeat the one before it: a read-only step's picture
+      // is the same as the step that opened the screen, and that sameness is the
+      // proof. Any other step whose picture repeats its predecessor's is red in
+      // the harness, because then the shot is the frame from before the step ran.
+      final still = _screenFingerprint(tester) == screenBefore;
+      try {
+        await _shoot(tester, still ? '$name-still' : name, settle: settle);
+      } catch (error) {
+        debugPrint(
+          '$goalId step $_step ($what) FAILED: its screenshot could not be '
+          'taken: $error',
+        );
+        fail(
+          '$goalId step $_step ($what) failed: its screenshot could not be '
+          'taken: $error',
+        );
+      }
+    }
   }
 
   /// Keeps the step's picture.
@@ -600,8 +813,14 @@ class Walk {
     bool settle = true,
   }) async {
     if (settle) {
+      // Two real waits, not one: the frame that has to land here is often a
+      // round trip's worth of work after the step's last assertion (G-PLAYER-18
+      // returned to Profile, asserted the switch off, and its picture was the
+      // screen from before the reload).
       await tester.pump(const Duration(milliseconds: 120));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 120));
     } else {
       await tester.pump();

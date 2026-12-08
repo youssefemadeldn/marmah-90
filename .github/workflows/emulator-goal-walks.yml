@@ -46,6 +46,7 @@ on:
       - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   pull_request:
     branches: [staging]
@@ -58,6 +59,7 @@ on:
       - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
 
@@ -106,6 +108,9 @@ jobs:
     name: Player app on the emulator
     needs: staging-guard
     runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-staging
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -149,6 +154,22 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Seed the state G-PLAYER-14 needs
+        # This runs before the build, not after: the seed puts the account it
+        # makes into $GITHUB_ENV, and the build is what carries that account
+        # into the walk as a dart define. Building first left G-PLAYER-14
+        # refusing to walk with SEEDED_PLAYER_EMAIL empty (run 48074217580).
+        # A booking can only be made on a slot that is still ahead, so the past
+        # state this goal reads is seeded here, over the API, before the walks
+        # start. The script makes the bookings while their slots are in the
+        # future and then moves those slots into the past through the admin API.
+        # Nothing is deleted and no credential is printed.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-goal-state.sh
       - name: Build every walk's APK before the emulator boots
         # Every build happens here, with no emulator running. A walk used to
         # build its own APK with the emulator already up, and on this runner's
@@ -164,18 +185,6 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         run: bash scripts/build-walk-apks.sh player
-      - name: Seed the state G-PLAYER-14 needs
-        # A booking can only be made on a slot that is still ahead, so the past
-        # state this goal reads is seeded here, over the API, before the walks
-        # start. The script makes the bookings while their slots are in the
-        # future and then moves those slots into the past through the admin API.
-        # Nothing is deleted and no credential is printed.
-        env:
-          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
-          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
-          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
-          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/seed-goal-state.sh
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -192,8 +201,8 @@ jobs:
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
-          # scripts/run-walks.sh walks the role's list in order and stops at the
-          # first walk that fails, so the sign-out walk is last.
+          # scripts/run-walks.sh walks the role's whole list and fails the job at
+          # the end if any walk failed, so one red walk no longer hides the rest.
           script: |
             bash scripts/run-walks.sh player
       - name: Check monitoring and push initialised
@@ -212,6 +221,17 @@ jobs:
           echo "no 'Firebase not configured' lines in the device logs"
           grep -hoE 'FirebaseApp initialization successful|Firebase Installations|FirebaseMessaging' $logs \
             | sort | uniq -c || true
+      - name: Delete the slots the seed parked in the past
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a staging row that outlives one run is not worth a red build. The
+        # seed cannot park its two past slots once every window behind the board
+        # is taken, so what a run parks is removed again (run 48099872991 died in
+        # the seed before the first walk for exactly that reason).
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-goal-state.sh
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
@@ -234,6 +254,9 @@ jobs:
     name: Player push goal on a Play-services image
     needs: staging-guard
     runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-push-staging
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -326,6 +349,15 @@ jobs:
             exit 1
           fi
           echo "no 'Firebase not configured' lines in the device logs"
+          # Record why a push walk found no notification when the reason is the
+          # device rather than the app. Run 48105995677: Play services could not
+          # authenticate, the SDK never got a token, and the server had nowhere to
+          # send. That is an environment result and the history has to show it as
+          # one, not as an unexplained gap. It does not change the verdict: the
+          # walk job has already failed on its own count.
+          if grep -H "AUTHENTICATION_FAILED" $logs; then
+            echo "::warning::the device could not get a Firebase token (the line above says why), so a push walk that found no notification is an environment result, not an app result"
+          fi
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
@@ -434,6 +466,17 @@ jobs:
             exit 1
           fi
           echo "no 'Crashlytics not configured' lines in the device log"
+      - name: Delete the slots the admin walks created
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a slot a failed walk left behind is not worth a red build. A walk
+        # deletes its own slot as its last step, so only a failed walk leaves one;
+        # the ids come from the walks' own "== harness: created slot <id>" lines,
+        # so a row the harness did not create is never touched.
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-walk-slots.sh
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4

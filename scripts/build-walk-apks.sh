@@ -30,18 +30,29 @@ mkdir -p "$APK_DIR"
 APK_DIR=$(cd "$APK_DIR" && pwd)
 LIST=$(mktemp)
 bash "$REPO_ROOT/scripts/walk-list.sh" "$ROLE" >"$LIST"
+EXPECTED=$(wc -l <"$LIST")
+BUILT=0
 
 echo "== prebuild: $ROLE walks, APKs in $APK_DIR"
-while read -r app target run _package; do
+# The list is read on fd 3, not stdin: flutter is another command that reads
+# stdin, and a build that eats the list would leave the emulator step with fewer
+# APKs than walks. Same bug as the walk loop had; fixed in both places.
+while read -r app target run _package <&3; do
   [ -n "$app" ] || continue
   echo "== prebuild: $run"
   APK_OUT="$APK_DIR/$run.apk" \
     BUILD_LOG="$APK_DIR/$run.build.log" \
-    bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$app" "$target"
+    bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$app" "$target" </dev/null
   [ -s "$APK_DIR/$run.apk" ] || {
     echo "== prebuild: $run produced no APK at $APK_DIR/$run.apk" >&2
     exit 1
   }
-done <"$LIST"
+  BUILT=$((BUILT + 1))
+done 3<"$LIST"
 rm -f "$LIST"
-echo "== prebuild: done, $(ls -1 "$APK_DIR"/*.apk | wc -l) APKs built"
+
+if [ "$BUILT" -ne "$EXPECTED" ]; then
+  echo "== prebuild: built $BUILT of $EXPECTED $ROLE APKs; the list and the loop disagree" >&2
+  exit 1
+fi
+echo "== prebuild: done, $BUILT of $EXPECTED APKs built"

@@ -48,6 +48,14 @@ fi
 say() { echo "== seed: $*"; }
 die() { echo "== seed: FAILED: $*" >&2; exit 1; }
 
+# The slots this seed parks in the past, so a later step can delete them again.
+# Nothing used to remove them, and every run parks two, so the days behind the
+# board filled up until the seed could not place its own and the run died before
+# any walk started (run 48099872991).
+PARKED_SLOTS_FILE="${PARKED_SLOTS_FILE:-build/goal-state-parked-slots.txt}"
+mkdir -p "$(dirname "$PARKED_SLOTS_FILE")"
+: >"$PARKED_SLOTS_FILE"
+
 # The response envelope is {success, data, ...}; a refusal carries a message that
 # is safe to print (it is the API's own error code text, never a credential).
 post() { # method path token json -> body
@@ -116,6 +124,34 @@ say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a 
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
 # comparison would get wrong.
+# How many of the windows behind the board are still free, for a slot of the
+# given length. Nothing here writes: it reads the last week's board and counts.
+#
+# This is the early warning that staging is filling up again: the seed parks two
+# slots in the past every run, and the day that number reaches zero the seed
+# cannot place its own and the whole run dies before the first walk. Printing it
+# on every run means the slide is visible while there is still room to act.
+free_past_windows() { # original-start original-end -> "free of tried"
+  local origin_epoch dur k day body s e free=0 tried=0 taken=""
+  origin_epoch=$(date -u -d "$1" +%s) || { printf 'unknown'; return 0; }
+  dur=$(( $(date -u -d "$2" +%s) - origin_epoch ))
+  [ "$dur" -gt 0 ] || { printf 'unknown'; return 0; }
+  for d in 0 1 2 3 4 5 6; do
+    day=$(date -u -d "$TODAY -$d days" +%Y-%m-%d)
+    body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN" 2>/dev/null) || continue
+    while IFS= read -r s; do
+      [ -n "$s" ] || continue
+      e=$(date -u -d "$s" +%s 2>/dev/null) && taken="$taken$e"$'\n'
+    done <<<"$(printf '%s' "$body" | jq -r '.data[].startsAt' 2>/dev/null)"
+  done
+  for k in $(seq 1 40); do
+    tried=$((tried + 1))
+    e=$(( origin_epoch - k * dur ))
+    printf '%s' "$taken" | grep -qx "$e" || free=$((free + 1))
+  done
+  printf '%s of %s' "$free" "$tried"
+}
+
 future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
   local day="$1" horizon body
   horizon=$(( $(date -u +%s) + 300 ))
@@ -196,21 +232,33 @@ move_to_past() { # slot-id label original-start original-end
   origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
   dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
   [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
-  for k in $(seq 1 40) 100 200 400 800 1600 3200 4800; do
+  # Every run parks two slots in the past and the old search only tried 47
+  # windows, so the days behind the slot filled up and the seed died before any
+  # walk ran. The search now walks back window by window, and the API's own
+  # refusal is printed instead of being thrown away, so a refusal for some other
+  # reason cannot be read as a collision.
+  for k in $(seq 1 600) 1000 2000 4000 8000 16000; do
     start_epoch=$(( origin_epoch - k * dur ))
     end_epoch=$(( start_epoch + dur ))
     [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
     start=$(date -u -d "@$start_epoch" +%Y-%m-%dT%H:%M:%SZ)
     end=$(date -u -d "@$end_epoch" +%Y-%m-%dT%H:%M:%SZ)
     if post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
-      "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null 2>&1; then
+      "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null; then
       say "the $label booking's slot is now in the past ($start - $end), $k slot(s) back"
       return 0
     fi
   done
-  die "could not move the $label booking's slot into the past: every candidate window in the past was taken"
+  die "could not move the $label booking's slot into the past: every candidate window in the past was taken or refused; the API's answer is the last line above"
 }
+say "past windows still free behind the board: $(free_past_windows "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END") (that number reaching zero is the seed running out of room)"
 move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
 move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
+
+# What this run parked, for the cleanup step at the end of the job: a slot cannot
+# be deleted while it still has a booking, so both ids are kept, the booking
+# first.
+printf '%s %s\n' "$SLOT_CANCELLED" "$BOOKING_CANCELLED" >>"$PARKED_SLOTS_FILE"
+printf '%s %s\n' "$SLOT_EXPIRED" "$BOOKING_EXPIRED" >>"$PARKED_SLOTS_FILE"
 
 say "done: booking $BOOKING_CANCELLED is cancelled on a past slot, booking $BOOKING_EXPIRED is a hold that ran out on a past slot"

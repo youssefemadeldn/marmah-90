@@ -63,7 +63,7 @@ void main() {
         before.addAll(bookingCardKeys(tester));
         await tester.tap(find.byKey(ShellKeys.homeTab));
         await pumpUntil(tester, () => onScreen(HomeKeys.slotList));
-        slotId = await holdSlot(tester, availableSlotCard(tester));
+        slotId = await holdSlot(tester, await availableSlotCard(tester));
         await confirmHold(tester);
         final appeared = await pumpUntil(tester, () {
           return bookingCardKeys(tester).difference(before).isNotEmpty;

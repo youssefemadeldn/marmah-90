@@ -34,10 +34,12 @@
 #                                is force-stopped at the end of the walk, so the
 #                                list is read while the walk is still running.
 #
-# DRIVE_TIMEOUT_SECONDS (default 480) bounds one walk. A driver that never
+# DRIVE_TIMEOUT_SECONDS (default 240) bounds one walk. A driver that never
 # returns is a failed walk, not something to wait out: without this bound a
 # walk that fails inside the app can sit until the job's own timeout, which
-# costs the whole run and leaves no evidence behind.
+# costs the whole run and leaves no evidence behind. The longest walk here runs
+# in under a minute and a half even with the slow first board paint, so 240s is
+# four times the room it needs and a hang costs four minutes, not eight.
 
 set -euo pipefail
 
@@ -51,7 +53,7 @@ ENVIRONMENT="${ENVIRONMENT:-staging}"
 STAGING_API_URL="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
 PRODUCTION_API_URL="${PRODUCTION_API_URL:-https://marmah-api.169.58.64.110.sslip.io/api/v1}"
 DEVICE="${DEVICE:-emulator-5554}"
-DRIVE_TIMEOUT_SECONDS="${DRIVE_TIMEOUT_SECONDS:-480}"
+DRIVE_TIMEOUT_SECONDS="${DRIVE_TIMEOUT_SECONDS:-240}"
 APK_PATH="build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk"
 
 # A walk can be handed the APK it should install instead of building one. The
@@ -215,6 +217,30 @@ if [ "$DRIVE_STATUS" = "124" ] || [ "$DRIVE_STATUS" = "137" ]; then
   DRIVE_STATUS=1
 fi
 
+# A failure raised inside a step prints the step and its reason. An error raised
+# outside a step, such as an app-side future completing with an error or a helper
+# that throws between steps, goes to the test framework's own handler instead, and
+# all the log keeps is the framework complaining that it could not report it. That
+# happened on admin-G-ADMIN-07 (run 48059954043) and left a red walk with no
+# reason in the log. Print the walk's own last words so the reason always lands
+# where the run is read.
+if [ "$DRIVE_STATUS" != "0" ]; then
+  # The app's own screenshot path is the first thing to go quiet when a walk goes
+  # wrong: G-PLAYER-07 failed on run 48065302616 and took no screenshot at all,
+  # not even for the steps that passed, so the only picture of that run came from
+  # the video. The device can always be asked directly, and the app is still on
+  # screen here because the driver is what stopped.
+  adb -s "$DEVICE" exec-out screencap -p >"$EVIDENCE_DIR/failed.png" 2>/dev/null \
+    || echo "== $RUN_NAME: no screencap of the failed screen" >&2
+fi
+
+if [ "$DRIVE_STATUS" != "0" ] && [ -f "$EVIDENCE_DIR/walk.log" ]; then
+  if ! grep -q "FAILED:" "$EVIDENCE_DIR/walk.log"; then
+    echo "== $RUN_NAME: the walk failed without naming a step; its last lines follow" >&2
+    grep -v '\[http\]' "$EVIDENCE_DIR/walk.log" | tail -15 >&2 || true
+  fi
+fi
+
 sleep 1
 adb -s "$DEVICE" shell pkill -INT screenrecord >/dev/null 2>&1 || true
 kill -INT "$RECORDER_PID" >/dev/null 2>&1 || true
@@ -239,7 +265,75 @@ if [ -n "${CHECK_NOTIFICATION_TEXT:-}" ]; then
   fi
 fi
 
+SHOTS=$(ls -1 "$EVIDENCE_DIR/screenshots" 2>/dev/null | wc -l)
+# Every step of every walk keeps a picture, so a walk that reports success and
+# left none did not do what its log says: the screenshots are the evidence, and a
+# green with no evidence is the same kind of green as a loop that walked one walk.
+if [ "$DRIVE_STATUS" = "0" ] && [ "$SHOTS" -eq 0 ]; then
+  echo "== $RUN_NAME: the walk reported success but left no screenshot, so there is nothing showing it ran" >&2
+  DRIVE_STATUS=1
+fi
+
+# A test-level error in the log is red whatever flutter drive exited with.
+# G-PLAYER-14 on run 48081713048 logged the framework's own complaint and
+# exited 0, so the harness counted a walk green that had an error inside it.
+#
+# Not on a lost emulator, though: a walk whose device went away is a device
+# failure (status 2), and run-walks.sh stops the run on that instead of walking
+# the rest against a dead device. Reading the driver's own complaint as a step
+# failure would turn one lost emulator into a run full of red walks.
+if [ "$DRIVE_STATUS" != "2" ] && [ -f "$EVIDENCE_DIR/walk.log" ]; then
+  TEST_ERROR=$(grep -nE '\[E\][[:space:]]*$|_pendingExceptionDetails != null|A test overrode FlutterError\.onError' "$EVIDENCE_DIR/walk.log" | head -3 || true)
+  if [ -n "$TEST_ERROR" ]; then
+    echo "== $RUN_NAME: the walk log carries a test-level error, so this walk is red even though flutter drive exited $DRIVE_STATUS:" >&2
+    printf '%s\n' "$TEST_ERROR" >&2
+    DRIVE_STATUS=1
+  fi
+
+  # The app's entrypoint ran more than once inside one walk. The second run
+  # starts on top of an app that is already up and can freeze on a screen that
+  # never hands over (run 48081713048, G-PLAYER-01 sat on the brand splash for
+  # eight minutes). A runner start-up problem, said as such.
+  BOOTS=$(grep -c 'Start locale loaded' "$EVIDENCE_DIR/walk.log" 2>/dev/null || true)
+  if [ "${BOOTS:-0}" -gt 1 ]; then
+    echo "== $RUN_NAME: the app started ${BOOTS} times inside one walk; that is a runner start-up problem, not a step failure" >&2
+    DRIVE_STATUS=1
+  fi
+fi
+
+# Two steps whose pictures are byte-identical did not move the screen: the
+# second step's assertions read the tree the first one left, so its green proves
+# nothing about what the goal names (G-PLAYER-14 on run 48081713048 kept the
+# same picture for two steps).
+#
+# One exception, decided by the walk and not by anyone's word: a step whose body
+# left the widget tree exactly as it found it keeps -still in its file name, and
+# only such a picture may repeat the one before it. That is a step that only read
+# the screen the previous step opened, or one that navigated away and came back to
+# the same state; the sameness is the proof. A step that changed anything in the
+# tree cannot carry the marker, so a state change can never be waved through.
+if [ "$DRIVE_STATUS" = "0" ] && [ "$SHOTS" -gt 1 ]; then
+  prev_sum=""
+  prev_shot=""
+  for shot in $(ls -1 "$EVIDENCE_DIR/screenshots" | sort); do
+    sum=$(md5sum "$EVIDENCE_DIR/screenshots/$shot" | cut -d' ' -f1)
+    if [ -n "$prev_sum" ] && [ "$sum" = "$prev_sum" ]; then
+      case "$shot" in
+        *-still.png)
+          echo "== $RUN_NAME: $shot is the same picture as $prev_shot, and it is a step that left the screen alone (named -still), so it is allowed"
+          ;;
+        *)
+          echo "== $RUN_NAME: two steps kept the same picture ($prev_shot and $shot) and the later one moved the screen, so its shot is the frame from before the step ran and this walk is red" >&2
+          DRIVE_STATUS=1
+          ;;
+      esac
+    fi
+    prev_sum="$sum"
+    prev_shot="$shot"
+  done
+fi
+
 echo "== $RUN_NAME: evidence in $APP_DIR/$EVIDENCE_DIR"
 ls -1 "$EVIDENCE_DIR" || true
-echo "== $RUN_NAME: screenshots: $(ls -1 "$EVIDENCE_DIR/screenshots" 2>/dev/null | wc -l), flutter drive exit $DRIVE_STATUS"
+echo "== $RUN_NAME: screenshots: $SHOTS, flutter drive exit $DRIVE_STATUS"
 exit "$DRIVE_STATUS"

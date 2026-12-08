@@ -9,6 +9,8 @@
 // One difference: the admin app has no analytics consent gate, so `launchApp`
 // has nothing to pre-seed and simply starts the app.
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:admin_app/core/constants/api_constants.dart';
 import 'package:admin_app/core/helpers/format_helper.dart';
 import 'package:admin_app/core/keys.dart';
@@ -76,7 +78,18 @@ String requireAccount(String name, String value) {
 
 /// Launches the app the way a person does.
 Future<void> launchApp() async {
+  // main() installs Crashlytics as FlutterError.onError and as the platform
+  // dispatcher's error handler. Under the integration_test binding that takes
+  // every error away from the test: a failing step's reason never reaches
+  // walk.log, the framework can only complain that it could not report the
+  // error, and the walk then sits until the driver bound. That is why
+  // G-ADMIN-02 was a silent red for two runs (48059954043, 48081713048). The
+  // walk keeps the binding's own handlers; the app is unchanged.
+  final bindingOnError = FlutterError.onError;
+  final bindingOnPlatformError = PlatformDispatcher.instance.onError;
   await app.main();
+  FlutterError.onError = bindingOnError;
+  PlatformDispatcher.instance.onError = bindingOnPlatformError;
 }
 
 /// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
@@ -176,6 +189,20 @@ class Walk {
 
   int _step = 0;
 
+  /// A cheap fingerprint of the screen the walk is looking at: every
+  /// `ValueKey<String>` in the tree, in order. Two reads of it are equal when the
+  /// step between them did not move the screen. See the player app's copy of
+  /// this helper for why the walk never declares that itself.
+  String _screenFingerprint(WidgetTester tester) {
+    final keys = <String>[];
+    for (final element in find
+        .byWidgetPredicate((widget) => widget.key is ValueKey<String>)
+        .evaluate()) {
+      keys.add((element.widget.key! as ValueKey<String>).value);
+    }
+    return '${keys.length}|${keys.join(',')}';
+  }
+
   /// Runs one step of the goal and keeps its screenshot.
   ///
   /// [what] is the step in a person's words, straight from the goals file; it is
@@ -193,13 +220,50 @@ class Walk {
   }) async {
     _step += 1;
     final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
+    // Printed before the step runs: when a failure reaches the test framework
+    // instead of the step, the log keeps only "it could not report the error" and
+    // the step that died is lost (G-ADMIN-02, runs 48059954043 and 48074217580).
+    // The last line of this shape names it.
+    debugPrint('== $goalId step $_step ($what) starting');
+    final screenBefore = _screenFingerprint(tester);
     try {
       await body();
-    } catch (error) {
-      await _shoot(tester, '$name-failed', settle: settle);
+    } catch (error, stack) {
+      // Printed as well as thrown: when the binding reports a pending error of
+      // its own, the thrown reason is not what reaches walk.log, and the step
+      // that stopped the walk has to be readable there. The stack goes with it:
+      // "Bad state: No element" reads the same whether a field was missing or a
+      // list was empty, and without the stack the log does not say which line
+      // threw.
+      debugPrint('$goalId step $_step ($what) FAILED: $error');
+      debugPrint('$goalId step $_step ($what) failed at:\n$stack');
+      try {
+        await _shoot(tester, '$name-failed', settle: settle);
+      } catch (_) {
+        // The step's own reason is what the log needs.
+      }
       fail('$goalId step $_step ($what) failed: $error');
     }
-    await _shoot(tester, name, settle: settle);
+    // A step that left the screen alone carries -still in its name, and only
+    // such a picture may repeat the one before it. Any other step whose picture
+    // repeats its predecessor's is red in the harness: the shot is then the
+    // frame from before the step ran.
+    final still = _screenFingerprint(tester) == screenBefore;
+    try {
+      await _shoot(tester, still ? '$name-still' : name, settle: settle);
+    } catch (error) {
+      // A picture that throws used to escape the step and reach the test
+      // framework, which kept only "it could not report the error". The picture
+      // is half the evidence, so losing it fails the step by name instead.
+      debugPrint(
+        '$goalId step $_step ($what) FAILED: its screenshot could not be '
+        'taken: $error',
+      );
+      fail(
+        '$goalId step $_step ($what) failed: its screenshot could not be '
+        'taken: $error',
+      );
+    }
   }
 
   /// Keeps the step's picture.
@@ -215,8 +279,12 @@ class Walk {
     bool settle = true,
   }) async {
     if (settle) {
+      // Two real waits: the frame that has to land is often a round trip's
+      // worth of work after the step's last assertion.
       await tester.pump(const Duration(milliseconds: 120));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 120));
     } else {
       await tester.pump();
@@ -240,16 +308,68 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 const String slotMenuPrefix = 'schedule.slotMenu.';
+const String slotCardPrefix = 'schedule.slotCard.';
 
 /// The ids of the slot cards the board has built, in board order.
-List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotMenuPrefix)
+///
+/// Counts the cards, not their menus. A finished slot has no actions, so its
+/// card carries no menu, and counting menus called a board full of finished
+/// slots empty (run 48091770032, G-ADMIN-02: seven cards on screen, zero
+/// menus, so the walk said the board had no slot card at all).
+List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotCardPrefix)
     .evaluate()
     .map(
       (e) => (e.widget.key! as ValueKey<String>).value.substring(
-        slotMenuPrefix.length,
+        slotCardPrefix.length,
       ),
     )
     .toList();
+
+/// Opens a slot's action menu, and does not give up when the board reloads
+/// underneath the tap.
+///
+/// The board fetches its day again after every action, and the reload replaces
+/// the cards. A menu finder that matched a moment earlier is empty when the
+/// reload lands, and the tap then throws "Found 0 widgets": G-ADMIN-07 step 3 on
+/// run 48105995677, where the reopen PUT returned 200, the reload arrived while
+/// the walk was reaching for the menu, and the walk failed on a tap it had
+/// already found once. So the menu is tapped only while it is on screen, and
+/// the tap is repeated if a reload takes the card away, until the menu's own
+/// items are there.
+Future<void> openSlotMenu(WidgetTester tester, String slotId) async {
+  final menu = find.byKey(ScheduleKeys.slotMenu(slotId));
+  final items = byKeyPrefix('schedule.slotMenuItem.$slotId.');
+  for (var attempt = 0; attempt < 5; attempt++) {
+    final there = await pumpUntil(
+      tester,
+      () => menu.evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 25),
+    );
+    if (!there) {
+      fail(
+        'slot $slotId carries no action menu on the board. The board either '
+        'dropped the card or the slot offers no actions at all.',
+      );
+    }
+    await tester.ensureVisible(menu);
+    await settle(tester);
+    if (menu.evaluate().isEmpty) continue;
+    try {
+      await tester.tap(menu);
+    } catch (_) {
+      // A reload replaced the card between the check and the tap: look again.
+      continue;
+    }
+    await settle(tester);
+    final opened = await pumpUntil(
+      tester,
+      () => items.evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 10),
+    );
+    if (opened) return;
+  }
+  fail('the action menu on slot $slotId never opened');
+}
 
 /// Opens a slot's action menu and taps one item, and returns the slot id.
 ///
@@ -267,10 +387,7 @@ Future<String> tapSlotAction(
   for (final id in ids) {
     final menu = find.byKey(ScheduleKeys.slotMenu(id));
     if (menu.evaluate().isEmpty) continue;
-    await tester.ensureVisible(menu);
-    await settle(tester);
-    await tester.tap(menu);
-    await settle(tester);
+    await openSlotMenu(tester, id);
     final item = find.byKey(ScheduleKeys.slotMenuItem(id, action));
     if (item.evaluate().isNotEmpty) {
       await tester.tap(item);
@@ -472,7 +589,12 @@ Future<String> createSlot(
   );
   expect(appeared, isTrue, reason: 'the board never showed the new slot card');
   await settle(tester);
-  return builtSlotIds(tester).firstWhere((id) => !before.contains(id));
+  final created = builtSlotIds(tester).firstWhere((id) => !before.contains(id));
+  // Recorded in the walk log so the harness can delete the slot even when the
+  // walk fails before its own cleanup step: a failed walk used to leave its slot
+  // on staging, and those orphans narrow the days the walks can use.
+  debugPrint('== harness: created slot $created');
+  return created;
 }
 
 /// Deletes a slot the walk itself created: edit, Delete, confirm.
