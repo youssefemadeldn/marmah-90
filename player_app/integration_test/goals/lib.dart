@@ -624,6 +624,26 @@ class Walk {
 
   int _step = 0;
 
+  /// A cheap fingerprint of the screen the walk is looking at: every
+  /// `ValueKey<String>` in the tree, in order. Two reads of it are equal when the
+  /// step between them did not move the screen: no navigation, no list change,
+  /// no dialog.
+  ///
+  /// This is what decides whether a step may keep the same picture as the one
+  /// before it. The walk never declares it, because a declaration is only as
+  /// good as the next edit: a step whose body changes the tree loses the
+  /// exemption by itself (run 48081713048 had a green whose pictures were
+  /// identical across a change the step claimed to prove).
+  String _screenFingerprint(WidgetTester tester) {
+    final keys = <String>[];
+    for (final element in find
+        .byWidgetPredicate((widget) => widget.key is ValueKey<String>)
+        .evaluate()) {
+      keys.add((element.widget.key! as ValueKey<String>).value);
+    }
+    return '${keys.length}|${keys.join(',')}';
+  }
+
   /// Runs one step of the goal and keeps its screenshot.
   ///
   /// [what] is the step in a person's words, straight from the goals file; it is
@@ -653,6 +673,7 @@ class Walk {
     // the step that died is lost (G-ADMIN-02, runs 48059954043 and 48074217580).
     // The last line of this shape names it.
     debugPrint('== $goalId step $_step ($what) starting');
+    final screenBefore = _screenFingerprint(tester);
     try {
       await body();
     } catch (error) {
@@ -676,8 +697,15 @@ class Walk {
       // 48081713048: G-PLAYER-01 finished its steps and left no picture at
       // all). The picture is half the evidence, so losing it fails the step
       // by name instead.
+      //
+      // A step that left the screen alone carries -still in its name, and only
+      // such a picture may repeat the one before it: a read-only step's picture
+      // is the same as the step that opened the screen, and that sameness is the
+      // proof. Any other step whose picture repeats its predecessor's is red in
+      // the harness, because then the shot is the frame from before the step ran.
+      final still = _screenFingerprint(tester) == screenBefore;
       try {
-        await _shoot(tester, name, settle: settle);
+        await _shoot(tester, still ? '$name-still' : name, settle: settle);
       } catch (error) {
         debugPrint(
           '$goalId step $_step ($what) FAILED: its screenshot could not be '
@@ -708,8 +736,14 @@ class Walk {
     bool settle = true,
   }) async {
     if (settle) {
+      // Two real waits, not one: the frame that has to land here is often a
+      // round trip's worth of work after the step's last assertion (G-PLAYER-18
+      // returned to Profile, asserted the switch off, and its picture was the
+      // screen from before the reload).
       await tester.pump(const Duration(milliseconds: 120));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 120));
     } else {
       await tester.pump();
