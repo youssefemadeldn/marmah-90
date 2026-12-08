@@ -62,6 +62,10 @@ public class BookingWithSpecs : BaseSpecification<Booking>
         => new(x => x.Status == BookingStatus.Confirmed && x.ReminderSentAt == null && x.UserId != null
                     && x.Slot.StartsAt > nowUtc && x.Slot.StartsAt <= horizonUtc, includeUser: true);
 
+    // Every booking of one player, for account deletion: the user foreign key is
+    // SetNull, so a booking left behind would keep the player's name and phone.
+    public static BookingWithSpecs AllOfUser(Guid userId) => new(x => x.UserId == userId);
+
     // Player limit checks.
     public static BookingWithSpecs ActiveHoldsOf(Guid userId, DateTime nowUtc)
         => new(x => x.UserId == userId && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc);

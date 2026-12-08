@@ -49,6 +49,17 @@ class ProfileCubit extends Cubit<ProfileState> {
     await _repository.update(fullName: p.fullName, phone: p.phone, nickname: p.nickname, language: language);
   }
 
+  /// Deletes the account. On success the session is gone, so the screen signs out.
+  Future<void> deleteAccount() async {
+    final current = state.profile;
+    emit(ProfileState(status: ProfileStatus.saving, profile: current));
+    final result = await _repository.deleteAccount();
+    result.fold(
+      (f) => emit(ProfileState(status: ProfileStatus.loaded, profile: current, message: core.failureToMessage(f))),
+      (_) => emit(const ProfileState(status: ProfileStatus.loggedOut)),
+    );
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     emit(const ProfileState(status: ProfileStatus.loggedOut));

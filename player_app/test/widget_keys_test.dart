@@ -255,6 +255,9 @@ class _FakeProfile implements ProfileRepository {
 
   @override
   Future<void> logout() async {}
+
+  @override
+  Future<Either<Failure, bool>> deleteAccount() async => const Right(true);
 }
 
 class _FakeNotifications extends NotificationsRepository {
@@ -465,7 +468,10 @@ void main() {
   });
 
   testWidgets('profile screen', (tester) async {
-    _sizeUp(tester);
+    // Tall enough for the whole list: the account deletion row sits at the bottom, and a
+    // ListView only builds what fits, so a short surface would hide a missing key instead
+    // of failing on it.
+    _sizeUp(tester, height: 1600);
     final storage = _FakeStorage();
     getIt.registerSingleton<AnalyticsConsentCubit>(AnalyticsConsentCubit(MonitoringService(storage)));
     getIt.registerSingleton<LocaleCubit>(LocaleCubit(storage));

@@ -63,6 +63,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (ok) await cubit.logout();
   }
 
+  /// Deletes the account. The confirmation names what goes, because the row is the last
+  /// thing on the screen and it cannot be undone.
+  Future<void> _deleteAccount() async {
+    final l10n = context.l10n;
+    final cubit = context.read<ProfileCubit>();
+    final ok = await getIt<DialogHelper>().showConfirmDialog(
+      title: l10n.deleteAccountConfirmTitle,
+      message: l10n.deleteAccountConfirmMessage,
+      confirmLabel: l10n.deleteAccountConfirmAction,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+    );
+    if (ok) await cubit.deleteAccount();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -192,6 +207,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               onPressed: _logout,
                               icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                               label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
+                            ),
+                            SizedBox(height: AppSpacing.v16),
+                            Card(
+                              child: ListTile(
+                                key: ProfileKeys.deleteAccountTile,
+                                leading: const Icon(LucideIcons.trash2, color: AppColors.error),
+                                title: Text(l10n.deleteAccountTitle, style: AppTextStyles.bodyLarge.copyWith(color: AppColors.error)),
+                                subtitle: Text(l10n.deleteAccountSubtitle, style: AppTextStyles.bodyMedium),
+                                trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                                onTap: _deleteAccount,
+                              ),
                             ),
                           ],
                         ),
