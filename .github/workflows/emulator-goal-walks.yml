@@ -116,6 +116,18 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Seed the state G-PLAYER-14 needs
+        # A booking can only be made on a slot that is still ahead, so the past
+        # state this goal reads is seeded here, over the API, before the walks
+        # start. The script makes the bookings while their slots are in the
+        # future and then moves those slots into the past through the admin API.
+        # Nothing is deleted and no credential is printed.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-goal-state.sh
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -145,6 +157,7 @@ jobs:
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 com.marmah90.player.staging
       - name: Check monitoring and push initialised
         if: always()
         run: |
