@@ -349,6 +349,15 @@ jobs:
             exit 1
           fi
           echo "no 'Firebase not configured' lines in the device logs"
+          # Record why a push walk found no notification when the reason is the
+          # device rather than the app. Run 48105995677: Play services could not
+          # authenticate, the SDK never got a token, and the server had nowhere to
+          # send. That is an environment result and the history has to show it as
+          # one, not as an unexplained gap. It does not change the verdict: the
+          # walk job has already failed on its own count.
+          if grep -H "AUTHENTICATION_FAILED" $logs; then
+            echo "::warning::the device could not get a Firebase token (the line above says why), so a push walk that found no notification is an environment result, not an app result"
+          fi
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
