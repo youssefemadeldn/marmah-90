@@ -277,7 +277,12 @@ fi
 # A test-level error in the log is red whatever flutter drive exited with.
 # G-PLAYER-14 on run 48081713048 logged the framework's own complaint and
 # exited 0, so the harness counted a walk green that had an error inside it.
-if [ -f "$EVIDENCE_DIR/walk.log" ]; then
+#
+# Not on a lost emulator, though: a walk whose device went away is a device
+# failure (status 2), and run-walks.sh stops the run on that instead of walking
+# the rest against a dead device. Reading the driver's own complaint as a step
+# failure would turn one lost emulator into a run full of red walks.
+if [ "$DRIVE_STATUS" != "2" ] && [ -f "$EVIDENCE_DIR/walk.log" ]; then
   TEST_ERROR=$(grep -nE '\[E\][[:space:]]*$|_pendingExceptionDetails != null|A test overrode FlutterError\.onError' "$EVIDENCE_DIR/walk.log" | head -3 || true)
   if [ -n "$TEST_ERROR" ]; then
     echo "== $RUN_NAME: the walk log carries a test-level error, so this walk is red even though flutter drive exited $DRIVE_STATUS:" >&2
