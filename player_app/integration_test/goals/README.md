@@ -40,6 +40,10 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
 | `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
+| `g_player_06_test.dart` (G-PLAYER-06) | the staging player account | one refresh token for that account |
+| `g_player_18_test.dart` (G-PLAYER-18) | the staging player account | one refresh token; leaves the analytics choice as it found it (on) |
+| `g_player_19_test.dart` (G-PLAYER-19) | the staging player account | one refresh token for that account |
+| `g_player_24_test.dart` (G-PLAYER-24) | the staging player account | one refresh token, then signs out: it ends signed out |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.

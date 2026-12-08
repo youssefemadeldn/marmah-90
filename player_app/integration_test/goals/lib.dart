@@ -14,12 +14,13 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Key;
+import 'package:flutter/widgets.dart' show Key, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/constants/api_constants.dart';
+import 'package:player_app/core/keys.dart';
 import 'package:player_app/core/monitoring/monitoring_service.dart'
     show kAnalyticsConsentKey;
 import 'package:player_app/main.dart' as app;
@@ -154,6 +155,91 @@ Future<void> goBack(WidgetTester tester) async {
     return;
   }
   await tester.binding.handlePopRoute();
+  await tester.pump();
+}
+
+
+/// Finds every widget whose key starts with [prefix].
+///
+/// Some keys carry an id the walk cannot know before it has read the board:
+/// `home.dayTab.<yyyy-MM-dd>`, `home.slotCard.<slot id>`,
+/// `myBookings.card.<booking id>`, `notifications.tile.<notification id>`.
+/// A walk reaches those cards by their prefix and then reads the id off the
+/// widget it found. It never falls back to visible text, which changes with the
+/// language and the copy.
+Finder byKeyPrefix(String prefix) => find.byWidgetPredicate(
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith(prefix),
+);
+
+/// The key a widget carries, as text, for failure messages and for the id a
+/// per-item key holds.
+String keyText(WidgetTester tester, Finder finder) =>
+    (tester.widget(finder).key! as ValueKey<String>).value;
+
+/// Signs the staging player account in and waits for the shell.
+///
+/// Every goal that starts signed in does this the same way, so it lives here
+/// once: type the email and password CI hands in, tap "Sign in", wait for the
+/// bottom navigation shell. A refusal from staging fails the walk and says what
+/// it waited for; nothing is skipped and nothing is retried into a pass.
+Future<void> signInPlayer(
+  WidgetTester tester, {
+  required String email,
+  required String password,
+}) async {
+  final arrived = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(
+    arrived,
+    isTrue,
+    reason: 'the sign-in screen never came up (waited 30s for '
+        '${LoginKeys.emailField})',
+  );
+  await tester.enterText(find.byKey(LoginKeys.emailField), email);
+  await tester.enterText(find.byKey(LoginKeys.passwordField), password);
+  await tester.pump();
+  await tester.tap(find.byKey(LoginKeys.signInButton));
+  final signedIn = await pumpUntil(
+    tester,
+    () => onScreen(ShellKeys.navBar),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    signedIn,
+    isTrue,
+    reason: 'the app never signed in (waited 45s for ${ShellKeys.navBar}); the '
+        'staging API refused the account or the sign-in did not complete',
+  );
+}
+
+/// Opens the Profile tab and waits for its rows.
+Future<void> openProfile(WidgetTester tester) async {
+  await tester.tap(find.byKey(ShellKeys.profileTab));
+  final profile = await pumpUntil(
+    tester,
+    () => onScreen(ProfileKeys.notificationsTile),
+  );
+  expect(
+    profile,
+    isTrue,
+    reason: 'the Profile tab never showed its rows (waited 30s for '
+        '${ProfileKeys.notificationsTile})',
+  );
+}
+
+
+/// Taps a control that may sit below the fold.
+///
+/// A tap on a control the list has not built, or that sits off screen, does
+/// nothing at all, and the walk then waits for a screen that never comes (run
+/// 48010604397: G-PLAYER-24's log out button was below the fold on Profile, the
+/// tap never reached it, and the confirmation the goal expects never appeared).
+/// This scrolls the control into view first, then taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(finder);
   await tester.pump();
 }
 
