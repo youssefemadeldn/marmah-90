@@ -41,6 +41,9 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/walk-list.sh'
+      - 'scripts/build-walk-apks.sh'
+      - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
@@ -50,6 +53,9 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/walk-list.sh'
+      - 'scripts/build-walk-apks.sh'
+      - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
@@ -143,16 +149,21 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
-      - name: Warm the Gradle build before the emulator boots
-        # The one build that can need the network is done here, before an emulator
-        # is up: a 429 then costs a build step, not an emulator boot and a job.
-        # The walks build the same project again from a warm cache.
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
         env:
           MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-staging-apk.sh player_app integration_test/harness_smoke_test.dart
+        run: bash scripts/build-walk-apks.sh player
       - name: Seed the state G-PLAYER-14 needs
         # A booking can only be made on a slot that is still ahead, so the past
         # state this goal reads is seeded here, over the API, before the walks
@@ -184,21 +195,7 @@ jobs:
           # The emulator action runs each line of `script` as its own shell
           # command, so every walk is one line and a failed line stops the rest.
           script: |
-            bash scripts/emulator-walk.sh player_app integration_test/harness_smoke_test.dart player-smoke com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_31_test.dart player-G-PLAYER-31 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_03_test.dart player-G-PLAYER-03 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_21_test.dart player-G-PLAYER-21 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_06_test.dart player-G-PLAYER-06 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_07_test.dart player-G-PLAYER-07 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_15_test.dart player-G-PLAYER-15 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_12_test.dart player-G-PLAYER-12 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 com.marmah90.player.staging
-            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 com.marmah90.player.staging
+            bash scripts/run-walks.sh player
       - name: Check monitoring and push initialised
         if: always()
         run: |
@@ -220,7 +217,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-player-${{ github.run_id }}-${{ github.run_attempt }}
-          path: player_app/build/emulator-evidence/
+          path: |
+            player_app/build/emulator-evidence/
+            build/walk-apks/runner-player.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -278,21 +277,30 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
-      - name: Warm the Gradle build before the emulator boots
-        # The one build that can need the network is done here, before an emulator
-        # is up: a 429 then costs a build step, not an emulator boot and a job.
-        # The walks build the same project again from a warm cache.
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
         env:
           MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-staging-apk.sh player_app integration_test/harness_smoke_test.dart
+        run: bash scripts/build-walk-apks.sh player-push
       - name: "Emulator: the push goal"
         uses: reactivecircus/android-emulator-runner@v2
         env:
           MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          # The push walk's two settings: the harness grants the permission with
+          # adb and reads the device's own notification list.
+          GRANT_NOTIFICATIONS: '1'
+          CHECK_NOTIFICATION_TEXT: If you can read this
         with:
           api-level: 35
           target: google_apis_playstore
@@ -303,7 +311,7 @@ jobs:
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
           script: |
-            GRANT_NOTIFICATIONS=1 CHECK_NOTIFICATION_TEXT='If you can read this' bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_20_test.dart player-G-PLAYER-20 com.marmah90.player.staging
+            bash scripts/run-walks.sh player-push
       - name: Check monitoring and push initialised
         if: always()
         run: |
@@ -377,16 +385,21 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh admin_app staging com.marmah90.admin.staging
-      - name: Warm the Gradle build before the emulator boots
-        # The one build that can need the network is done here, before an emulator
-        # is up: a 429 then costs a build step, not an emulator boot and a job.
-        # The walks build the same project again from a warm cache.
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
         env:
           MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-staging-apk.sh admin_app integration_test/harness_smoke_test.dart
+        run: bash scripts/build-walk-apks.sh admin
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -406,15 +419,7 @@ jobs:
           # The emulator action runs each line of `script` as its own shell
           # command, so every walk is one line and a failed line stops the rest.
           script: |
-            bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_01_test.dart admin-G-ADMIN-01 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_02_test.dart admin-G-ADMIN-02 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_05_test.dart admin-G-ADMIN-05 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_06_test.dart admin-G-ADMIN-06 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_07_test.dart admin-G-ADMIN-07 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_09_test.dart admin-G-ADMIN-09 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_10_test.dart admin-G-ADMIN-10 com.marmah90.admin.staging
-            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 com.marmah90.admin.staging
+            bash scripts/run-walks.sh admin
       - name: Check monitoring initialised
         if: always()
         run: |
@@ -434,6 +439,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: emulator-admin-${{ github.run_id }}-${{ github.run_attempt }}
-          path: admin_app/build/emulator-evidence/
+          path: |
+            admin_app/build/emulator-evidence/
+            build/walk-apks/runner-admin.log
           if-no-files-found: warn
           retention-days: 14

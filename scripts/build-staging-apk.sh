@@ -51,6 +51,11 @@ while : ; do
 
   if [ "$status" = "0" ]; then
     echo "== build: done on attempt $attempt"
+    if [ -n "${APK_OUT:-}" ]; then
+      # One APK per walk, kept where the emulator step can install it later.
+      cp "build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk" "$APK_OUT"
+      echo "== build: $APK_OUT"
+    fi
     exit 0
   fi
 

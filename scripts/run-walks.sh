@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Walks one role's goals on the emulator that is already up, installing an APK
+# that was built before the emulator booted.
+#
+# One list (scripts/walk-list.sh) feeds both this and scripts/build-walk-apks.sh,
+# so the build step and the walk step cannot drift apart. A failed walk stops the
+# ones after it, which is why the sign-out walk is last.
+#
+# While it runs it samples the box: the host's load average and CPU line, its
+# memory, and the guest's own CPU, every few seconds, into
+# build/walk-apks/runner-<role>.log. That log is what says whether the runner was
+# saturated while a walk was on screen, instead of leaving it to be guessed from
+# an ANR dialog in a recording.
+#
+# Usage:
+#   scripts/run-walks.sh player
+#   scripts/run-walks.sh admin
+#
+# The emulator step calls this, and it passes each walk its APK through
+# PREBUILT_APK, so scripts/emulator-walk.sh builds nothing.
+
+set -euo pipefail
+
+ROLE="${1:?role: player, player-push or admin}"
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+APK_DIR="${APK_DIR:-$PWD/build/walk-apks}"
+SAMPLE_LOG="${SAMPLE_LOG:-$APK_DIR/runner-$ROLE.log}"
+DEVICE="${DEVICE:-emulator-5554}"
+
+mkdir -p "$APK_DIR"
+
+sample() {
+  local stamp
+  while : ; do
+    stamp=$(date -u +%H:%M:%S)
+    {
+      printf '%s host %s\n' "$stamp" "$(uptime | sed 's/^ *//')"
+      printf '%s cpu  %s\n' "$stamp" "$(top -bn1 | grep -m1 '%Cpu' | sed 's/^ *//')"
+      printf '%s mem  %s\n' "$stamp" "$(free -m | awk '/^Mem:/{printf "used %sMB of %sMB, available %sMB", $3, $2, $7}')"
+    } >>"$SAMPLE_LOG" 2>&1
+    sleep 5
+  done
+}
+
+sampler_pid=''
+cleanup() {
+  if [ -n "$sampler_pid" ]; then kill "$sampler_pid" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+
+: >"$SAMPLE_LOG"
+sample &
+sampler_pid=$!
+
+LIST=$(mktemp)
+bash "$REPO_ROOT/scripts/walk-list.sh" "$ROLE" >"$LIST"
+
+while read -r app target run package_id; do
+  [ -n "$app" ] || continue
+  apk="$APK_DIR/$run.apk"
+  if [ ! -s "$apk" ]; then
+    echo "== walks: $run has no prebuilt APK at $apk, so it cannot run" >&2
+    exit 1
+  fi
+  echo "== walks: $run"
+  # The guest's own CPU, next to the host's: if the host is fine and the guest is
+  # not, the problem is inside the emulator, not on the box.
+  adb -s "$DEVICE" shell dumpsys cpuinfo 2>/dev/null | head -4 \
+    | sed "s/^/== walks: guest cpu before $run: /" >>"$SAMPLE_LOG" || true
+  PREBUILT_APK="$apk" \
+    bash "$REPO_ROOT/scripts/emulator-walk.sh" "$app" "$target" "$run" "$package_id" || {
+      echo "== walks: $run failed, so the walks after it did not run" >&2
+      exit 1
+    }
+done <"$LIST"
+rm -f "$LIST"
+
+echo "== walks: every $ROLE walk passed"

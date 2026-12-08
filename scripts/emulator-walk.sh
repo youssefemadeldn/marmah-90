@@ -54,6 +54,13 @@ DEVICE="${DEVICE:-emulator-5554}"
 DRIVE_TIMEOUT_SECONDS="${DRIVE_TIMEOUT_SECONDS:-480}"
 APK_PATH="build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk"
 
+# A walk can be handed the APK it should install instead of building one. The
+# emulator step does that now: scripts/build-walk-apks.sh builds every walk's APK
+# before the emulator boots, because a Gradle build and a software-rendered
+# emulator on the same four cores starved the guest badly enough for the launcher
+# to raise "Pixel Launcher isn't responding" between two walks.
+PREBUILT_APK="${PREBUILT_APK:-}"
+
 # --- staging guard: fail loudly rather than walk production -------------------
 if [ "$ENVIRONMENT" != "staging" ]; then
   echo "REFUSING TO RUN: ENVIRONMENT is '$ENVIRONMENT'; the walks run on staging only." >&2
@@ -81,11 +88,20 @@ EVIDENCE_DIR="build/emulator-evidence/$RUN_NAME"
 rm -rf "$EVIDENCE_DIR"
 mkdir -p "$EVIDENCE_DIR/screenshots"
 
-# The build lives in its own script so that a Maven Central 429 is retried with a
-# wait instead of costing the whole job; see scripts/build-staging-apk.sh.
-echo "== $RUN_NAME: building the staging test build for $TARGET"
-BUILD_LOG="$EVIDENCE_DIR/build.log" \
-  bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$REPO_ROOT/$APP_DIR" "$TARGET"
+if [ -n "$PREBUILT_APK" ]; then
+  [ -s "$PREBUILT_APK" ] || {
+    echo "== $RUN_NAME: the APK it was handed is not there: $PREBUILT_APK" >&2
+    exit 1
+  }
+  APK_PATH="$PREBUILT_APK"
+  echo "== $RUN_NAME: using the APK built before the emulator booted ($APK_PATH)"
+else
+  # The build lives in its own script so that a Maven Central 429 is retried with
+  # a wait instead of costing the whole job; see scripts/build-staging-apk.sh.
+  echo "== $RUN_NAME: building the staging test build for $TARGET"
+  BUILD_LOG="$EVIDENCE_DIR/build.log" \
+    bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$REPO_ROOT/$APP_DIR" "$TARGET"
+fi
 
 echo "== $RUN_NAME: fresh install, so the walk starts with no stored session"
 adb -s "$DEVICE" uninstall "$PACKAGE_ID" >/dev/null 2>&1 || true
