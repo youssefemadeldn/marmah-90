@@ -304,13 +304,19 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 const String slotMenuPrefix = 'schedule.slotMenu.';
+const String slotCardPrefix = 'schedule.slotCard.';
 
 /// The ids of the slot cards the board has built, in board order.
-List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotMenuPrefix)
+///
+/// Counts the cards, not their menus. A finished slot has no actions, so its
+/// card carries no menu, and counting menus called a board full of finished
+/// slots empty (run 48091770032, G-ADMIN-02: seven cards on screen, zero
+/// menus, so the walk said the board had no slot card at all).
+List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotCardPrefix)
     .evaluate()
     .map(
       (e) => (e.widget.key! as ValueKey<String>).value.substring(
-        slotMenuPrefix.length,
+        slotCardPrefix.length,
       ),
     )
     .toList();

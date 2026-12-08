@@ -55,6 +55,14 @@ class ScheduleKeys {
   static ValueKey<String> dayTab(DateTime date) =>
       ValueKey('schedule.dayTab.${isoDate(date)}');
 
+  /// The card itself: `schedule.slotCard.<slot id>`.
+  ///
+  /// Separate from the menu on purpose. A finished slot has no actions, so its
+  /// card carries no menu; a walk that counted menus called a board full of
+  /// finished slots empty (run 48091770032, G-ADMIN-02).
+  static ValueKey<String> slotCard(String slotId) =>
+      ValueKey('schedule.slotCard.$slotId');
+
   /// The per-slot action menu: `schedule.slotMenu.<slot id>`.
   static ValueKey<String> slotMenu(String slotId) =>
       ValueKey('schedule.slotMenu.$slotId');

@@ -49,6 +49,7 @@ class ScheduleSlotCard extends StatelessWidget {
     final booking = slot.booking;
     final actions = _actions;
     return Card(
+      key: ScheduleKeys.slotCard(slot.id),
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: AppSpacing.s16, end: AppSpacing.s8, top: AppSpacing.v12, bottom: AppSpacing.v12),
         child: Row(
