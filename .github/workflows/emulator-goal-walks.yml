@@ -152,6 +152,22 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Seed the state G-PLAYER-14 needs
+        # This runs before the build, not after: the seed puts the account it
+        # makes into $GITHUB_ENV, and the build is what carries that account
+        # into the walk as a dart define. Building first left G-PLAYER-14
+        # refusing to walk with SEEDED_PLAYER_EMAIL empty (run 48074217580).
+        # A booking can only be made on a slot that is still ahead, so the past
+        # state this goal reads is seeded here, over the API, before the walks
+        # start. The script makes the bookings while their slots are in the
+        # future and then moves those slots into the past through the admin API.
+        # Nothing is deleted and no credential is printed.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-goal-state.sh
       - name: Build every walk's APK before the emulator boots
         # Every build happens here, with no emulator running. A walk used to
         # build its own APK with the emulator already up, and on this runner's
@@ -167,18 +183,6 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         run: bash scripts/build-walk-apks.sh player
-      - name: Seed the state G-PLAYER-14 needs
-        # A booking can only be made on a slot that is still ahead, so the past
-        # state this goal reads is seeded here, over the API, before the walks
-        # start. The script makes the bookings while their slots are in the
-        # future and then moves those slots into the past through the admin API.
-        # Nothing is deleted and no credential is printed.
-        env:
-          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
-          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
-          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
-          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/seed-goal-state.sh
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -195,8 +199,8 @@ jobs:
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
-          # scripts/run-walks.sh walks the role's list in order and stops at the
-          # first walk that fails, so the sign-out walk is last.
+          # scripts/run-walks.sh walks the role's whole list and fails the job at
+          # the end if any walk failed, so one red walk no longer hides the rest.
           script: |
             bash scripts/run-walks.sh player
       - name: Check monitoring and push initialised
