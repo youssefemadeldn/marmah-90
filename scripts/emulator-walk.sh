@@ -239,7 +239,16 @@ if [ -n "${CHECK_NOTIFICATION_TEXT:-}" ]; then
   fi
 fi
 
+SHOTS=$(ls -1 "$EVIDENCE_DIR/screenshots" 2>/dev/null | wc -l)
+# Every step of every walk keeps a picture, so a walk that reports success and
+# left none did not do what its log says: the screenshots are the evidence, and a
+# green with no evidence is the same kind of green as a loop that walked one walk.
+if [ "$DRIVE_STATUS" = "0" ] && [ "$SHOTS" -eq 0 ]; then
+  echo "== $RUN_NAME: the walk reported success but left no screenshot, so there is nothing showing it ran" >&2
+  DRIVE_STATUS=1
+fi
+
 echo "== $RUN_NAME: evidence in $APP_DIR/$EVIDENCE_DIR"
 ls -1 "$EVIDENCE_DIR" || true
-echo "== $RUN_NAME: screenshots: $(ls -1 "$EVIDENCE_DIR/screenshots" 2>/dev/null | wc -l), flutter drive exit $DRIVE_STATUS"
+echo "== $RUN_NAME: screenshots: $SHOTS, flutter drive exit $DRIVE_STATUS"
 exit "$DRIVE_STATUS"
