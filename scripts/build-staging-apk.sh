@@ -45,6 +45,8 @@ while : ; do
     --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \
     --dart-define=ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}" \
     --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}" \
+    --dart-define=SEEDED_PLAYER_EMAIL="${MARMAH_SEEDED_PLAYER_EMAIL:-}" \
+    --dart-define=SEEDED_PLAYER_PASSWORD="${MARMAH_SEEDED_PLAYER_PASSWORD:-}" \
     2>&1 | tee "$LOG" || status=$?
 
   if [ "$status" = "0" ]; then
