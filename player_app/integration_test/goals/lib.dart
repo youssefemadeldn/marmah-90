@@ -268,19 +268,37 @@ Future<void> dismissKeyboard(WidgetTester tester) async {
 /// there to type into. Scroll the field into view first.
 Future<void> enterWalkText(WidgetTester tester, Key key, String text) async {
   final field = find.byKey(key);
-  if (field.evaluate().isEmpty) {
-    await tester.scrollUntilVisible(
-      field,
-      120,
-      scrollable: find.byType(Scrollable).first,
-      maxScrolls: 40,
-    );
-    await tester.pump();
+  for (var attempt = 0; attempt < 5; attempt++) {
+    // The keyboard covers the lower half of the form, and scrolling a field up
+    // while it is up can leave the field outside the list's cache extent, which
+    // disposes it again. Put the keyboard down, then bring the field up.
+    await dismissKeyboard(tester);
+    if (field.evaluate().isEmpty) {
+      try {
+        await tester.scrollUntilVisible(
+          field,
+          120,
+          scrollable: find.byType(Scrollable).first,
+          maxScrolls: 40,
+        );
+      } catch (_) {
+        // Nothing to scroll yet; the check below decides whether to give up.
+      }
+      await tester.pump();
+    }
+    if (field.evaluate().isEmpty) continue;
+    await tester.ensureVisible(field);
+    await tester.pump(const Duration(milliseconds: 200));
+    if (field.evaluate().isEmpty) continue;
+    try {
+      await tester.enterText(field, text);
+      await tester.pump();
+      return;
+    } catch (_) {
+      // The list rebuilt between the check and the keyboard: look again.
+    }
   }
-  await tester.ensureVisible(field);
-  await tester.pump();
-  await tester.enterText(field, text);
-  await tester.pump();
+  fail('could not type into $key: the field kept leaving the register form');
 }
 
 /// Registers an account for this walk through the app's own registration screen,
