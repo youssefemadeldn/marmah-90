@@ -12,8 +12,9 @@
 // against it and never edits it.
 
 import 'dart:io' show Platform;
+import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show FlutterError, debugPrint;
 import 'package:flutter/widgets.dart' show Key, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -135,7 +136,19 @@ Future<void> launchApp({
   if (answerPushPrompt) {
     await storage.write(key: kPushPromptedKey, value: '1');
   }
+  // main() installs Crashlytics as FlutterError.onError and as the platform
+  // dispatcher's error handler. Under the integration_test binding that takes
+  // every error away from the test: a failing step's reason never reaches
+  // walk.log, the framework can only complain that it could not report the
+  // error, and the walk then sits until the driver bound (run 48081713048,
+  // admin-G-ADMIN-02 and player-G-PLAYER-33). The walk keeps the binding's own
+  // handlers, so a failure is reported where the run is read. The app is
+  // unchanged; the harness is the only thing that stops overriding.
+  final bindingOnError = FlutterError.onError;
+  final bindingOnPlatformError = PlatformDispatcher.instance.onError;
   await app.main();
+  FlutterError.onError = bindingOnError;
+  PlatformDispatcher.instance.onError = bindingOnPlatformError;
 }
 
 /// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
@@ -647,10 +660,35 @@ class Walk {
       // its own, the thrown reason is not what reaches walk.log, and the step
       // that stopped the walk has to be readable there.
       debugPrint('$goalId step $_step ($what) FAILED: $error');
-      if (shoot) await _shoot(tester, '$name-failed', settle: settle);
+      if (shoot) {
+        try {
+          await _shoot(tester, '$name-failed', settle: settle);
+        } catch (_) {
+          // The step's own reason is what the log needs; a picture that cannot
+          // be read must not replace it.
+        }
+      }
       fail('$goalId step $_step ($what) failed: $error');
     }
-    if (shoot) await _shoot(tester, name, settle: settle);
+    if (shoot) {
+      // A picture that throws used to escape the step and reach the test
+      // framework, which kept only "it could not report the error" (run
+      // 48081713048: G-PLAYER-01 finished its steps and left no picture at
+      // all). The picture is half the evidence, so losing it fails the step
+      // by name instead.
+      try {
+        await _shoot(tester, name, settle: settle);
+      } catch (error) {
+        debugPrint(
+          '$goalId step $_step ($what) FAILED: its screenshot could not be '
+          'taken: $error',
+        );
+        fail(
+          '$goalId step $_step ($what) failed: its screenshot could not be '
+          'taken: $error',
+        );
+      }
+    }
   }
 
   /// Keeps the step's picture.

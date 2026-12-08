@@ -9,6 +9,8 @@
 // One difference: the admin app has no analytics consent gate, so `launchApp`
 // has nothing to pre-seed and simply starts the app.
 
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:admin_app/core/constants/api_constants.dart';
 import 'package:admin_app/core/helpers/format_helper.dart';
 import 'package:admin_app/core/keys.dart';
@@ -76,7 +78,18 @@ String requireAccount(String name, String value) {
 
 /// Launches the app the way a person does.
 Future<void> launchApp() async {
+  // main() installs Crashlytics as FlutterError.onError and as the platform
+  // dispatcher's error handler. Under the integration_test binding that takes
+  // every error away from the test: a failing step's reason never reaches
+  // walk.log, the framework can only complain that it could not report the
+  // error, and the walk then sits until the driver bound. That is why
+  // G-ADMIN-02 was a silent red for two runs (48059954043, 48081713048). The
+  // walk keeps the binding's own handlers; the app is unchanged.
+  final bindingOnError = FlutterError.onError;
+  final bindingOnPlatformError = PlatformDispatcher.instance.onError;
   await app.main();
+  FlutterError.onError = bindingOnError;
+  PlatformDispatcher.instance.onError = bindingOnPlatformError;
 }
 
 /// Pumps frames until [condition] holds. Bounded on purpose: a screen that never
@@ -201,10 +214,32 @@ class Walk {
     try {
       await body();
     } catch (error) {
-      await _shoot(tester, '$name-failed', settle: settle);
+      // Printed as well as thrown: when the binding reports a pending error of
+      // its own, the thrown reason is not what reaches walk.log, and the step
+      // that stopped the walk has to be readable there.
+      debugPrint('$goalId step $_step ($what) FAILED: $error');
+      try {
+        await _shoot(tester, '$name-failed', settle: settle);
+      } catch (_) {
+        // The step's own reason is what the log needs.
+      }
       fail('$goalId step $_step ($what) failed: $error');
     }
-    await _shoot(tester, name, settle: settle);
+    try {
+      await _shoot(tester, name, settle: settle);
+    } catch (error) {
+      // A picture that throws used to escape the step and reach the test
+      // framework, which kept only "it could not report the error". The picture
+      // is half the evidence, so losing it fails the step by name instead.
+      debugPrint(
+        '$goalId step $_step ($what) FAILED: its screenshot could not be '
+        'taken: $error',
+      );
+      fail(
+        '$goalId step $_step ($what) failed: its screenshot could not be '
+        'taken: $error',
+      );
+    }
   }
 
   /// Keeps the step's picture.
