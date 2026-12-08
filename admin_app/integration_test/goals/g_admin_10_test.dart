@@ -121,8 +121,7 @@ void main() {
           reason: "the slot card does not show the walk-in customer's name",
         );
         await settle(tester);
-        await tester.tap(find.byKey(ScheduleKeys.slotMenu(slotId)));
-        await settle(tester);
+        await openSlotMenu(tester, slotId);
         expect(
           onScreen(ScheduleKeys.slotMenuItem(slotId, 'cancelBooking')),
           isTrue,

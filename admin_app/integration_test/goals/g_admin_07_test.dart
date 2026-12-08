@@ -85,8 +85,7 @@ void main() {
         );
         expect(closed, isTrue, reason: 'the slot card left the board');
         await settle(tester);
-        await tester.tap(find.byKey(ScheduleKeys.slotMenu(slotId)));
-        await settle(tester);
+        await openSlotMenu(tester, slotId);
         expect(
           onScreen(ScheduleKeys.slotMenuItem(slotId, 'reopen')),
           isTrue,
@@ -110,8 +109,7 @@ void main() {
       () async {
         await tapSlotAction(tester, 'reopen', onlySlotId: slotId);
         await settle(tester);
-        await tester.tap(find.byKey(ScheduleKeys.slotMenu(slotId)));
-        await settle(tester);
+        await openSlotMenu(tester, slotId);
         expect(
           onScreen(ScheduleKeys.slotMenuItem(slotId, 'book')),
           isTrue,
