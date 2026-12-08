@@ -156,6 +156,18 @@ void main() {
               '("${strings.bookingExpired}")',
         );
 
+        // A live hold can only ever be a future booking, so seeing one here means
+        // the list let something from the future in.
+        final held = cards
+            .where((k) => _cardShows(tester, k, strings.bookingHeld))
+            .toList();
+        expect(
+          held,
+          isEmpty,
+          reason: 'the past list shows a booking that is still on hold, which is '
+              'a booking from the future',
+        );
+
         final withPrice = cards.where((k) => _cardHasPrice(tester, k)).toList();
         expect(
           withPrice.length,
