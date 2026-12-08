@@ -31,6 +31,20 @@ class LoginKeys {
   ];
 }
 
+/// The bottom navigation shell: the five tabs a walk uses to reach a section.
+///
+/// These are not in `all`, because the guard test pumps one screen at a time and
+/// the shell only exists inside a live router. A walk that cannot find one of
+/// them fails loudly at the step that tried to open the tab, which is the guard.
+class ShellKeys {
+  static const Key navBar = Key('shell.navBar');
+  static const Key scheduleTab = Key('shell.scheduleTab');
+  static const Key bookingsTab = Key('shell.bookingsTab');
+  static const Key usersTab = Key('shell.usersTab');
+  static const Key settingsTab = Key('shell.settingsTab');
+  static const Key accountTab = Key('shell.accountTab');
+}
+
 /// The schedule board.
 class ScheduleKeys {
   static const Key generateButton = Key('schedule.generateButton');
