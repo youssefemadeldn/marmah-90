@@ -215,6 +215,20 @@ if [ "$DRIVE_STATUS" = "124" ] || [ "$DRIVE_STATUS" = "137" ]; then
   DRIVE_STATUS=1
 fi
 
+# A failure raised inside a step prints the step and its reason. An error raised
+# outside a step, such as an app-side future completing with an error or a helper
+# that throws between steps, goes to the test framework's own handler instead, and
+# all the log keeps is the framework complaining that it could not report it. That
+# happened on admin-G-ADMIN-07 (run 48059954043) and left a red walk with no
+# reason in the log. Print the walk's own last words so the reason always lands
+# where the run is read.
+if [ "$DRIVE_STATUS" != "0" ] && [ -f "$EVIDENCE_DIR/walk.log" ]; then
+  if ! grep -q "FAILED:" "$EVIDENCE_DIR/walk.log"; then
+    echo "== $RUN_NAME: the walk failed without naming a step; its last lines follow" >&2
+    grep -v '\[http\]' "$EVIDENCE_DIR/walk.log" | tail -15 >&2 || true
+  fi
+fi
+
 sleep 1
 adb -s "$DEVICE" shell pkill -INT screenrecord >/dev/null 2>&1 || true
 kill -INT "$RECORDER_PID" >/dev/null 2>&1 || true

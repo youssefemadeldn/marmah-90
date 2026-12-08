@@ -84,7 +84,7 @@ void main() {
       'slot-sheet',
       'Player taps an Available slot card and reads the sheet',
       () async {
-        final card = availableSlotCard(tester);
+        final card = await availableSlotCard(tester);
         slotId = tester.widget<SlotCard>(card).slot.id;
         await tester.ensureVisible(card);
         await tester.pump();
