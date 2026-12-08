@@ -92,16 +92,16 @@ say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a 
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
 # comparison would get wrong.
-future_slots() { # date -> id<TAB>startsAt lines
+future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
   local day="$1" horizon body
   horizon=$(( $(date -u +%s) + 300 ))
   body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN") || return 1
   printf '%s' "$body" |
-    jq -r '.data[] | select(.status == "Available" and (.isClosed == false)) | "\(.id)\t\(.startsAt)"' |
-    while IFS=$'\t' read -r id starts; do
+    jq -r '.data[] | select(.status == "Available" and (.isClosed == false)) | "\(.id)\t\(.startsAt)\t\(.endsAt)"' |
+    while IFS=$'\t' read -r id starts ends; do
       local epoch
       epoch=$(date -u -d "$starts" +%s 2>/dev/null) || continue
-      [ "$epoch" -gt "$horizon" ] && printf '%s\t%s\n' "$id" "$starts"
+      [ "$epoch" -gt "$horizon" ] && printf '%s\t%s\t%s\n' "$id" "$starts" "$ends"
     done
 }
 
@@ -119,7 +119,11 @@ for offset in 0 1 2 3 4 5 6 7; do
   fi
 done
 SLOT_CANCELLED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f1)
+SLOT_CANCELLED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f2)
+SLOT_CANCELLED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f3)
 SLOT_EXPIRED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f1)
+SLOT_EXPIRED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f2)
+SLOT_EXPIRED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f3)
 [ -n "$SLOT_CANCELLED" ] ||
   die "no slot in the next eight days is Available and starts more than five minutes from now, so there is nothing to book"
 [ -n "$SLOT_EXPIRED" ] ||
@@ -150,23 +154,34 @@ sleep 75
 
 # --- both slots moved into the past -----------------------------------------
 # The admin may change a slot's time only while it has no active booking, which is
-# exactly the state both are in now. Several candidate windows, because the first
-# one may overlap a slot that is already there.
-move_to_past() { # slot-id label
-  local slot="$1" label="$2" hours back
-  for back in 6 9 12 18 24 36; do
-    local start end
-    start=$(date -u -d "-$back hours" +%Y-%m-%dT%H:%M:%SZ)
-    end=$(date -u -d "-$back hours +60 minutes" +%Y-%m-%dT%H:%M:%SZ)
+# exactly the state both are in now.
+#
+# The window a slot lands in has to be free. The board keeps its slots on a grid,
+# so the candidates here are whole slot lengths back from where the slot was, which
+# stays on that grid, and it tries forty of them. Fixed hour offsets were the first
+# version of this and they collided with the slots the previous run had already
+# moved into the past, so a second seed run could not place its own.
+move_to_past() { # slot-id label original-start original-end
+  local slot="$1" label="$2" origin_start="$3" origin_end="$4"
+  local origin_epoch dur k start_epoch end_epoch start end
+  origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
+  dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
+  [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
+  for k in $(seq 1 40); do
+    start_epoch=$(( origin_epoch - k * dur ))
+    end_epoch=$(( start_epoch + dur ))
+    [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
+    start=$(date -u -d "@$start_epoch" +%Y-%m-%dT%H:%M:%SZ)
+    end=$(date -u -d "@$end_epoch" +%Y-%m-%dT%H:%M:%SZ)
     if post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
       "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null 2>&1; then
-      say "the $label booking's slot is now in the past ($start - $end)"
+      say "the $label booking's slot is now in the past ($start - $end), $k slot(s) back"
       return 0
     fi
   done
-  die "could not move the $label booking's slot into the past: every window tried overlapped another slot"
+  die "could not move the $label booking's slot into the past: forty free-looking windows in the past were all taken"
 }
-move_to_past "$SLOT_CANCELLED" cancelled
-move_to_past "$SLOT_EXPIRED" expired
+move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
+move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
 
 say "done: booking $BOOKING_CANCELLED is cancelled on a past slot, booking $BOOKING_EXPIRED is a hold that ran out on a past slot"
