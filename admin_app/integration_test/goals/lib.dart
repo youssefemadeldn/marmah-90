@@ -10,11 +10,15 @@
 // has nothing to pre-seed and simply starts the app.
 
 import 'package:admin_app/core/constants/api_constants.dart';
+import 'package:admin_app/core/helpers/format_helper.dart';
 import 'package:admin_app/core/keys.dart';
+import 'package:admin_app/core/widgets/app_loading_indicator.dart';
+import 'package:admin_app/features/schedule/presentation/pages/schedule_screen/schedule_date_bar.dart';
 import 'package:admin_app/main.dart' as app;
-import 'package:flutter/widgets.dart' show Key, ValueKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The staging API every walk must talk to. api_constants.dart carries the same
 /// URL; the guard below fails when the build under test resolves anywhere else.
@@ -220,4 +224,283 @@ class Walk {
     }
     await binding.takeScreenshot(name);
   }
+}
+
+/// Whether [finder] matches anything on screen right now.
+bool onScreenFinder(Finder finder) => finder.evaluate().isNotEmpty;
+
+/// Pumps a couple of frames so a tap's animation finishes.
+///
+/// Unlike `pumpAndSettle` it cannot hang: the schedule board polls on a timer
+/// and shows a spinner while it loads, and a walk must fail with a reason, not
+/// wait for a screen that never settles.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+const String slotMenuPrefix = 'schedule.slotMenu.';
+
+/// The ids of the slot cards the board has built, in board order.
+List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotMenuPrefix)
+    .evaluate()
+    .map(
+      (e) => (e.widget.key! as ValueKey<String>).value.substring(
+        slotMenuPrefix.length,
+      ),
+    )
+    .toList();
+
+/// Opens a slot's action menu and taps one item, and returns the slot id.
+///
+/// Which items a menu offers is the board's own statement about the slot: a
+/// slot with no booking offers "book", a closed one offers "reopen", a booked
+/// one offers "cancelBooking". So a walk asks for the action it needs and takes
+/// the first built slot that offers it, rather than guessing at a slot id or
+/// reading the status chip's copy.
+Future<String> tapSlotAction(
+  WidgetTester tester,
+  String action, {
+  String? onlySlotId,
+}) async {
+  final ids = onlySlotId != null ? [onlySlotId] : builtSlotIds(tester);
+  for (final id in ids) {
+    final menu = find.byKey(ScheduleKeys.slotMenu(id));
+    if (menu.evaluate().isEmpty) continue;
+    await tester.ensureVisible(menu);
+    await settle(tester);
+    await tester.tap(menu);
+    await settle(tester);
+    final item = find.byKey(ScheduleKeys.slotMenuItem(id, action));
+    if (item.evaluate().isNotEmpty) {
+      await tester.tap(item);
+      await settle(tester);
+      return id;
+    }
+    // Not this slot: close the menu and look at the next one.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+  }
+  fail(
+    'no slot on this board offers "$action" (slots built: $ids). The board '
+    'either had no slot in that state or the menu no longer carries the action.',
+  );
+}
+
+/// Scrolls the date strip to [date], taps that day and waits for the board.
+Future<void> openDay(WidgetTester tester, DateTime date) async {
+  final day = find.byKey(ScheduleKeys.dayTab(date));
+  final strip = find.descendant(
+    of: find.byType(ScheduleDateBar),
+    matching: find.byType(Scrollable),
+  );
+  if (day.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      day,
+      200,
+      scrollable: strip.first,
+      maxScrolls: 200,
+    );
+    await settle(tester);
+  }
+  await tester.ensureVisible(day);
+  await settle(tester);
+  await tester.tap(day);
+  await settle(tester);
+  final loaded = await pumpUntil(
+    tester,
+    () => !onScreenFinder(find.byType(AppLoadingIndicator)),
+    timeout: const Duration(seconds: 25),
+  );
+  expect(
+    loaded,
+    isTrue,
+    reason: 'the board for ${isoDate(date)} never finished loading',
+  );
+  await settle(tester);
+}
+
+/// Sets one of the slot editor's time tiles through the material time picker.
+///
+/// The picker has no keys of its own, so the walk drives it the way a person
+/// does: switch it to keyboard entry, type the hour and minute, pick AM or PM
+/// when the device is on a 12-hour clock, and confirm. Nothing here reads the
+/// picker's copy, which changes with the app's language.
+Future<void> pickTime(
+  WidgetTester tester,
+  Key tile,
+  int hour24,
+  int minute,
+) async {
+  await tester.tap(find.byKey(tile));
+  await settle(tester);
+  final dialog = find.byType(TimePickerDialog);
+  expect(
+    dialog,
+    findsOneWidget,
+    reason: 'the time picker did not open for $tile',
+  );
+  final use24 = MediaQuery.of(tester.element(dialog)).alwaysUse24HourFormat;
+
+  final keyboardToggle = find.descendant(
+    of: dialog,
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is IconButton &&
+          w.icon is Icon &&
+          ((w.icon as Icon).icon == Icons.keyboard_outlined ||
+              (w.icon as Icon).icon == Icons.keyboard),
+    ),
+  );
+  if (keyboardToggle.evaluate().isNotEmpty) {
+    await tester.tap(keyboardToggle.first);
+    await settle(tester);
+  }
+
+  final fields = find.descendant(of: dialog, matching: find.byType(TextField));
+  expect(
+    fields,
+    findsWidgets,
+    reason: 'the time picker offered no keyboard entry for $tile',
+  );
+  final hourText = use24
+      ? hour24.toString()
+      : (hour24 % 12 == 0 ? '12' : (hour24 % 12).toString());
+  await tester.enterText(fields.at(0), hourText);
+  await tester.enterText(fields.at(1), minute.toString().padLeft(2, '0'));
+  await settle(tester);
+
+  if (!use24) {
+    final localizations = MaterialLocalizations.of(tester.element(dialog));
+    final period = hour24 < 12
+        ? localizations.anteMeridiemAbbreviation
+        : localizations.postMeridiemAbbreviation;
+    final periodButton = find.descendant(
+      of: dialog,
+      matching: find.text(period),
+    );
+    expect(
+      periodButton,
+      findsWidgets,
+      reason: 'the time picker has no "$period" control on a 12-hour clock',
+    );
+    await tester.tap(periodButton.last);
+    await settle(tester);
+  }
+
+  final buttons = find.descendant(
+    of: dialog,
+    matching: find.byType(TextButton),
+  );
+  expect(
+    buttons,
+    findsWidgets,
+    reason: 'the time picker has no confirm button',
+  );
+  await tester.tap(buttons.last);
+  await settle(tester);
+  expect(
+    dialog,
+    findsNothing,
+    reason: 'the time picker stayed open after it was confirmed',
+  );
+}
+
+/// Opens the first day from [fromOffset] ahead that carries no slot at all, and
+/// returns it.
+///
+/// The goal that adds a slot by hand starts from "a time on the board that has
+/// no slot". Inside the generated window every start time in the pitch's hours
+/// already has one, so the walk uses a day past the window, where nothing is
+/// generated. The search is bounded and fails loudly rather than adding a slot
+/// on top of an existing one.
+Future<DateTime> openEmptyDay(
+  WidgetTester tester, {
+  int fromOffset = 80,
+}) async {
+  final today = FormatHelper.pitchNowDate();
+  for (var offset = fromOffset; offset <= 89; offset++) {
+    final day = today.add(Duration(days: offset));
+    await openDay(tester, day);
+    if (builtSlotIds(tester).isEmpty) return day;
+  }
+  fail(
+    'every day from +$fromOffset to +89 ahead already has slots, so there is no '
+    'empty day to add one to',
+  );
+}
+
+/// Adds a slot on the day the board is showing, and returns its id.
+Future<String> createSlot(
+  WidgetTester tester, {
+  required int startHour,
+  required int startMinute,
+  required int endHour,
+  required int endMinute,
+  required String price,
+}) async {
+  final before = builtSlotIds(tester).toSet();
+  await tester.tap(find.byKey(ScheduleKeys.addSlotFab));
+  await settle(tester);
+  expect(
+    onScreen(SlotEditorKeys.startTimeTile),
+    isTrue,
+    reason: 'the add-slot button did not open the slot editor',
+  );
+  await pickTime(tester, SlotEditorKeys.startTimeTile, startHour, startMinute);
+  await pickTime(tester, SlotEditorKeys.endTimeTile, endHour, endMinute);
+  await tester.enterText(find.byKey(SlotEditorKeys.priceField), price);
+  await settle(tester);
+  await tester.tap(find.byKey(SlotEditorKeys.saveButton));
+  final closed = await pumpUntil(
+    tester,
+    () =>
+        onScreen(ScheduleKeys.generateButton) &&
+        !onScreen(SlotEditorKeys.startTimeTile),
+    timeout: const Duration(seconds: 30),
+  );
+  expect(
+    closed,
+    isTrue,
+    reason: 'the slot editor never closed after Save: the API refused the slot '
+        'or the save never finished',
+  );
+  final appeared = await pumpUntil(
+    tester,
+    () => builtSlotIds(tester).any((id) => !before.contains(id)),
+    timeout: const Duration(seconds: 25),
+  );
+  expect(appeared, isTrue, reason: 'the board never showed the new slot card');
+  await settle(tester);
+  return builtSlotIds(tester).firstWhere((id) => !before.contains(id));
+}
+
+/// Deletes a slot the walk itself created: edit, Delete, confirm.
+///
+/// A slot can be deleted only while it has no booking at all, so this is for the
+/// slots a walk adds and nothing else. Leaving one behind would put the next run
+/// in conflict with it.
+Future<void> deleteSlot(WidgetTester tester, String slotId) async {
+  await tapSlotAction(tester, 'edit', onlySlotId: slotId);
+  await settle(tester);
+  expect(
+    onScreen(SlotEditorKeys.deleteButton),
+    isTrue,
+    reason: 'the slot editor opened without a Delete button',
+  );
+  await tapVisible(tester, find.byKey(SlotEditorKeys.deleteButton));
+  await settle(tester);
+  expect(
+    onScreen(DialogKeys.confirmButton),
+    isTrue,
+    reason: 'Delete deleted the slot without asking first',
+  );
+  await tester.tap(find.byKey(DialogKeys.confirmButton));
+  final gone = await pumpUntil(
+    tester,
+    () => !builtSlotIds(tester).contains(slotId),
+    timeout: const Duration(seconds: 25),
+  );
+  expect(gone, isTrue, reason: 'the slot $slotId is still on the board');
+  await settle(tester);
 }
