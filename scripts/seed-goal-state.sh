@@ -124,6 +124,34 @@ say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a 
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
 # comparison would get wrong.
+# How many of the windows behind the board are still free, for a slot of the
+# given length. Nothing here writes: it reads the last week's board and counts.
+#
+# This is the early warning that staging is filling up again: the seed parks two
+# slots in the past every run, and the day that number reaches zero the seed
+# cannot place its own and the whole run dies before the first walk. Printing it
+# on every run means the slide is visible while there is still room to act.
+free_past_windows() { # original-start original-end -> "free of tried"
+  local origin_epoch dur k day body s e free=0 tried=0 taken=""
+  origin_epoch=$(date -u -d "$1" +%s) || { printf 'unknown'; return 0; }
+  dur=$(( $(date -u -d "$2" +%s) - origin_epoch ))
+  [ "$dur" -gt 0 ] || { printf 'unknown'; return 0; }
+  for d in 0 1 2 3 4 5 6; do
+    day=$(date -u -d "$TODAY -$d days" +%Y-%m-%d)
+    body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN" 2>/dev/null) || continue
+    while IFS= read -r s; do
+      [ -n "$s" ] || continue
+      e=$(date -u -d "$s" +%s 2>/dev/null) && taken="$taken$e"$'\n'
+    done <<<"$(printf '%s' "$body" | jq -r '.data[].startsAt' 2>/dev/null)"
+  done
+  for k in $(seq 1 40); do
+    tried=$((tried + 1))
+    e=$(( origin_epoch - k * dur ))
+    printf '%s' "$taken" | grep -qx "$e" || free=$((free + 1))
+  done
+  printf '%s of %s' "$free" "$tried"
+}
+
 future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
   local day="$1" horizon body
   horizon=$(( $(date -u +%s) + 300 ))
@@ -223,6 +251,7 @@ move_to_past() { # slot-id label original-start original-end
   done
   die "could not move the $label booking's slot into the past: every candidate window in the past was taken or refused; the API's answer is the last line above"
 }
+say "past windows still free behind the board: $(free_past_windows "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END") (that number reaching zero is the seed running out of room)"
 move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
 move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
 
