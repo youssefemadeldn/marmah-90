@@ -228,6 +228,21 @@ Future<void> openProfile(WidgetTester tester) async {
   );
 }
 
+
+/// Taps a control that may sit below the fold.
+///
+/// A tap on a control the list has not built, or that sits off screen, does
+/// nothing at all, and the walk then waits for a screen that never comes (run
+/// 48010604397: G-PLAYER-24's log out button was below the fold on Profile, the
+/// tap never reached it, and the confirmation the goal expects never appeared).
+/// This scrolls the control into view first, then taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(finder);
+  await tester.pump();
+}
+
 /// One user-goal walk: numbered steps, a screenshot after each one, and a
 /// failure that names the step it happened in.
 class Walk {

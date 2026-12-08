@@ -75,7 +75,10 @@ void main() {
       'asked',
       'Player taps "Log out" and the app asks before it signs out',
       () async {
-        await tester.tap(find.byKey(ProfileKeys.logoutButton));
+        // The log out button is the last thing on Profile and sits below the
+        // fold on this device, so the tap has to scroll it into view first: a
+        // tap that misses does nothing and the confirmation never appears.
+        await tapVisible(tester, find.byKey(ProfileKeys.logoutButton));
         final asked = await pumpUntil(
           tester,
           () => onScreen(DialogKeys.confirmButton),
