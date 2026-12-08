@@ -79,7 +79,9 @@ say "signing in the staging admin and player"
 ADMIN_TOKEN=$(login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
 PLAYER_TOKEN=$(login "$PLAYER_EMAIL" "$PLAYER_PASSWORD")
 
-TODAY=$(curl -sS "$API/pitch" | jq -er '.data.todayBusinessDate') || die "could not read the pitch's business date"
+# The pitch info needs a signed-in player, so this uses the player's token.
+TODAY=$(post GET /pitch "$PLAYER_TOKEN" | jq -er '.data.todayBusinessDate') ||
+  die "could not read the pitch's business date"
 say "today's business date is $TODAY"
 
 # The whole settings object, kept as it is, so the hold can be put back exactly.
@@ -87,13 +89,42 @@ SETTINGS=$(post GET /admin/settings "$ADMIN_TOKEN") || die "could not read the p
 HOLD_MINUTES=$(printf '%s' "$SETTINGS" | jq -er '.data.holdMinutes')
 say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a moment"
 
-SLOTS=$(post GET "/admin/slots?from=$TODAY&to=$TODAY" "$ADMIN_TOKEN") || die "could not read today's slots"
-AVAILABLE=$(printf '%s' "$SLOTS" | jq -r --arg now "$(date -u -d '+5 minutes' +%Y-%m-%dT%H:%M:%SZ)" \
-  '.data | map(select(.status == "Available" and .startsAt > $now)) | .[].id')
-[ -n "$AVAILABLE" ] || die "today's board has no Available slot starting in more than five minutes, so there is nothing to book"
-SLOT_CANCELLED=$(printf '%s' "$AVAILABLE" | sed -n 1p)
-SLOT_EXPIRED=$(printf '%s' "$AVAILABLE" | sed -n 2p)
-[ -n "$SLOT_EXPIRED" ] || die "today's board has only one Available slot; the seed needs two"
+# Slots whose start is still far enough ahead to book, as id and start time.
+# GNU date reads the API's timestamps whatever offset they carry, which a string
+# comparison would get wrong.
+future_slots() { # date -> id<TAB>startsAt lines
+  local day="$1" horizon body
+  horizon=$(( $(date -u +%s) + 300 ))
+  body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN") || return 1
+  printf '%s' "$body" |
+    jq -r '.data[] | select(.status == "Available" and (.isClosed == false)) | "\(.id)\t\(.startsAt)"' |
+    while IFS=$'\t' read -r id starts; do
+      local epoch
+      epoch=$(date -u -d "$starts" +%s 2>/dev/null) || continue
+      [ "$epoch" -gt "$horizon" ] && printf '%s\t%s\n' "$id" "$starts"
+    done
+}
+
+# Today's board first, then the next days, because late in the day today may have
+# nothing left ahead of us.
+CANDIDATES=""
+for offset in 0 1 2 3 4 5 6 7; do
+  day=$(date -u -d "$TODAY +$offset days" +%Y-%m-%d)
+  more=$(future_slots "$day" || true)
+  if [ -n "$more" ]; then
+    CANDIDATES="${CANDIDATES}${more}"$'\n'
+  fi
+  if [ "$(printf '%s' "$CANDIDATES" | grep -c . || true)" -ge 2 ]; then
+    break
+  fi
+done
+SLOT_CANCELLED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f1)
+SLOT_EXPIRED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f1)
+[ -n "$SLOT_CANCELLED" ] ||
+  die "no slot in the next eight days is Available and starts more than five minutes from now, so there is nothing to book"
+[ -n "$SLOT_EXPIRED" ] ||
+  die "only one bookable slot in the next eight days; the seed needs two"
+say "bookable slots: $(printf '%s' "$CANDIDATES" | grep -c .) found; using the first two"
 
 # --- the cancelled one -------------------------------------------------------
 say "player books and confirms the first slot"
@@ -123,7 +154,7 @@ sleep 75
 # one may overlap a slot that is already there.
 move_to_past() { # slot-id label
   local slot="$1" label="$2" hours back
-  for back in 3 6 9 12 18 24; do
+  for back in 6 9 12 18 24 36; do
     local start end
     start=$(date -u -d "-$back hours" +%Y-%m-%dT%H:%M:%SZ)
     end=$(date -u -d "-$back hours +60 minutes" +%Y-%m-%dT%H:%M:%SZ)
