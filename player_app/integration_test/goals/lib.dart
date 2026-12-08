@@ -253,19 +253,39 @@ Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
   'myBookings.card.',
 ).evaluate().map((e) => (e.widget.key! as ValueKey<String>).value).toSet();
 
-/// The first slot card on the board that reads Available, as a Finder.
+/// A slot card on the board that reads Available, as a Finder.
 ///
-/// A walk cannot know a slot id before it has read the board, so it takes the
-/// first card whose own status says Available. A board with no free slot is not
-/// the Start the booking goals describe, so the walk says so and stops rather
-/// than booking something else.
+/// A walk cannot know a slot id before it has read the board, so it reads the
+/// cards' own statuses. A board with no free slot is not the Start the booking
+/// goals describe, so the walk says so and stops rather than booking something
+/// else.
+///
+/// The card it picks is the first one starting more than [cancelWindowLead]
+/// ahead, because the walks that book also cancel their booking afterwards and
+/// the app only offers the cancel block while the booking is still inside the
+/// player's cancel window (C-02). Picking the first free slot on a late-morning
+/// board picks one that is inside that window, which leaves the booking behind
+/// when the walk ends. When no card is that far ahead, the latest-starting
+/// Available card is the next best, since it is the one furthest from the
+/// window.
+const Duration cancelWindowLead = Duration(hours: 3);
+
 Finder availableSlotCard(WidgetTester tester) {
+  final now = DateTime.now();
+  final lead = now.add(cancelWindowLead);
+  Finder? latestAvailable;
+  DateTime? latestStart;
   for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
     final card = element.widget as SlotCard;
-    if (card.slot.displayStatus(DateTime.now()) == SlotStatus.available) {
-      return find.byKey(HomeKeys.slotCard(card.slot.id));
+    if (card.slot.displayStatus(now) != SlotStatus.available) continue;
+    final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
+    if (card.slot.startsAt.isAfter(lead)) return finder;
+    if (latestStart == null || card.slot.startsAt.isAfter(latestStart)) {
+      latestStart = card.slot.startsAt;
+      latestAvailable = finder;
     }
   }
+  if (latestAvailable != null) return latestAvailable;
   fail(
     'the board shows no Available slot card, so a booking goal cannot start; '
     'the slots on this day are all taken, running, closed or past',
