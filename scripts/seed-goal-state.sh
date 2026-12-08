@@ -182,16 +182,21 @@ sleep 75
 #
 # The window a slot lands in has to be free. The board keeps its slots on a grid,
 # so the candidates here are whole slot lengths back from where the slot was, which
-# stays on that grid, and it tries forty of them. Fixed hour offsets were the first
-# version of this and they collided with the slots the previous run had already
-# moved into the past, so a second seed run could not place its own.
+# stays on that grid. Fixed hour offsets were the first version of this and they
+# collided with the slots the previous run had already moved into the past, so a
+# second seed run could not place its own.
+#
+# Forty windows is not enough either: every run parks two slots in the past and
+# nothing ever removes them, so the two and a half days behind the slot fill up
+# (run 48052313159: all forty were taken). After the near ones the search steps
+# much further back, where a window is free because almost nothing is there.
 move_to_past() { # slot-id label original-start original-end
   local slot="$1" label="$2" origin_start="$3" origin_end="$4"
   local origin_epoch dur k start_epoch end_epoch start end
   origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
   dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
   [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
-  for k in $(seq 1 40); do
+  for k in $(seq 1 40) 100 200 400 800 1600 3200 4800; do
     start_epoch=$(( origin_epoch - k * dur ))
     end_epoch=$(( start_epoch + dur ))
     [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
@@ -203,7 +208,7 @@ move_to_past() { # slot-id label original-start original-end
       return 0
     fi
   done
-  die "could not move the $label booking's slot into the past: forty free-looking windows in the past were all taken"
+  die "could not move the $label booking's slot into the past: every candidate window in the past was taken"
 }
 move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
 move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
