@@ -46,6 +46,7 @@ on:
       - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   pull_request:
     branches: [staging]
@@ -58,6 +59,7 @@ on:
       - 'scripts/run-walks.sh'
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
 
@@ -455,6 +457,17 @@ jobs:
             exit 1
           fi
           echo "no 'Crashlytics not configured' lines in the device log"
+      - name: Delete the slots the admin walks created
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a slot a failed walk left behind is not worth a red build. A walk
+        # deletes its own slot as its last step, so only a failed walk leaves one;
+        # the ids come from the walks' own "== harness: created slot <id>" lines,
+        # so a row the harness did not create is never touched.
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-walk-slots.sh
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4

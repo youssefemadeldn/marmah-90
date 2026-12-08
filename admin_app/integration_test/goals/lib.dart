@@ -585,7 +585,12 @@ Future<String> createSlot(
   );
   expect(appeared, isTrue, reason: 'the board never showed the new slot card');
   await settle(tester);
-  return builtSlotIds(tester).firstWhere((id) => !before.contains(id));
+  final created = builtSlotIds(tester).firstWhere((id) => !before.contains(id));
+  // Recorded in the walk log so the harness can delete the slot even when the
+  // walk fails before its own cleanup step: a failed walk used to leave its slot
+  // on staging, and those orphans narrow the days the walks can use.
+  debugPrint('== harness: created slot $created');
+  return created;
 }
 
 /// Deletes a slot the walk itself created: edit, Delete, confirm.
