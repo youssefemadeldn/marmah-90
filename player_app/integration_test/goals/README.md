@@ -38,6 +38,7 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
+| `g_player_14_test.dart` (G-PLAYER-14) | the staging player account | one refresh token; the past bookings it reads are seeded before the walks by `scripts/seed-goal-state.sh` |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
 | `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
 | `g_player_06_test.dart` (G-PLAYER-06) | the staging player account | one refresh token for that account |
@@ -146,3 +147,18 @@ goal that is honestly blocked.
 Test accounts come from repository secrets as dart defines: `PLAYER_EMAIL`,
 `PLAYER_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. They are never written in a
 file in this repo.
+
+## A goal whose start state has to be seeded
+
+`g_player_14_test.dart` reads a cancelled and an expired booking in the past, and
+neither can be made from inside the app: a booking can only be made on a slot that
+is still ahead. `scripts/seed-goal-state.sh` runs as a step before the walks in the
+player job and makes that state over the API - it books while the slots are in the
+future, then moves those slots into the past through the admin API, which is the
+same edit an admin can make on the board. Nothing is deleted and no slot is
+invented. The expired half needs a hold that has run out, so the script sets the
+hold to one minute for the moment it takes to make that hold and puts the setting
+back exactly as it found it.
+
+The walk itself changes nothing: it signs in, opens My bookings, switches to Past
+and reads the statuses with the app's own labels.
