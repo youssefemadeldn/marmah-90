@@ -373,8 +373,8 @@ const Duration cancelWindowLead = Duration(hours: 3);
 /// lead is built.
 Future<Finder> availableSlotCard(WidgetTester tester) async {
   final lead = DateTime.now().add(cancelWindowLead);
-  Finder? latestAvailable;
-  DateTime? latestStart;
+  String? bestId;
+  DateTime? bestStart;
 
   void readBuiltCards() {
     for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
@@ -382,20 +382,19 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
       if (card.slot.displayStatus(DateTime.now()) != SlotStatus.available) {
         continue;
       }
-      final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
       if (card.slot.startsAt.isAfter(lead)) {
-        latestStart = card.slot.startsAt;
-        latestAvailable = finder;
+        bestId = card.slot.id;
+        bestStart = card.slot.startsAt;
         return;
       }
-      if (latestStart == null || card.slot.startsAt.isAfter(latestStart!)) {
-        latestStart = card.slot.startsAt;
-        latestAvailable = finder;
+      if (bestStart == null || card.slot.startsAt.isAfter(bestStart!)) {
+        bestStart = card.slot.startsAt;
+        bestId = card.slot.id;
       }
     }
   }
 
-  bool haveCardBeyondLead() => latestStart != null && latestStart!.isAfter(lead);
+  bool haveCardBeyondLead() => bestStart != null && bestStart!.isAfter(lead);
 
   readBuiltCards();
   var built = byKeyPrefix('home.slotCard.').evaluate().length;
@@ -411,7 +410,21 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
     built = builtNow;
   }
 
-  if (latestAvailable != null) return latestAvailable!;
+  if (bestId != null) {
+    // A card found earlier may be outside the built range by the time the loop
+    // ends, and a finder for a card that is no longer in the tree fails later
+    // with a message about a missing widget rather than about the board. Look for
+    // it again by id and scroll back up to it if it went above the fold.
+    final card = find.byKey(HomeKeys.slotCard(bestId!));
+    for (var back = 0; back < 12 && card.evaluate().isEmpty; back++) {
+      final list = find.byKey(HomeKeys.slotList);
+      if (list.evaluate().isEmpty) break;
+      await tester.drag(list, const Offset(0, 420));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    if (card.evaluate().isNotEmpty) return card;
+  }
   fail(
     'the board shows no Available slot card, so a booking goal cannot start; '
     'the slots on this day are all taken, running, closed or past, and the '
