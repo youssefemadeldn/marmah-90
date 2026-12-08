@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# Seeds, on staging and over the API, the state a goal needs and the app cannot
+# make by itself. Today that is G-PLAYER-14's "at least one cancelled and one
+# expired booking in the past".
+#
+# Why it cannot be done inside the app: a booking can only be made on a slot that
+# is still in the future, so a past booking cannot be created directly. This
+# script makes each booking while its slot is still ahead, and then moves that
+# slot into the past through the admin API, which is the same edit an admin can
+# make on the board. Nothing is deleted and no slot is invented.
+#
+# The expired half needs a hold that has run out. Staging holds for 45 minutes, so
+# the script sets the hold to one minute for the few hundred milliseconds it takes
+# to make that hold, then puts the setting back exactly as it found it.
+#
+# Staging only. It refuses to run against any API URL that is not the staging one,
+# it never prints a credential or a token, and it writes nothing into the repo.
+#
+# Usage:
+#   MARMAH_STAGING_PLAYER_EMAIL=... MARMAH_STAGING_PLAYER_PASSWORD=... \
+#   MARMAH_STAGING_ADMIN_EMAIL=... MARMAH_STAGING_ADMIN_PASSWORD=... \
+#   scripts/seed-goal-state.sh
+#
+# It needs curl and jq, both on the runner already.
+
+set -euo pipefail
+
+API="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
+PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:?player email is not set}"
+PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:?player password is not set}"
+ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:?admin email is not set}"
+ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:?admin password is not set}"
+
+# --- staging guard -----------------------------------------------------------
+case "$API" in
+  *marmah-staging-api*) ;;
+  *)
+    echo "REFUSING TO SEED: '$API' is not the staging API URL" >&2
+    exit 1
+    ;;
+esac
+if [ "$API" = "https://marmah-api.169.58.64.110.sslip.io/api/v1" ]; then
+  echo "REFUSING TO SEED: that is the production API" >&2
+  exit 1
+fi
+
+say() { echo "== seed: $*"; }
+die() { echo "== seed: FAILED: $*" >&2; exit 1; }
+
+# The response envelope is {success, data, ...}; a refusal carries a message that
+# is safe to print (it is the API's own error code text, never a credential).
+post() { # method path token json -> body
+  local method="$1" path="$2" token="$3" body="${4:-}"
+  local out status
+  if [ -n "$body" ]; then
+    out=$(curl -sS -X "$method" "$API$path" -H "Authorization: Bearer $token" \
+      -H 'Content-Type: application/json' -d "$body" -w '\n%{http_code}')
+  else
+    out=$(curl -sS -X "$method" "$API$path" -H "Authorization: Bearer $token" -w '\n%{http_code}')
+  fi
+  status=$(printf '%s' "$out" | tail -n1)
+  printf '%s' "$out" | sed '$d' > /tmp/seed-last-body.json
+  if [ "${status#2}" = "$status" ]; then
+    echo "== seed: $method $path answered $status: $(jq -r '.message // .errorCode // "no message"' /tmp/seed-last-body.json 2>/dev/null || echo '')" >&2
+    return 1
+  fi
+  cat /tmp/seed-last-body.json
+}
+
+login() { # email password -> token on stdout
+  local body
+  body=$(curl -sS -X POST "$API/auth/login" -H 'Content-Type: application/json' \
+    -d "$(jq -cn --arg e "$1" --arg p "$2" '{email:$e,password:$p}')")
+  printf '%s' "$body" | jq -er '.data.accessToken // empty' ||
+    die "the API refused the sign-in ($(printf '%s' "$body" | jq -r '.message // "no message"'))"
+}
+
+say "signing in the staging admin and player"
+ADMIN_TOKEN=$(login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
+PLAYER_TOKEN=$(login "$PLAYER_EMAIL" "$PLAYER_PASSWORD")
+
+# The pitch info needs a signed-in player, so this uses the player's token.
+TODAY=$(post GET /pitch "$PLAYER_TOKEN" | jq -er '.data.todayBusinessDate') ||
+  die "could not read the pitch's business date"
+say "today's business date is $TODAY"
+
+# The whole settings object, kept as it is, so the hold can be put back exactly.
+SETTINGS=$(post GET /admin/settings "$ADMIN_TOKEN") || die "could not read the pitch settings"
+HOLD_MINUTES=$(printf '%s' "$SETTINGS" | jq -er '.data.holdMinutes')
+say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a moment"
+
+# --- make room for the seed ---------------------------------------------------
+# The staging player account is the test account every walk shares, and a walk that
+# fails before its cleanup leaves its booking behind. Three of those and nothing can
+# book on that account any more: the API refuses the fourth upcoming booking, which
+# is what stopped this seed on 2026-12-08 with "You reached the limit of upcoming
+# bookings". So the bookings that are still upcoming are cancelled by the admin
+# first, which is the same cancel an admin can make on the board. The account is a
+# staging test account and every booking on it was made by a walk.
+say "clearing the player's upcoming bookings, so the seed has room"
+MINE=$(post GET "/bookings/mine?scope=upcoming" "$PLAYER_TOKEN") ||
+  die "could not read the player's upcoming bookings"
+LEFTOVERS=$(printf '%s' "$MINE" |
+  jq -r '.data[]? | select(.status == "Held" or .status == "Confirmed") | .id')
+for leftover in $LEFTOVERS; do
+  post DELETE "/admin/bookings/$leftover" "$ADMIN_TOKEN" \
+    '{"reason":"goal seed: clearing a booking an earlier run left behind"}' >/dev/null ||
+    die "could not cancel the leftover booking $leftover, so the seed has no room"
+  say "cancelled leftover booking $leftover"
+done
+say "leftovers cancelled: $(printf '%s' "$LEFTOVERS" | grep -c . || true)"
+
+# Slots whose start is still far enough ahead to book, as id and start time.
+# GNU date reads the API's timestamps whatever offset they carry, which a string
+# comparison would get wrong.
+future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
+  local day="$1" horizon body
+  horizon=$(( $(date -u +%s) + 300 ))
+  body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN") || return 1
+  printf '%s' "$body" |
+    jq -r '.data[] | select(.status == "Available" and (.isClosed == false)) | "\(.id)\t\(.startsAt)\t\(.endsAt)"' |
+    while IFS=$'\t' read -r id starts ends; do
+      local epoch
+      epoch=$(date -u -d "$starts" +%s 2>/dev/null) || continue
+      [ "$epoch" -gt "$horizon" ] && printf '%s\t%s\t%s\n' "$id" "$starts" "$ends"
+    done
+}
+
+# Today's board first, then the next days, because late in the day today may have
+# nothing left ahead of us.
+CANDIDATES=""
+for offset in 0 1 2 3 4 5 6 7; do
+  day=$(date -u -d "$TODAY +$offset days" +%Y-%m-%d)
+  more=$(future_slots "$day" || true)
+  if [ -n "$more" ]; then
+    CANDIDATES="${CANDIDATES}${more}"$'\n'
+  fi
+  if [ "$(printf '%s' "$CANDIDATES" | grep -c . || true)" -ge 2 ]; then
+    break
+  fi
+done
+SLOT_CANCELLED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f1)
+SLOT_CANCELLED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f2)
+SLOT_CANCELLED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f3)
+SLOT_EXPIRED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f1)
+SLOT_EXPIRED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f2)
+SLOT_EXPIRED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f3)
+[ -n "$SLOT_CANCELLED" ] ||
+  die "no slot in the next eight days is Available and starts more than five minutes from now, so there is nothing to book"
+[ -n "$SLOT_EXPIRED" ] ||
+  die "only one bookable slot in the next eight days; the seed needs two"
+say "bookable slots: $(printf '%s' "$CANDIDATES" | grep -c .) found; using the first two"
+
+# --- the cancelled one -------------------------------------------------------
+say "player books and confirms the first slot"
+BOOKING=$(post POST /bookings "$PLAYER_TOKEN" "$(jq -cn --arg s "$SLOT_CANCELLED" '{slotId:$s}')") ||
+  die "the player could not hold a slot (the 3-future-bookings limit or a live hold is the likely reason)"
+BOOKING_CANCELLED=$(printf '%s' "$BOOKING" | jq -er '.data.id')
+post POST "/bookings/$BOOKING_CANCELLED/confirm" "$PLAYER_TOKEN" >/dev/null || die "the player could not confirm the hold"
+say "admin cancels it, which is a real cancellation with the admin as the canceller"
+post DELETE "/admin/bookings/$BOOKING_CANCELLED" "$ADMIN_TOKEN" '{"reason":"goal seed"}' >/dev/null ||
+  die "the admin could not cancel the booking"
+
+# --- the expired one ---------------------------------------------------------
+say "hold set to one minute for the next call only"
+RESTORE=$(printf '%s' "$SETTINGS" | jq -c '.data | del(.timeZoneId) | .holdMinutes = 1')
+post PUT /admin/settings "$ADMIN_TOKEN" "$RESTORE" >/dev/null || die "could not shorten the hold"
+BOOKING=$(post POST /bookings "$PLAYER_TOKEN" "$(jq -cn --arg s "$SLOT_EXPIRED" '{slotId:$s}')") ||
+  die "the player could not hold the second slot"
+BOOKING_EXPIRED=$(printf '%s' "$BOOKING" | jq -er '.data.id')
+RESTORE=$(printf '%s' "$SETTINGS" | jq -c '.data | del(.timeZoneId)')
+post PUT /admin/settings "$ADMIN_TOKEN" "$RESTORE" >/dev/null || die "could not put the hold back to $HOLD_MINUTES minutes"
+say "hold put back to $HOLD_MINUTES minutes; waiting for the one-minute hold to run out"
+sleep 75
+
+# --- both slots moved into the past -----------------------------------------
+# The admin may change a slot's time only while it has no active booking, which is
+# exactly the state both are in now.
+#
+# The window a slot lands in has to be free. The board keeps its slots on a grid,
+# so the candidates here are whole slot lengths back from where the slot was, which
+# stays on that grid, and it tries forty of them. Fixed hour offsets were the first
+# version of this and they collided with the slots the previous run had already
+# moved into the past, so a second seed run could not place its own.
+move_to_past() { # slot-id label original-start original-end
+  local slot="$1" label="$2" origin_start="$3" origin_end="$4"
+  local origin_epoch dur k start_epoch end_epoch start end
+  origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
+  dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
+  [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
+  for k in $(seq 1 40); do
+    start_epoch=$(( origin_epoch - k * dur ))
+    end_epoch=$(( start_epoch + dur ))
+    [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
+    start=$(date -u -d "@$start_epoch" +%Y-%m-%dT%H:%M:%SZ)
+    end=$(date -u -d "@$end_epoch" +%Y-%m-%dT%H:%M:%SZ)
+    if post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
+      "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null 2>&1; then
+      say "the $label booking's slot is now in the past ($start - $end), $k slot(s) back"
+      return 0
+    fi
+  done
+  die "could not move the $label booking's slot into the past: forty free-looking windows in the past were all taken"
+}
+move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
+move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
+
+say "done: booking $BOOKING_CANCELLED is cancelled on a past slot, booking $BOOKING_EXPIRED is a hold that ran out on a past slot"

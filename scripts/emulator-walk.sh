@@ -140,6 +140,17 @@ if [ "$(adb -s "$DEVICE" get-state 2>/dev/null)" != "device" ]; then
   exit 2
 fi
 
+# The api-34 image's launcher sometimes answers "Pixel Launcher isn't responding"
+# with a system dialog on top of the app. A widget walk cannot dismiss a system
+# dialog, so the tap it was making lands nowhere and the walk sits until its
+# timeout - twice now, on different goals, with the dialog visible in the run's own
+# recording. The dialogs are turned off for the device; a real crash still shows in
+# logcat and in the recording, and the walk still fails on the screen it cannot
+# reach.
+echo "== $RUN_NAME: turning off system error dialogs, which a widget walk cannot dismiss"
+adb -s "$DEVICE" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 ||
+  echo "== $RUN_NAME: could not turn off system error dialogs" >&2
+
 echo "== $RUN_NAME: walking $TARGET (stopped after ${DRIVE_TIMEOUT_SECONDS}s if the driver does not return)"
 set +e
 timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
