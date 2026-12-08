@@ -152,16 +152,18 @@ public class AccountDeletionTests : IAsyncLifetime
             "the account deleted is the one the access token belongs to; a parameter would be a way to address another account");
         action.GetCustomAttribute<HttpDeleteAttribute>().Should().NotBeNull();
 
-        var route = typeof(MeController).GetCustomAttribute<RouteAttribute>();
-        route.Should().NotBeNull();
-        route!.Template.Should().Be("api/v{version:apiVersion}/me");
-        route.Template.Should().NotContain("{id}");
+        // The controller carries its own route and inherits the versioned base route, so
+        // only the attributes declared on MeController itself are read here.
+        var routes = typeof(MeController).GetCustomAttributes<RouteAttribute>(inherit: false).ToList();
+        routes.Should().ContainSingle();
+        routes[0].Template.Should().Be("api/v{version:apiVersion}/me");
+        routes[0].Template.Should().NotContain("{id}");
     }
 
     [Fact]
     public void The_endpoint_requires_a_signed_in_caller()
     {
-        typeof(MeController).GetCustomAttribute<AuthorizeAttribute>().Should().NotBeNull(
+        typeof(MeController).GetCustomAttributes<AuthorizeAttribute>(inherit: true).Should().NotBeEmpty(
             "account deletion is the caller's own account, so the caller has to be signed in");
     }
 }
