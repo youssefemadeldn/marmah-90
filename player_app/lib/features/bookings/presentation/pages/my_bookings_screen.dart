@@ -14,6 +14,7 @@ import '../../../../core/router/args/hold_args.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
 import '../../../../core/widgets/error_state_widget.dart';
+import '../../../../core/widgets/shell_visibility.dart';
 import '../../domain/repositories/bookings_repository.dart';
 import '../cubit/my_bookings/my_bookings_cubit.dart';
 import '../cubit/my_bookings/my_bookings_state.dart';
@@ -56,9 +57,38 @@ class _BookingsTab extends StatelessWidget {
   }
 }
 
-class _TabBody extends StatelessWidget {
+class _TabBody extends StatefulWidget {
   final BookingScope scope;
   const _TabBody({required this.scope});
+
+  @override
+  State<_TabBody> createState() => _TabBodyState();
+}
+
+class _TabBodyState extends State<_TabBody> {
+  bool _shownBefore = false;
+
+  /// Reloads the list when this tab comes back on screen.
+  ///
+  /// The shell keeps this tab built while another tab is showing, so nothing
+  /// reloads when the player comes back to it, and a booking confirmed or
+  /// cancelled while the tab was hidden leaves the list as it was. The reload
+  /// belongs here rather than after confirming, because confirming is only one of
+  /// the things that change this list.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = ShellVisibility.indexOf(context) == myBookingsBranch;
+    if (shown && !_shownBefore) {
+      final cubit = context.read<MyBookingsCubit>();
+      // The first show is already loading: the cubit loads when it is created.
+      if (cubit.state.status == MyBookingsStatus.loaded ||
+          cubit.state.status == MyBookingsStatus.error) {
+        cubit.load();
+      }
+    }
+    _shownBefore = shown;
+  }
 
   Future<void> _cancel(BuildContext context, String id) async {
     final l10n = context.l10n;
@@ -110,7 +140,7 @@ class _TabBody extends StatelessWidget {
                           AppAnalytics.event('booking_viewed');
                           context.push(AppRoutes.bookingDetailsPath(b.id));
                         },
-                        footer: scope == BookingScope.upcoming
+                        footer: widget.scope == BookingScope.upcoming
                             ? Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
