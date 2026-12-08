@@ -414,3 +414,16 @@ Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton
 Money: none
 Status: new
 Note: a server error (5xx) is the same snack bar through the same mapping, but no walk induces one: it would need the staging API to fail on purpose.
+
+## G-PLAYER-33: Delete my own account
+Roles: Player; seen by: -
+Start: signed in, on Profile, an account whose only bookings are its own.
+Steps:
+1. Player: taps "Delete my account" at the bottom of Profile.
+2. Player: reads what will be removed and confirms.
+End, on screen: the sign-in screen; the account no longer signs in (the same email and password are refused with the app's invalid-credentials message).
+End, in the data: the AspNetUsers row and its UserNotifications, Bookings, RefreshTokens, PasswordResetTokens and DeviceTokens rows are gone; the slot its booking held is free.
+Keys: ProfileKeys.deleteAccountTile, DialogKeys.confirmButton, LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton
+Money: none
+Status: new
+Note: this walk deletes the account it signs in with, so it needs its own throwaway player account (seeded per run), not the shared staging player.

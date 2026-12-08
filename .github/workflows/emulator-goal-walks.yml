@@ -141,6 +141,7 @@ jobs:
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_03_test.dart player-G-PLAYER-03 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_21_test.dart player-G-PLAYER-21 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 com.marmah90.player.staging
       - name: Check monitoring and push initialised
         if: always()
         run: |

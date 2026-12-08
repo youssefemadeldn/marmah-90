@@ -10,6 +10,13 @@ These three files are the approved answer key for the Marmah 90 user-goal tests:
 
 **Third approval, 2026-12-07:** Emad asked the sign-in goals to state what the app shows when the sign-in is refused, not only when it works ("assert what the app actually shows including wrong-credentials/server error"). `player-app-goals.md` gains `G-PLAYER-32` and `admin-app-goals.md` gains `G-ADMIN-28` for each app's refusal. `G-PLAYER-03` and `G-ADMIN-01` keep their frozen text and are walked as they stand.
 
+**Fourth approval, 2026-12-08:** Emad approved a goal of its own for account
+deletion, the draft text that sat in the account-deletion pull request.
+`player-app-goals.md` gains `G-PLAYER-33`. The deletion it walks is a hard delete:
+the personal booking rows go with the account. The venue keeps its own record of
+the slot, the day and the price, which holds no personal data, so the venue's
+numbers do not change when somebody leaves.
+
 **Owner-approved and frozen on 2026-12-07.** Emad approved them as they stood at 13:52 EET that day. From here they are read-only: a walk, a build brief and a report compare against them, and nothing in a run edits them.
 
 Each file's header records the approval and its date (`owner-approved 2026-12-07`). Nothing else in the files was rewritten to match this page.

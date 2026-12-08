@@ -38,6 +38,7 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
 | `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
 | `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
+| `g_player_33_test.dart` (G-PLAYER-33) | a throwaway player account this walk registers through the app, then deletes | the account itself, deleted again by the walk; nothing left behind |
 | `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
 | `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
 
@@ -138,3 +139,16 @@ goal that is honestly blocked.
 Test accounts come from repository secrets as dart defines: `PLAYER_EMAIL`,
 `PLAYER_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. They are never written in a
 file in this repo.
+
+## A goal that deletes what it used
+
+`g_player_33_test.dart` walks account deletion. The account is the walk's own: it
+registers a fresh one through the app's registration screen with an email and a
+phone carrying the run's stamp, deletes it from Profile, and then proves the same
+credentials are refused. Nothing of it is left on staging and no throwaway
+credential has to be passed in.
+
+The goal's note asks for an account of its own per run rather than the shared
+staging player; registering it in the app is how this walk gets one, without a
+seed step and without a secret. What the walk cannot see is the rows in the
+database: that half of the goal is covered by `AccountDeletionTests` in the API.
