@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Builds the staging debug APK for one integration-test target, retrying the
+# attempts that need the network instead of failing the whole job.
+#
+# Why this exists: the Gradle build resolves its plugins and dependencies from
+# Maven Central on a cold cache, and Maven Central has answered 429 Too Many
+# Requests to these runners more than once. A 429 is the network, not the app, and
+# re-running a whole emulator job to get past it wastes a runner and an emulator
+# boot. Three attempts with a growing wait get past a short burst; a real build
+# error still fails, and it fails the same way on every attempt.
+#
+# Usage:
+#   scripts/build-staging-apk.sh <app-dir> <target>
+#
+# Example:
+#   scripts/build-staging-apk.sh player_app integration_test/harness_smoke_test.dart
+#
+# The credentials reach the build the same way they always have: as --dart-define
+# values taken from the environment, never written to a file and never printed.
+
+set -euo pipefail
+
+APP_DIR="${1:?app directory, e.g. player_app}"
+TARGET="${2:?integration test target, e.g. integration_test/harness_smoke_test.dart}"
+ATTEMPTS="${BUILD_ATTEMPTS:-3}"
+DELAY="${BUILD_RETRY_SECONDS:-20}"
+ENVIRONMENT="${ENVIRONMENT:-staging}"
+LOG="${BUILD_LOG:-/tmp/build-staging-apk.log}"
+
+if [ "$ENVIRONMENT" != "staging" ]; then
+  echo "REFUSING TO BUILD: ENVIRONMENT is '$ENVIRONMENT'; the walks build staging only." >&2
+  exit 1
+fi
+
+cd "$APP_DIR"
+
+attempt=1
+while : ; do
+  echo "== build: attempt $attempt of $ATTEMPTS: $APP_DIR $TARGET"
+  status=0
+  flutter build apk --debug --flavor staging --target "$TARGET" \
+    --dart-define=ENVIRONMENT=staging \
+    --dart-define=GIT_SHA="${GITHUB_SHA:-local}" \
+    --dart-define=PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:-}" \
+    --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \
+    --dart-define=ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}" \
+    --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}" \
+    2>&1 | tee "$LOG" || status=$?
+
+  if [ "$status" = "0" ]; then
+    echo "== build: done on attempt $attempt"
+    exit 0
+  fi
+
+  if grep -qE 'Received status code 429|Too Many Requests|Gradle threw an error while downloading artifacts from the network|Could not GET .https://' "$LOG"; then
+    echo "== build: attempt $attempt failed while downloading build dependencies (Maven Central answered 429 or the download did not complete); that is the network, not the app" >&2
+  else
+    echo "== build: attempt $attempt failed to compile" >&2
+  fi
+
+  if [ "$attempt" -ge "$ATTEMPTS" ]; then
+    echo "== build: giving up after $attempt attempts; the last attempt's output is in $LOG" >&2
+    exit "$status"
+  fi
+
+  echo "== build: waiting ${DELAY}s before attempt $((attempt + 1))"
+  sleep "$DELAY"
+  attempt=$((attempt + 1))
+  DELAY=$((DELAY * 3))
+done

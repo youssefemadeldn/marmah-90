@@ -46,6 +46,7 @@ TARGET="${2:?integration test file, e.g. integration_test/harness_smoke_test.dar
 RUN_NAME="${3:?run name, e.g. player-G-PLAYER-01}"
 PACKAGE_ID="${4:?android package id, e.g. com.marmah90.player.staging}"
 
+REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 ENVIRONMENT="${ENVIRONMENT:-staging}"
 STAGING_API_URL="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
 PRODUCTION_API_URL="${PRODUCTION_API_URL:-https://marmah-api.169.58.64.110.sslip.io/api/v1}"
@@ -80,14 +81,11 @@ EVIDENCE_DIR="build/emulator-evidence/$RUN_NAME"
 rm -rf "$EVIDENCE_DIR"
 mkdir -p "$EVIDENCE_DIR/screenshots"
 
+# The build lives in its own script so that a Maven Central 429 is retried with a
+# wait instead of costing the whole job; see scripts/build-staging-apk.sh.
 echo "== $RUN_NAME: building the staging test build for $TARGET"
-flutter build apk --debug --flavor staging --target "$TARGET" \
-  --dart-define=ENVIRONMENT=staging \
-  --dart-define=GIT_SHA="${GITHUB_SHA:-local}" \
-  --dart-define=PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:-}" \
-  --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \
-  --dart-define=ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}" \
-  --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}"
+BUILD_LOG="$EVIDENCE_DIR/build.log" \
+  bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$REPO_ROOT/$APP_DIR" "$TARGET"
 
 echo "== $RUN_NAME: fresh install, so the walk starts with no stored session"
 adb -s "$DEVICE" uninstall "$PACKAGE_ID" >/dev/null 2>&1 || true
