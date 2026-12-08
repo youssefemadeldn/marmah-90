@@ -36,15 +36,32 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | --- | --- | --- |
 | `g_player_01_test.dart` (G-PLAYER-01) | nobody | nothing |
 | `g_player_31_test.dart` (G-PLAYER-31) | nobody | nothing (stores the consent choice on the device) |
-| `g_player_03_test.dart` (G-PLAYER-03) | the staging player account | one refresh token for that account |
-| `g_player_32_test.dart` (G-PLAYER-32) | nobody: the password is wrong on purpose | nothing |
-| `g_player_14_test.dart` (G-PLAYER-14) | the staging player account | one refresh token; the past bookings it reads are seeded before the walks by `scripts/seed-goal-state.sh` |
-| `g_player_21_test.dart` (G-PLAYER-21) | the staging player account | `NotifyOffers=false` for that account |
-| `g_player_20_test.dart` (G-PLAYER-20) | the staging player account | one `DeviceTokens` row for that account |
-| `g_player_06_test.dart` (G-PLAYER-06) | the staging player account | one refresh token for that account |
-| `g_player_18_test.dart` (G-PLAYER-18) | the staging player account | one refresh token; leaves the analytics choice as it found it (on) |
-| `g_player_19_test.dart` (G-PLAYER-19) | the staging player account | one refresh token for that account |
-| `g_player_24_test.dart` (G-PLAYER-24) | the staging player account | one refresh token, then signs out: it ends signed out |
+| `g_player_03_test.dart` (G-PLAYER-03) | the shared staging player account | one refresh token for that account |
+| `g_player_32_test.dart` (G-PLAYER-32) | nobody: the shared account's email with a password that is wrong on purpose | nothing |
+| `g_player_14_test.dart` (G-PLAYER-14) | the account the seed registers for this run | one refresh token; the past bookings it reads are seeded before the walks by `scripts/seed-goal-state.sh` |
+| `g_player_21_test.dart` (G-PLAYER-21) | an account it registers for itself | `NotifyOffers=false` for that account |
+| `g_player_20_test.dart` (G-PLAYER-20) | the shared staging player account | one `DeviceTokens` row for that account |
+| `g_player_06_test.dart` (G-PLAYER-06) | an account it registers for itself | one refresh token for that account |
+| `g_player_18_test.dart` (G-PLAYER-18) | an account it registers for itself | one refresh token; leaves the analytics choice as it found it (on) |
+| `g_player_19_test.dart` (G-PLAYER-19) | an account it registers for itself | one refresh token for that account |
+| `g_player_24_test.dart` (G-PLAYER-24) | an account it registers for itself | one refresh token, then signs out: it ends signed out |
+| `g_player_07_test.dart` (G-PLAYER-07) | an account it registers for itself | one refresh token and one booking, cancelled again by the walk's cleanup |
+| `g_player_08_test.dart` (G-PLAYER-08) | an account it registers for itself | one refresh token; the hold it takes is released, so no booking is left |
+| `g_player_15_test.dart` (G-PLAYER-15) | an account it registers for itself | one refresh token and one booking, cancelled again by the walk's cleanup |
+| `g_player_12_test.dart` (G-PLAYER-12) | an account it registers for itself | one refresh token and one booking, cancelled by the goal itself |
+
+Every walk that books, holds or changes an account's settings registers its own
+account first (`registerWalkAccount()` in `lib.dart`): the app's Create account
+screen, filled in with a stamped email, and the walk signs in as it. Two runs of
+the same walk therefore never share a booking limit, a leftover hold or a settings
+change, and a walk that fails leaves its mess on an account nothing else reads.
+Three accounts are shared: the staging player account (the sign-in goal, the push
+goal, and the refusal walk that only types its email), and the account the seed
+registers for its own run.
+
+The accounts the walks register stay behind on staging until account deletion
+ships (PR #35), which is the only thing that removes an account. They are stamped
+`walk-<goal>-<run>@example.test`, so they are easy to pick out.
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -140,9 +157,15 @@ goal that is honestly blocked.
 
 ## Accounts
 
-Test accounts come from repository secrets as dart defines: `PLAYER_EMAIL`,
-`PLAYER_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. They are never written in a
-file in this repo.
+The shared accounts come from repository secrets as dart defines:
+`PLAYER_EMAIL`, `PLAYER_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. They are never
+written in a file in this repo.
+
+The seeded goal's account is not a secret: `scripts/seed-goal-state.sh` registers
+it during the run and hands it to the walk as `SEEDED_PLAYER_EMAIL` and
+`SEEDED_PLAYER_PASSWORD` through `$GITHUB_ENV`, and the build passes both on. A
+local run without the seed leaves those defines empty, and the walk fails before
+its first step saying so.
 
 ## A goal whose start state has to be seeded
 
@@ -155,6 +178,10 @@ same edit an admin can make on the board. Nothing is deleted and no slot is
 invented. The expired half needs a hold that has run out, so the script sets the
 hold to one minute for the moment it takes to make that hold and puts the setting
 back exactly as it found it.
+
+The script also registers the account it seeds for, stamped with the run, so the
+walk signs in as an account this run made and no other run has touched. It signs
+in the staging admin only for the slot and booking edits that need an admin.
 
 The walk itself changes nothing: it signs in, opens My bookings, switches to Past
 and reads the statuses with the app's own labels.

@@ -45,17 +45,25 @@ while : ; do
     --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \
     --dart-define=ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}" \
     --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}" \
+    --dart-define=SEEDED_PLAYER_EMAIL="${MARMAH_SEEDED_PLAYER_EMAIL:-}" \
+    --dart-define=SEEDED_PLAYER_PASSWORD="${MARMAH_SEEDED_PLAYER_PASSWORD:-}" \
     2>&1 | tee "$LOG" || status=$?
 
   if [ "$status" = "0" ]; then
     echo "== build: done on attempt $attempt"
+    if [ -n "${APK_OUT:-}" ]; then
+      # One APK per walk, kept where the emulator step can install it later.
+      cp "build/app/outputs/flutter-apk/app-${ENVIRONMENT}-debug.apk" "$APK_OUT"
+      echo "== build: $APK_OUT"
+    fi
     exit 0
   fi
 
   if grep -qE 'Received status code 429|Too Many Requests|Gradle threw an error while downloading artifacts from the network|Could not GET .https://' "$LOG"; then
     echo "== build: attempt $attempt failed while downloading build dependencies (Maven Central answered 429 or the download did not complete); that is the network, not the app" >&2
   else
-    echo "== build: attempt $attempt failed to compile" >&2
+    echo "== build: attempt $attempt failed to compile, and a compile error reads the same on every attempt" >&2
+    exit "$status"
   fi
 
   if [ "$attempt" -ge "$ATTEMPTS" ]; then

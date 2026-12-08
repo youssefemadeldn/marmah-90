@@ -38,11 +38,6 @@ void main() {
 
   testWidgets('G-PLAYER-21 turns Offers off and keeps it off', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
-    final password = requireAccount(
-      'PLAYER_PASSWORD',
-      TestAccounts.playerPassword,
-    );
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-21');
@@ -62,22 +57,10 @@ void main() {
           () => onScreen(LoginKeys.emailField),
         );
         expect(arrived, isTrue, reason: 'the sign-in screen never came up');
-        await tester.enterText(find.byKey(LoginKeys.emailField), email);
-        await tester.enterText(find.byKey(LoginKeys.passwordField), password);
-        await tester.pump();
-        await tester.tap(find.byKey(LoginKeys.signInButton));
-        final signedIn = await pumpUntil(
-          tester,
-          () => onScreen(ShellKeys.navBar),
-          timeout: const Duration(seconds: 45),
-        );
-        expect(
-          signedIn,
-          isTrue,
-          reason: 'the app never signed in (waited 45s for '
-              '${ShellKeys.navBar}); the staging API refused the account or '
-              'the sign-in did not complete',
-        );
+        // This walk turns Offers off, which is a setting on the account, so it
+        // signs in as an account of its own rather than changing the one every
+        // other walk shares.
+        await registerWalkAccount(tester, 'G-PLAYER-21');
       },
     );
 

@@ -73,10 +73,16 @@ void main() {
 
   testWidgets('G-PLAYER-14 reviews past bookings', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
+    // This goal's start state is made by scripts/seed-goal-state.sh, which also
+    // registers the account it makes it for, so the walk signs in as an account
+    // only this run has ever used.
+    final email = requireAccount(
+      'SEEDED_PLAYER_EMAIL',
+      TestAccounts.seededPlayerEmail,
+    );
     final password = requireAccount(
-      'PLAYER_PASSWORD',
-      TestAccounts.playerPassword,
+      'SEEDED_PLAYER_PASSWORD',
+      TestAccounts.seededPlayerPassword,
     );
     await prepareScreenshots(binding);
 

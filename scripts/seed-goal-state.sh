@@ -17,17 +17,18 @@
 # it never prints a credential or a token, and it writes nothing into the repo.
 #
 # Usage:
-#   MARMAH_STAGING_PLAYER_EMAIL=... MARMAH_STAGING_PLAYER_PASSWORD=... \
 #   MARMAH_STAGING_ADMIN_EMAIL=... MARMAH_STAGING_ADMIN_PASSWORD=... \
 #   scripts/seed-goal-state.sh
+#
+# It registers the player it seeds for, so no player credential is needed: the
+# account is made here, stamped with the run, and handed to the walk through
+# $GITHUB_ENV as MARMAH_SEEDED_PLAYER_EMAIL and MARMAH_SEEDED_PLAYER_PASSWORD.
 #
 # It needs curl and jq, both on the runner already.
 
 set -euo pipefail
 
 API="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
-PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:?player email is not set}"
-PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:?player password is not set}"
 ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:?admin email is not set}"
 ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:?admin password is not set}"
 
@@ -75,9 +76,32 @@ login() { # email password -> token on stdout
     die "the API refused the sign-in ($(printf '%s' "$body" | jq -r '.message // "no message"'))"
 }
 
-say "signing in the staging admin and player"
+say "signing in the staging admin"
 ADMIN_TOKEN=$(login "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
-PLAYER_TOKEN=$(login "$PLAYER_EMAIL" "$PLAYER_PASSWORD")
+
+# --- the account this run's walk signs in as ----------------------------------
+# The seeded goal signs in as an account made for this run, not as the account every
+# other walk shares. Two runs cannot then fight over one account's booking limit,
+# and a run that fails leaves nothing behind on an account another run will use.
+say "registering this run's own player account"
+STAMP="$(date -u +%Y%m%d%H%M%S)$$"
+SEEDED_EMAIL="walk-g-player-14-$STAMP@example.test"
+SEEDED_PHONE="+2010${STAMP: -8}"
+SEEDED_PASSWORD='Walk-Passw0rd!'
+REGISTERED=$(curl -sS -X POST "$API/auth/register" -H 'Content-Type: application/json' \
+  -d "$(jq -cn --arg e "$SEEDED_EMAIL" --arg p "$SEEDED_PASSWORD" --arg ph "$SEEDED_PHONE" \
+       '{fullName:"Walk G-PLAYER-14", nickname:"walk14", phone:$ph, email:$e, password:$p}')")
+PLAYER_TOKEN=$(printf '%s' "$REGISTERED" | jq -er '.data.accessToken // empty') ||
+  die "the API refused to register this run's player ($(printf '%s' "$REGISTERED" | jq -r '.message // "no message"'))"
+say "this run's player is $SEEDED_EMAIL"
+if [ -n "${GITHUB_ENV:-}" ]; then
+  {
+    printf 'MARMAH_SEEDED_PLAYER_EMAIL=%s\n' "$SEEDED_EMAIL"
+    printf 'MARMAH_SEEDED_PLAYER_PASSWORD=%s\n' "$SEEDED_PASSWORD"
+  } >> "$GITHUB_ENV"
+else
+  say "GITHUB_ENV is not set, so the walk will not be handed this account"
+fi
 
 # The pitch info needs a signed-in player, so this uses the player's token.
 TODAY=$(post GET /pitch "$PLAYER_TOKEN" | jq -er '.data.todayBusinessDate') ||
@@ -88,27 +112,6 @@ say "today's business date is $TODAY"
 SETTINGS=$(post GET /admin/settings "$ADMIN_TOKEN") || die "could not read the pitch settings"
 HOLD_MINUTES=$(printf '%s' "$SETTINGS" | jq -er '.data.holdMinutes')
 say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a moment"
-
-# --- make room for the seed ---------------------------------------------------
-# The staging player account is the test account every walk shares, and a walk that
-# fails before its cleanup leaves its booking behind. Three of those and nothing can
-# book on that account any more: the API refuses the fourth upcoming booking, which
-# is what stopped this seed on 2026-12-08 with "You reached the limit of upcoming
-# bookings". So the bookings that are still upcoming are cancelled by the admin
-# first, which is the same cancel an admin can make on the board. The account is a
-# staging test account and every booking on it was made by a walk.
-say "clearing the player's upcoming bookings, so the seed has room"
-MINE=$(post GET "/bookings/mine?scope=upcoming" "$PLAYER_TOKEN") ||
-  die "could not read the player's upcoming bookings"
-LEFTOVERS=$(printf '%s' "$MINE" |
-  jq -r '.data[]? | select(.status == "Held" or .status == "Confirmed") | .id')
-for leftover in $LEFTOVERS; do
-  post DELETE "/admin/bookings/$leftover" "$ADMIN_TOKEN" \
-    '{"reason":"goal seed: clearing a booking an earlier run left behind"}' >/dev/null ||
-    die "could not cancel the leftover booking $leftover, so the seed has no room"
-  say "cancelled leftover booking $leftover"
-done
-say "leftovers cancelled: $(printf '%s' "$LEFTOVERS" | grep -c . || true)"
 
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
@@ -179,16 +182,21 @@ sleep 75
 #
 # The window a slot lands in has to be free. The board keeps its slots on a grid,
 # so the candidates here are whole slot lengths back from where the slot was, which
-# stays on that grid, and it tries forty of them. Fixed hour offsets were the first
-# version of this and they collided with the slots the previous run had already
-# moved into the past, so a second seed run could not place its own.
+# stays on that grid. Fixed hour offsets were the first version of this and they
+# collided with the slots the previous run had already moved into the past, so a
+# second seed run could not place its own.
+#
+# Forty windows is not enough either: every run parks two slots in the past and
+# nothing ever removes them, so the two and a half days behind the slot fill up
+# (run 48052313159: all forty were taken). After the near ones the search steps
+# much further back, where a window is free because almost nothing is there.
 move_to_past() { # slot-id label original-start original-end
   local slot="$1" label="$2" origin_start="$3" origin_end="$4"
   local origin_epoch dur k start_epoch end_epoch start end
   origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
   dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
   [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
-  for k in $(seq 1 40); do
+  for k in $(seq 1 40) 100 200 400 800 1600 3200 4800; do
     start_epoch=$(( origin_epoch - k * dur ))
     end_epoch=$(( start_epoch + dur ))
     [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
@@ -200,7 +208,7 @@ move_to_past() { # slot-id label original-start original-end
       return 0
     fi
   done
-  die "could not move the $label booking's slot into the past: forty free-looking windows in the past were all taken"
+  die "could not move the $label booking's slot into the past: every candidate window in the past was taken"
 }
 move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
 move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
