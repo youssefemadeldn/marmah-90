@@ -1,0 +1,97 @@
+// G-PLAYER-08: Release a hold instead of confirming it.
+//
+// From tests/goals/player-app-goals.md (frozen, owner-approved 2026-12-07):
+//   Roles: Player; seen by: Admin
+//   Start: signed in; a live hold created in the previous step's screen.
+//   1. Player: on the hold screen, taps "Release slot".
+//   End, on screen: back on home, a "Hold cancelled" message, the slot Available
+//   again.
+//   End, in the data: the booking Status=Cancelled, CancelledBy=Player; the slot
+//   free for others.
+//
+// The walk makes its own hold, because the goal's start is a live hold on the
+// hold screen and a hold only exists inside a hold window. It then reads the
+// same slot card again on the board: Available is the end state the goal names,
+// and it is the one thing the walk can see that proves the release landed.
+//
+// Run it with:
+//   scripts/emulator-walk.sh player_app \
+//     integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 \
+//     com.marmah90.player.staging
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:player_app/core/keys.dart';
+import 'package:player_app/features/slots/domain/entities/slot.dart'
+    show SlotStatus;
+
+import 'lib.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('G-PLAYER-08 releases a hold', (tester) async {
+    assertStagingBuild();
+    await prepareScreenshots(binding);
+
+    final walk = Walk(binding, 'G-PLAYER-08');
+    var slotId = '';
+
+    await walk.step(
+      tester,
+      'signed-in',
+      'Player is signed in and the board is up',
+      () async {
+        await launchApp();
+        await registerWalkAccount(tester, 'G-PLAYER-08');
+      },
+    );
+
+    await walk.step(
+      tester,
+      'hold',
+      'Player holds a slot and sits on the hold screen',
+      () async {
+        slotId = await holdSlot(tester, availableSlotCard(tester));
+      },
+    );
+
+    await walk.step(
+      tester,
+      'released',
+      'Player taps "Release slot" and lands back on home',
+      () async {
+        await tester.tap(find.byKey(HoldKeys.releaseButton));
+        final home = await pumpUntil(
+          tester,
+          () => onScreen(HomeKeys.slotList),
+          timeout: const Duration(seconds: 45),
+        );
+        expect(
+          home,
+          isTrue,
+          reason: 'releasing the hold did not land back on home (waited 45s '
+              'for ${HomeKeys.slotList})',
+        );
+      },
+    );
+
+    await walk.step(
+      tester,
+      'available-again',
+      'The slot the hold was on reads Available again',
+      () async {
+        final free = await pumpUntil(tester, () {
+          return slotStatusOnBoard(tester, slotId) == SlotStatus.available;
+        }, timeout: const Duration(seconds: 45));
+        expect(
+          free,
+          isTrue,
+          reason: 'the slot $slotId does not read Available after the release '
+              '(it reads ${slotStatusOnBoard(tester, slotId)}), so the slot was '
+              'not freed',
+        );
+      },
+    );
+  });
+}

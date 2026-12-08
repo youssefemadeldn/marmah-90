@@ -14,12 +14,19 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Key;
+import 'package:flutter/widgets.dart' show Key, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/constants/api_constants.dart';
+import 'package:player_app/core/keys.dart';
+import 'package:player_app/features/slots/domain/entities/slot.dart'
+    show SlotStatus;
+import 'package:player_app/features/bookings/presentation/widgets/booking_card.dart'
+    show BookingCard;
+import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart'
+    show SlotCard;
 import 'package:player_app/core/monitoring/monitoring_service.dart'
     show kAnalyticsConsentKey;
 import 'package:player_app/main.dart' as app;
@@ -74,6 +81,16 @@ class TestAccounts {
   );
   static const String adminEmail = String.fromEnvironment('ADMIN_EMAIL');
   static const String adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
+
+  /// The account the seed registered for this run, for a goal whose start state
+  /// the app cannot make by itself. The seed makes it over the API and hands it in
+  /// as a define, so the goal signs in as an account only this run has ever used.
+  static const String seededPlayerEmail = String.fromEnvironment(
+    'SEEDED_PLAYER_EMAIL',
+  );
+  static const String seededPlayerPassword = String.fromEnvironment(
+    'SEEDED_PLAYER_PASSWORD',
+  );
 }
 
 /// Fails the walk before its first step unless the account CI hands in is
@@ -155,6 +172,368 @@ Future<void> goBack(WidgetTester tester) async {
   }
   await tester.binding.handlePopRoute();
   await tester.pump();
+}
+
+
+/// Finds every widget whose key starts with [prefix].
+///
+/// Some keys carry an id the walk cannot know before it has read the board:
+/// `home.dayTab.<yyyy-MM-dd>`, `home.slotCard.<slot id>`,
+/// `myBookings.card.<booking id>`, `notifications.tile.<notification id>`.
+/// A walk reaches those cards by their prefix and then reads the id off the
+/// widget it found. It never falls back to visible text, which changes with the
+/// language and the copy.
+Finder byKeyPrefix(String prefix) => find.byWidgetPredicate(
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith(prefix),
+);
+
+/// The key a widget carries, as text, for failure messages and for the id a
+/// per-item key holds.
+String keyText(WidgetTester tester, Finder finder) =>
+    (tester.widget(finder).key! as ValueKey<String>).value;
+
+/// Signs the staging player account in and waits for the shell.
+///
+/// Every goal that starts signed in does this the same way, so it lives here
+/// once: type the email and password CI hands in, tap "Sign in", wait for the
+/// bottom navigation shell. A refusal from staging fails the walk and says what
+/// it waited for; nothing is skipped and nothing is retried into a pass.
+Future<void> signInPlayer(
+  WidgetTester tester, {
+  required String email,
+  required String password,
+}) async {
+  final arrived = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(
+    arrived,
+    isTrue,
+    reason: 'the sign-in screen never came up (waited 30s for '
+        '${LoginKeys.emailField})',
+  );
+  await tester.enterText(find.byKey(LoginKeys.emailField), email);
+  await tester.enterText(find.byKey(LoginKeys.passwordField), password);
+  await tester.pump();
+  await tester.tap(find.byKey(LoginKeys.signInButton));
+  final signedIn = await pumpUntil(
+    tester,
+    () => onScreen(ShellKeys.navBar),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    signedIn,
+    isTrue,
+    reason: 'the app never signed in (waited 45s for ${ShellKeys.navBar}); the '
+        'staging API refused the account or the sign-in did not complete',
+  );
+}
+
+/// The account a walk registered for itself.
+class WalkAccount {
+  const WalkAccount({required this.email, required this.password});
+  final String email;
+  final String password;
+}
+
+/// Registers an account for this walk through the app's own registration screen,
+/// and leaves the app signed in as it.
+///
+/// The staging player account used to be shared by every walk, and that does not
+/// work: three upcoming bookings is its limit, a walk that fails before its cleanup
+/// leaves a booking behind, and two runs at once fight over the same rows and the
+/// same settings. A walk that books or changes state now arrives the way a real
+/// player does, with an account of its own, stamped so two runs cannot collide.
+/// Nothing else ever signs in as it, so no walk can be blocked by another one's
+/// leftovers.
+///
+/// The account is not deleted at the end: deleting an account is its own goal, and
+/// until that flow is on staging an account with no bookings behind it is harmless.
+Future<WalkAccount> registerWalkAccount(
+  WidgetTester tester,
+  String goalId,
+) async {
+  final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+  final slug = goalId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+  final account = WalkAccount(
+    email: 'walk-$slug-$stamp@example.test',
+    password: 'Walk-Passw0rd!',
+  );
+
+  final arrived = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(
+    arrived,
+    isTrue,
+    reason: 'the sign-in screen never came up (waited 30s for '
+        '${LoginKeys.emailField}), so this walk cannot make its own account',
+  );
+  await tester.tap(find.byKey(LoginKeys.createAccountButton));
+  final form = await pumpUntil(
+    tester,
+    () => onScreen(RegisterKeys.fullNameField),
+  );
+  expect(
+    form,
+    isTrue,
+    reason: 'the "Create account" button did not open the registration form',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.fullNameField),
+    'Walk $goalId',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.nicknameField),
+    'walk${stamp.substring(stamp.length - 6)}',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.phoneField),
+    '+2010${stamp.substring(stamp.length - 8)}',
+  );
+  await tester.enterText(find.byKey(RegisterKeys.emailField), account.email);
+  await tester.enterText(
+    find.byKey(RegisterKeys.passwordField),
+    account.password,
+  );
+  await tester.pump();
+  await tester.tap(find.byKey(RegisterKeys.submitButton));
+  final signedIn = await pumpUntil(
+    tester,
+    () => onScreen(ShellKeys.navBar),
+    timeout: const Duration(seconds: 60),
+  );
+  expect(
+    signedIn,
+    isTrue,
+    reason: 'registering ${account.email} did not land on the board: the API '
+        'refused the registration or it never finished',
+  );
+  return account;
+}
+
+/// Opens the Profile tab and waits for its rows.
+Future<void> openProfile(WidgetTester tester) async {
+  await tester.tap(find.byKey(ShellKeys.profileTab));
+  final profile = await pumpUntil(
+    tester,
+    () => onScreen(ProfileKeys.notificationsTile),
+  );
+  expect(
+    profile,
+    isTrue,
+    reason: 'the Profile tab never showed its rows (waited 30s for '
+        '${ProfileKeys.notificationsTile})',
+  );
+}
+
+
+/// Taps a control that may sit below the fold.
+///
+/// A tap on a control the list has not built, or that sits off screen, does
+/// nothing at all, and the walk then waits for a screen that never comes (run
+/// 48010604397: G-PLAYER-24's log out button was below the fold on Profile, the
+/// tap never reached it, and the confirmation the goal expects never appeared).
+/// This scrolls the control into view first, then taps it.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pump(const Duration(milliseconds: 200));
+  await tester.tap(finder);
+  await tester.pump();
+}
+
+
+/// The booking cards on screen, as their ids.
+Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
+  'myBookings.card.',
+).evaluate().map((e) => (e.widget.key! as ValueKey<String>).value).toSet();
+
+/// A slot card on the board that reads Available, as a Finder.
+///
+/// A walk cannot know a slot id before it has read the board, so it reads the
+/// cards' own statuses. A board with no free slot is not the Start the booking
+/// goals describe, so the walk says so and stops rather than booking something
+/// else.
+///
+/// The card it picks is the first one starting more than [cancelWindowLead]
+/// ahead, because the walks that book also cancel their booking afterwards and
+/// the app only offers the cancel block while the booking is still inside the
+/// player's cancel window (C-02). Picking the first free slot on a late-morning
+/// board picks one that is inside that window, which leaves the booking behind
+/// when the walk ends. When no card is that far ahead, the latest-starting
+/// Available card is the next best, since it is the one furthest from the
+/// window.
+const Duration cancelWindowLead = Duration(hours: 3);
+
+Finder availableSlotCard(WidgetTester tester) {
+  final now = DateTime.now();
+  final lead = now.add(cancelWindowLead);
+  Finder? latestAvailable;
+  DateTime? latestStart;
+  for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
+    final card = element.widget as SlotCard;
+    if (card.slot.displayStatus(now) != SlotStatus.available) continue;
+    final finder = find.byKey(HomeKeys.slotCard(card.slot.id));
+    if (card.slot.startsAt.isAfter(lead)) return finder;
+    if (latestStart == null || card.slot.startsAt.isAfter(latestStart)) {
+      latestStart = card.slot.startsAt;
+      latestAvailable = finder;
+    }
+  }
+  if (latestAvailable != null) return latestAvailable;
+  fail(
+    'the board shows no Available slot card, so a booking goal cannot start; '
+    'the slots on this day are all taken, running, closed or past',
+  );
+}
+
+/// The status a slot card is showing right now, or null when that card is not on
+/// the board.
+SlotStatus? slotStatusOnBoard(WidgetTester tester, String slotId) {
+  final finder = find.byKey(HomeKeys.slotCard(slotId));
+  if (finder.evaluate().isEmpty) return null;
+  return tester.widget<SlotCard>(finder).slot.displayStatus(DateTime.now());
+}
+
+/// Opens a slot's sheet, takes the hold, and lands on the hold screen.
+///
+/// Returns the slot's id, so the walk can read the same card again later.
+Future<String> holdSlot(WidgetTester tester, Finder card) async {
+  final slotId = tester.widget<SlotCard>(card).slot.id;
+  await tester.ensureVisible(card);
+  await tester.pump();
+  await tester.tap(card);
+  final sheet = await pumpUntil(
+    tester,
+    () => onScreen(SlotSheetKeys.bookButton),
+  );
+  expect(
+    sheet,
+    isTrue,
+    reason: 'the slot sheet never opened (waited 30s for '
+        '${SlotSheetKeys.bookButton})',
+  );
+  await tester.tap(find.byKey(SlotSheetKeys.bookButton));
+  final held = await pumpUntil(
+    tester,
+    () => onScreen(HoldKeys.countdown),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    held,
+    isTrue,
+    reason: 'the hold screen never came up after Book (waited 45s for '
+        '${HoldKeys.countdown}); the hold was refused or did not complete',
+  );
+  return slotId;
+}
+
+/// Confirms the hold and waits for My bookings, which is where a confirmed
+/// booking lands.
+Future<void> confirmHold(WidgetTester tester) async {
+  final ready = await pumpUntil(
+    tester,
+    () => onScreen(HoldKeys.confirmButton),
+  );
+  expect(
+    ready,
+    isTrue,
+    reason: 'the hold screen shows no confirm button (waited 30s for '
+        '${HoldKeys.confirmButton})',
+  );
+  await tester.tap(find.byKey(HoldKeys.confirmButton));
+  final landed = await pumpUntil(
+    tester,
+    () => onScreen(MyBookingsKeys.upcomingTab),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    landed,
+    isTrue,
+    reason: 'confirming did not land on My bookings (waited 45s for '
+        '${MyBookingsKeys.upcomingTab})',
+  );
+}
+
+/// Cancels the booking this walk just made, through the app.
+///
+/// This is cleanup, not a goal step. A player may hold at most 3 future
+/// bookings (C-04), so a walk that books one cancels it again when it is done,
+/// or the next run starts against a full account. The booking is found by the
+/// card that was not there before the walk booked, never by position in a list
+/// whose order the walk does not own.
+/// The key of the card for the booking this walk just made, or null while there is
+/// none.
+///
+/// Not simply the first new card. The staging account can carry a booking an
+/// earlier run left behind, a `Set` has no order, and a booking made minutes ago by
+/// something else has no cancel window left - so the card is the one whose own
+/// booking the app would still offer to cancel (C-02), which is also the state a
+/// walk that cancels needs.
+String? newCancelableCardKey(WidgetTester tester, Set<String> before) {
+  final now = DateTime.now();
+  for (final key in bookingCardKeys(tester).difference(before)) {
+    final finder = find.byKey(ValueKey<String>(key));
+    if (finder.evaluate().isEmpty) continue;
+    final card = tester.widget<BookingCard>(finder);
+    if (card.booking.canCancel(now)) return key;
+  }
+  return null;
+}
+
+/// Waits for [newCancelableCardKey], and returns the key it found.
+Future<String?> waitForNewCancelableCard(
+  WidgetTester tester,
+  Set<String> before,
+) async {
+  String? key;
+  await pumpUntil(tester, () {
+    key = newCancelableCardKey(tester, before);
+    return key != null;
+  });
+  return key;
+}
+
+Future<void> cancelBookingMadeByWalk(
+  WidgetTester tester,
+  Set<String> before,
+) async {
+  await tester.tap(find.byKey(ShellKeys.myBookingsTab));
+  await pumpUntil(tester, () => onScreen(MyBookingsKeys.upcomingTab));
+  final appeared = await pumpUntil(tester, () {
+    return bookingCardKeys(tester).difference(before).isNotEmpty;
+  });
+  expect(
+    appeared,
+    isTrue,
+    reason: 'the booking this walk made is not in My bookings, so it cannot be '
+        'cleaned up (C-04 keeps the account under 3 future bookings)',
+  );
+  final newKey = await waitForNewCancelableCard(tester, before);
+  expect(
+    newKey,
+    isNotNull,
+    reason: 'the new booking shows no cancel button inside its window (C-02), so '
+        'the cleanup could not run and the booking stays on staging',
+  );
+  final card = find.byKey(ValueKey<String>(newKey!));
+  final cancel = find.descendant(
+    of: card,
+    matching: find.byKey(BookingKeys.cancelButton),
+  );
+  await tapVisible(tester, cancel);
+  final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
+  expect(asked, isTrue, reason: 'cancelling did not ask for confirmation');
+  await tester.tap(find.byKey(DialogKeys.confirmButton));
+  final gone = await pumpUntil(
+    tester,
+    () => cancel.evaluate().isEmpty,
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    gone,
+    isTrue,
+    reason: 'the cleanup cancel did not take: $newKey still shows its cancel '
+        'button',
+  );
 }
 
 /// One user-goal walk: numbered steps, a screenshot after each one, and a

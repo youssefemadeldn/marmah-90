@@ -41,6 +41,7 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   pull_request:
@@ -49,6 +50,7 @@ on:
       - 'player_app/**'
       - 'admin_app/**'
       - 'scripts/emulator-walk.sh'
+      - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
@@ -61,11 +63,20 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Gradle's own retry for a repository that answers with an error, on top of the
+  # attempts scripts/build-staging-apk.sh makes.
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
   STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
   PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
   DEVICE: emulator-5554
 
 jobs:
+  # The admin jobs of two branches share one staging admin account, so they queue
+  # behind each other across branches. The player jobs do not need that: every walk
+  # that books or changes state registers its own account, and the seeded goal signs
+  # in as an account the seed registers for its run, so two runs never touch the
+  # same player. The workflow-level group above still cancels a branch's own older
+  # run when it is pushed again.
   staging-guard:
     name: Refuse anything that points at production
     runs-on: ubuntu-latest
@@ -101,6 +112,22 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-player_app-${{ runner.os }}-${{ hashFiles('player_app/android/**/*.gradle*', 'player_app/android/gradle/wrapper/gradle-wrapper.properties', 'player_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-player_app-${{ runner.os }}-
       - name: Install dependencies
         working-directory: player_app
         run: flutter pub get
@@ -116,6 +143,28 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Warm the Gradle build before the emulator boots
+        # The one build that can need the network is done here, before an emulator
+        # is up: a 429 then costs a build step, not an emulator boot and a job.
+        # The walks build the same project again from a warm cache.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-staging-apk.sh player_app integration_test/harness_smoke_test.dart
+      - name: Seed the state G-PLAYER-14 needs
+        # A booking can only be made on a slot that is still ahead, so the past
+        # state this goal reads is seeded here, over the API, before the walks
+        # start. The script makes the bookings while their slots are in the
+        # future and then moves those slots into the past through the admin API.
+        # Nothing is deleted and no credential is printed.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-goal-state.sh
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -141,6 +190,15 @@ jobs:
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_03_test.dart player-G-PLAYER-03 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_21_test.dart player-G-PLAYER-21 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_06_test.dart player-G-PLAYER-06 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_07_test.dart player-G-PLAYER-07 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_15_test.dart player-G-PLAYER-15 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_12_test.dart player-G-PLAYER-12 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 com.marmah90.player.staging
       - name: Check monitoring and push initialised
         if: always()
@@ -190,6 +248,22 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-player_app-${{ runner.os }}-${{ hashFiles('player_app/android/**/*.gradle*', 'player_app/android/gradle/wrapper/gradle-wrapper.properties', 'player_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-player_app-${{ runner.os }}-
       - name: Install dependencies
         working-directory: player_app
         run: flutter pub get
@@ -205,6 +279,16 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Warm the Gradle build before the emulator boots
+        # The one build that can need the network is done here, before an emulator
+        # is up: a 429 then costs a build step, not an emulator boot and a job.
+        # The walks build the same project again from a warm cache.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-staging-apk.sh player_app integration_test/harness_smoke_test.dart
       - name: "Emulator: the push goal"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -249,6 +333,9 @@ jobs:
     needs: staging-guard
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    concurrency:
+      group: emulator-admin-staging
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -260,6 +347,22 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-admin_app-${{ runner.os }}-${{ hashFiles('admin_app/android/**/*.gradle*', 'admin_app/android/gradle/wrapper/gradle-wrapper.properties', 'admin_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-admin_app-${{ runner.os }}-
       - name: Install dependencies
         working-directory: admin_app
         run: flutter pub get
@@ -275,6 +378,16 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh admin_app staging com.marmah90.admin.staging
+      - name: Warm the Gradle build before the emulator boots
+        # The one build that can need the network is done here, before an emulator
+        # is up: a 429 then costs a build step, not an emulator boot and a job.
+        # The walks build the same project again from a warm cache.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-staging-apk.sh admin_app integration_test/harness_smoke_test.dart
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -296,6 +409,12 @@ jobs:
           script: |
             bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
             bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_01_test.dart admin-G-ADMIN-01 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_02_test.dart admin-G-ADMIN-02 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_05_test.dart admin-G-ADMIN-05 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_06_test.dart admin-G-ADMIN-06 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_07_test.dart admin-G-ADMIN-07 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_09_test.dart admin-G-ADMIN-09 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_10_test.dart admin-G-ADMIN-10 com.marmah90.admin.staging
             bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 com.marmah90.admin.staging
       - name: Check monitoring initialised
         if: always()
