@@ -54,8 +54,14 @@ sampler_pid=$!
 
 LIST=$(mktemp)
 bash "$REPO_ROOT/scripts/walk-list.sh" "$ROLE" >"$LIST"
+EXPECTED=$(wc -l <"$LIST")
+RAN=0
 
-while read -r app target run package_id; do
+# The list is read on fd 3, not on stdin: a walk is a script full of commands, and
+# one of them reading stdin eats the rest of the list. That is not hypothetical -
+# the first version of this loop read the list on stdin and the run walked the
+# smoke test and then reported that every walk had passed (run 48056765695).
+while read -r app target run package_id <&3; do
   [ -n "$app" ] || continue
   apk="$APK_DIR/$run.apk"
   if [ ! -s "$apk" ]; then
@@ -68,11 +74,19 @@ while read -r app target run package_id; do
   adb -s "$DEVICE" shell dumpsys cpuinfo 2>/dev/null | head -4 \
     | sed "s/^/== walks: guest cpu before $run: /" >>"$SAMPLE_LOG" || true
   PREBUILT_APK="$apk" \
-    bash "$REPO_ROOT/scripts/emulator-walk.sh" "$app" "$target" "$run" "$package_id" || {
+    bash "$REPO_ROOT/scripts/emulator-walk.sh" "$app" "$target" "$run" "$package_id" </dev/null || {
       echo "== walks: $run failed, so the walks after it did not run" >&2
       exit 1
     }
-done <"$LIST"
+  RAN=$((RAN + 1))
+done 3<"$LIST"
 rm -f "$LIST"
 
-echo "== walks: every $ROLE walk passed"
+# Said out loud, because a loop that walks fewer than the list is a green run that
+# tested almost nothing.
+if [ "$RAN" -ne "$EXPECTED" ]; then
+  echo "== walks: $RAN of $EXPECTED $ROLE walks ran; the list and the loop disagree" >&2
+  exit 1
+fi
+
+echo "== walks: every $ROLE walk passed ($RAN of $EXPECTED)"
