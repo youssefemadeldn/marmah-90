@@ -26,6 +26,8 @@
   <data name="AUTH_REGISTER_FAILED" xml:space="preserve"><value>تعذر إنشاء الحساب.</value></data>
   <data name="AUTH_INVALID_REFRESH_TOKEN" xml:space="preserve"><value>انتهت الجلسة. سجل الدخول مرة أخرى.</value></data>
   <data name="AUTH_INVALID_RESET_TOKEN" xml:space="preserve"><value>رابط إعادة التعيين غير صالح أو منتهي.</value></data>
+  <data name="ACCOUNT_DELETED" xml:space="preserve"><value>تم حذف حسابك وبياناته.</value></data>
+  <data name="ACCOUNT_DELETE_ADMIN_REFUSED" xml:space="preserve"><value>لا يمكن لحساب الإدارة أن يحذف نفسه. اطلب من مسؤول آخر حذفه.</value></data>
   <data name="SERVER_ERROR" xml:space="preserve"><value>حدث خطأ. حاول مرة أخرى.</value></data>
   <data name="Validation.Required" xml:space="preserve"><value>هذا الحقل مطلوب.</value></data>
   <data name="Validation.TooLong" xml:space="preserve"><value>هذه القيمة طويلة جداً.</value></data>

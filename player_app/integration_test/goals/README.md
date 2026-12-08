@@ -62,6 +62,22 @@ registers for its own run.
 The accounts the walks register stay behind on staging until account deletion
 ships (PR #35), which is the only thing that removes an account. They are stamped
 `walk-<goal>-<run>@example.test`, so they are easy to pick out.
+| `g_player_33_test.dart` (G-PLAYER-33) | a throwaway player account this walk registers through the app, then deletes | the account itself, deleted again by the walk; nothing left behind |
+
+Every walk that books, holds or changes an account's settings registers its own
+account first (`registerWalkAccount()` in `lib.dart`): the app's Create account
+screen, filled in with a stamped email, and the walk signs in as it. Two runs of
+the same walk therefore never share a booking limit, a leftover hold or a settings
+change, and a walk that fails leaves its mess on an account nothing else reads.
+Three accounts are shared: the staging player account (the sign-in goal, the push
+goal, and the refusal walk that only types its email), and the account the seed
+registers for its own run.
+
+The accounts the walks register stay behind on staging, stamped
+`walk-<goal>-<run>@example.test` so they are easy to pick out. G-PLAYER-33 is the
+one walk that ends by deleting its own account, because that is its goal; the rest
+will delete theirs the same way once the harness calls the same endpoint after the
+walk.
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
@@ -185,3 +201,16 @@ in the staging admin only for the slot and booking edits that need an admin.
 
 The walk itself changes nothing: it signs in, opens My bookings, switches to Past
 and reads the statuses with the app's own labels.
+
+## A goal that deletes what it used
+
+`g_player_33_test.dart` walks account deletion. The account is the walk's own: it
+registers a fresh one through the app's registration screen with an email and a
+phone carrying the run's stamp, deletes it from Profile, and then proves the same
+credentials are refused. Nothing of it is left on staging and no throwaway
+credential has to be passed in.
+
+The goal's note asks for an account of its own per run rather than the shared
+staging player; registering it in the app is how this walk gets one, without a
+seed step and without a secret. What the walk cannot see is the rows in the
+database: that half of the goal is covered by `AccountDeletionTests` in the API.

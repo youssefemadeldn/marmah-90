@@ -40,7 +40,8 @@ case "$ROLE" in
       "player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 $PLAYER_PKG" \
-      "player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 $PLAYER_PKG"
+      "player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 $PLAYER_PKG" \
+      "player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 $PLAYER_PKG"
     ;;
   player-push)
     # Its own job: the notification needs an image that can deliver a push.

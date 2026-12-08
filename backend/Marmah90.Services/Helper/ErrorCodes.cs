@@ -25,5 +25,7 @@ public static class ErrorCodes
     public const string RegisterFailed = "AUTH_REGISTER_FAILED";
     public const string InvalidRefreshToken = "AUTH_INVALID_REFRESH_TOKEN";
     public const string InvalidResetToken = "AUTH_INVALID_RESET_TOKEN";
+    public const string AccountDeleted = "ACCOUNT_DELETED";
+    public const string AccountDeleteAdminRefused = "ACCOUNT_DELETE_ADMIN_REFUSED";
     public const string ServerError = "SERVER_ERROR";
 }

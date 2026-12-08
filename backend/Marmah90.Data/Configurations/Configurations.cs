@@ -63,6 +63,24 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
     }
 }
 
+public class VenueBookingRecordConfiguration : IEntityTypeConfiguration<VenueBookingRecord>
+{
+    public void Configure(EntityTypeBuilder<VenueBookingRecord> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Price).HasPrecision(10, 2);
+
+        // One record per booking, enforced by the database: a booking change can
+        // never leave two rows behind and be counted twice.
+        builder.HasIndex(x => x.BookingId).IsUnique();
+        builder.HasIndex(x => x.BusinessDate);
+
+        // No relationship is configured here on purpose. This table has no
+        // foreign key, so deleting a user or a booking cascades nowhere near it.
+    }
+}
+
 public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 {
     public void Configure(EntityTypeBuilder<RefreshToken> builder)

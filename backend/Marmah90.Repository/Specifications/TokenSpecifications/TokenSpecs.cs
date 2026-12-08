@@ -25,6 +25,14 @@ public class PasswordResetTokenWithSpecs : BaseSpecification<PasswordResetToken>
     }
 }
 
+public class PasswordResetTokensOfUserSpecs : BaseSpecification<PasswordResetToken>
+{
+    // Every reset token of one user, for account deletion.
+    public PasswordResetTokensOfUserSpecs(Guid userId) : base(x => x.UserId == userId)
+    {
+    }
+}
+
 public class DeviceTokenWithSpecs : BaseSpecification<DeviceToken>
 {
     public DeviceTokenWithSpecs(string fcmToken) : base(x => x.FcmToken == fcmToken)
