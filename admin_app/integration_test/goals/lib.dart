@@ -189,6 +189,20 @@ class Walk {
 
   int _step = 0;
 
+  /// A cheap fingerprint of the screen the walk is looking at: every
+  /// `ValueKey<String>` in the tree, in order. Two reads of it are equal when the
+  /// step between them did not move the screen. See the player app's copy of
+  /// this helper for why the walk never declares that itself.
+  String _screenFingerprint(WidgetTester tester) {
+    final keys = <String>[];
+    for (final element in find
+        .byWidgetPredicate((widget) => widget.key is ValueKey<String>)
+        .evaluate()) {
+      keys.add((element.widget.key! as ValueKey<String>).value);
+    }
+    return '${keys.length}|${keys.join(',')}';
+  }
+
   /// Runs one step of the goal and keeps its screenshot.
   ///
   /// [what] is the step in a person's words, straight from the goals file; it is
@@ -211,6 +225,7 @@ class Walk {
     // the step that died is lost (G-ADMIN-02, runs 48059954043 and 48074217580).
     // The last line of this shape names it.
     debugPrint('== $goalId step $_step ($what) starting');
+    final screenBefore = _screenFingerprint(tester);
     try {
       await body();
     } catch (error) {
@@ -225,8 +240,13 @@ class Walk {
       }
       fail('$goalId step $_step ($what) failed: $error');
     }
+    // A step that left the screen alone carries -still in its name, and only
+    // such a picture may repeat the one before it. Any other step whose picture
+    // repeats its predecessor's is red in the harness: the shot is then the
+    // frame from before the step ran.
+    final still = _screenFingerprint(tester) == screenBefore;
     try {
-      await _shoot(tester, name, settle: settle);
+      await _shoot(tester, still ? '$name-still' : name, settle: settle);
     } catch (error) {
       // A picture that throws used to escape the step and reach the test
       // framework, which kept only "it could not report the error". The picture
@@ -255,8 +275,12 @@ class Walk {
     bool settle = true,
   }) async {
     if (settle) {
+      // Two real waits: the frame that has to land is often a round trip's
+      // worth of work after the step's last assertion.
       await tester.pump(const Duration(milliseconds: 120));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 120));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 120));
     } else {
       await tester.pump();

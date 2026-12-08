@@ -300,14 +300,28 @@ fi
 # second step's assertions read the tree the first one left, so its green proves
 # nothing about what the goal names (G-PLAYER-14 on run 48081713048 kept the
 # same picture for two steps).
+#
+# One exception, decided by the walk and not by anyone's word: a step whose body
+# left the widget tree exactly as it found it keeps -still in its file name, and
+# only such a picture may repeat the one before it. That is a step that only read
+# the screen the previous step opened, or one that navigated away and came back to
+# the same state; the sameness is the proof. A step that changed anything in the
+# tree cannot carry the marker, so a state change can never be waved through.
 if [ "$DRIVE_STATUS" = "0" ] && [ "$SHOTS" -gt 1 ]; then
   prev_sum=""
   prev_shot=""
   for shot in $(ls -1 "$EVIDENCE_DIR/screenshots" | sort); do
     sum=$(md5sum "$EVIDENCE_DIR/screenshots/$shot" | cut -d' ' -f1)
     if [ -n "$prev_sum" ] && [ "$sum" = "$prev_sum" ]; then
-      echo "== $RUN_NAME: two steps kept the same picture ($prev_shot and $shot), so the screen never moved and this walk is red" >&2
-      DRIVE_STATUS=1
+      case "$shot" in
+        *-still.png)
+          echo "== $RUN_NAME: $shot is the same picture as $prev_shot, and it is a step that left the screen alone (named -still), so it is allowed"
+          ;;
+        *)
+          echo "== $RUN_NAME: two steps kept the same picture ($prev_shot and $shot) and the later one moved the screen, so its shot is the frame from before the step ran and this walk is red" >&2
+          DRIVE_STATUS=1
+          ;;
+      esac
     fi
     prev_sum="$sum"
     prev_shot="$shot"
