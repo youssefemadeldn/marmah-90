@@ -45,8 +45,11 @@ void main() {
     await binding.convertFlutterSurfaceToImage();
 
     final walk = Walk(binding, 'G-ADMIN-02');
-    final today = FormatHelper.pitchNowDate();
-    final tomorrow = today.add(const Duration(days: 1));
+
+    // The app loads the timezone database in main(), so the pitch's own date is
+    // only readable once the app has started. Both are set in the first step.
+    late DateTime today;
+    late DateTime tomorrow;
 
     await walk.step(
       tester,
@@ -55,6 +58,8 @@ void main() {
       () async {
         await launchApp();
         await signInAdmin(tester, email: email, password: password);
+        today = FormatHelper.pitchNowDate();
+        tomorrow = today.add(const Duration(days: 1));
         final loaded = await pumpUntil(
           tester,
           () => builtSlotIds(tester).isNotEmpty,
