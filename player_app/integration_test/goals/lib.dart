@@ -21,6 +21,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/constants/api_constants.dart';
 import 'package:player_app/core/keys.dart';
+import 'package:player_app/features/slots/domain/entities/slot.dart'
+    show SlotStatus;
+import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart'
+    show SlotCard;
 import 'package:player_app/core/monitoring/monitoring_service.dart'
     show kAnalyticsConsentKey;
 import 'package:player_app/main.dart' as app;
@@ -241,6 +245,151 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 200));
   await tester.tap(finder);
   await tester.pump();
+}
+
+
+/// The booking cards on screen, as their ids.
+Set<String> bookingCardKeys(WidgetTester tester) => byKeyPrefix(
+  'myBookings.card.',
+).evaluate().map((e) => (e.widget.key! as ValueKey<String>).value).toSet();
+
+/// The first slot card on the board that reads Available, as a Finder.
+///
+/// A walk cannot know a slot id before it has read the board, so it takes the
+/// first card whose own status says Available. A board with no free slot is not
+/// the Start the booking goals describe, so the walk says so and stops rather
+/// than booking something else.
+Finder availableSlotCard(WidgetTester tester) {
+  for (final element in byKeyPrefix('home.slotCard.').evaluate()) {
+    final card = element.widget as SlotCard;
+    if (card.slot.displayStatus(DateTime.now()) == SlotStatus.available) {
+      return find.byKey(HomeKeys.slotCard(card.slot.id));
+    }
+  }
+  fail(
+    'the board shows no Available slot card, so a booking goal cannot start; '
+    'the slots on this day are all taken, running, closed or past',
+  );
+}
+
+/// The status a slot card is showing right now, or null when that card is not on
+/// the board.
+SlotStatus? slotStatusOnBoard(WidgetTester tester, String slotId) {
+  final finder = find.byKey(HomeKeys.slotCard(slotId));
+  if (finder.evaluate().isEmpty) return null;
+  return tester.widget<SlotCard>(finder).slot.displayStatus(DateTime.now());
+}
+
+/// Opens a slot's sheet, takes the hold, and lands on the hold screen.
+///
+/// Returns the slot's id, so the walk can read the same card again later.
+Future<String> holdSlot(WidgetTester tester, Finder card) async {
+  final slotId = tester.widget<SlotCard>(card).slot.id;
+  await tester.ensureVisible(card);
+  await tester.pump();
+  await tester.tap(card);
+  final sheet = await pumpUntil(
+    tester,
+    () => onScreen(SlotSheetKeys.bookButton),
+  );
+  expect(
+    sheet,
+    isTrue,
+    reason: 'the slot sheet never opened (waited 30s for '
+        '${SlotSheetKeys.bookButton})',
+  );
+  await tester.tap(find.byKey(SlotSheetKeys.bookButton));
+  final held = await pumpUntil(
+    tester,
+    () => onScreen(HoldKeys.countdown),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    held,
+    isTrue,
+    reason: 'the hold screen never came up after Book (waited 45s for '
+        '${HoldKeys.countdown}); the hold was refused or did not complete',
+  );
+  return slotId;
+}
+
+/// Confirms the hold and waits for My bookings, which is where a confirmed
+/// booking lands.
+Future<void> confirmHold(WidgetTester tester) async {
+  final ready = await pumpUntil(
+    tester,
+    () => onScreen(HoldKeys.confirmButton),
+  );
+  expect(
+    ready,
+    isTrue,
+    reason: 'the hold screen shows no confirm button (waited 30s for '
+        '${HoldKeys.confirmButton})',
+  );
+  await tester.tap(find.byKey(HoldKeys.confirmButton));
+  final landed = await pumpUntil(
+    tester,
+    () => onScreen(MyBookingsKeys.upcomingTab),
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    landed,
+    isTrue,
+    reason: 'confirming did not land on My bookings (waited 45s for '
+        '${MyBookingsKeys.upcomingTab})',
+  );
+}
+
+/// Cancels the booking this walk just made, through the app.
+///
+/// This is cleanup, not a goal step. A player may hold at most 3 future
+/// bookings (C-04), so a walk that books one cancels it again when it is done,
+/// or the next run starts against a full account. The booking is found by the
+/// card that was not there before the walk booked, never by position in a list
+/// whose order the walk does not own.
+Future<void> cancelBookingMadeByWalk(
+  WidgetTester tester,
+  Set<String> before,
+) async {
+  await tester.tap(find.byKey(ShellKeys.myBookingsTab));
+  await pumpUntil(tester, () => onScreen(MyBookingsKeys.upcomingTab));
+  final appeared = await pumpUntil(tester, () {
+    return bookingCardKeys(tester).difference(before).isNotEmpty;
+  });
+  expect(
+    appeared,
+    isTrue,
+    reason: 'the booking this walk made is not in My bookings, so it cannot be '
+        'cleaned up (C-04 keeps the account under 3 future bookings)',
+  );
+  final newKey = bookingCardKeys(tester).difference(before).first;
+  final card = find.byKey(ValueKey<String>(newKey));
+  final cancel = find.descendant(
+    of: card,
+    matching: find.byKey(BookingKeys.cancelButton),
+  );
+  final hasCancel = await pumpUntil(tester, () => cancel.evaluate().isNotEmpty);
+  expect(
+    hasCancel,
+    isTrue,
+    reason: 'the new booking shows no cancel button inside its window (C-02), '
+        'so the cleanup could not run; $newKey stays on staging',
+  );
+  await tapVisible(tester, cancel);
+  final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
+  expect(asked, isTrue, reason: 'cancelling did not ask for confirmation');
+  await tester.tap(find.byKey(DialogKeys.confirmButton));
+  final gone = await pumpUntil(
+    tester,
+    () => cancel.evaluate().isEmpty,
+    timeout: const Duration(seconds: 45),
+  );
+  expect(
+    gone,
+    isTrue,
+    reason: 'the cleanup cancel did not take: $newKey still shows its cancel '
+        'button',
+  );
 }
 
 /// One user-goal walk: numbered steps, a screenshot after each one, and a

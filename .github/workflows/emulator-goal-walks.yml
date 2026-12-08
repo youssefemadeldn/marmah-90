@@ -142,6 +142,10 @@ jobs:
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_21_test.dart player-G-PLAYER-21 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_06_test.dart player-G-PLAYER-06 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_07_test.dart player-G-PLAYER-07 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_15_test.dart player-G-PLAYER-15 com.marmah90.player.staging
+            bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_12_test.dart player-G-PLAYER-12 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 com.marmah90.player.staging
             bash scripts/emulator-walk.sh player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 com.marmah90.player.staging

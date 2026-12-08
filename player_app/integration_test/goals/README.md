@@ -44,6 +44,10 @@ Evidence lands in `player_app/build/emulator-evidence/<run-name>/`:
 | `g_player_18_test.dart` (G-PLAYER-18) | the staging player account | one refresh token; leaves the analytics choice as it found it (on) |
 | `g_player_19_test.dart` (G-PLAYER-19) | the staging player account | one refresh token for that account |
 | `g_player_24_test.dart` (G-PLAYER-24) | the staging player account | one refresh token, then signs out: it ends signed out |
+| `g_player_07_test.dart` (G-PLAYER-07) | the staging player account | one refresh token and one booking, cancelled again by the walk's cleanup |
+| `g_player_08_test.dart` (G-PLAYER-08) | the staging player account | one refresh token; the hold it takes is released, so no booking is left |
+| `g_player_15_test.dart` (G-PLAYER-15) | the staging player account | one refresh token and one booking, cancelled again by the walk's cleanup |
+| `g_player_12_test.dart` (G-PLAYER-12) | the staging player account | one refresh token and one booking, cancelled by the goal itself |
 
 A walk that signs in leaves one sign-in behind, and a walk that reaches booking
 leaves one booking (cancelled, never deleted). Add a row here when you add one.
