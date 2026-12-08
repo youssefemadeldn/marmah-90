@@ -23,6 +23,8 @@ import 'package:player_app/core/constants/api_constants.dart';
 import 'package:player_app/core/keys.dart';
 import 'package:player_app/features/slots/domain/entities/slot.dart'
     show SlotStatus;
+import 'package:player_app/features/bookings/presentation/widgets/booking_card.dart'
+    show BookingCard;
 import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart'
     show SlotCard;
 import 'package:player_app/core/monitoring/monitoring_service.dart'
@@ -367,6 +369,38 @@ Future<void> confirmHold(WidgetTester tester) async {
 /// or the next run starts against a full account. The booking is found by the
 /// card that was not there before the walk booked, never by position in a list
 /// whose order the walk does not own.
+/// The key of the card for the booking this walk just made, or null while there is
+/// none.
+///
+/// Not simply the first new card. The staging account can carry a booking an
+/// earlier run left behind, a `Set` has no order, and a booking made minutes ago by
+/// something else has no cancel window left - so the card is the one whose own
+/// booking the app would still offer to cancel (C-02), which is also the state a
+/// walk that cancels needs.
+String? newCancelableCardKey(WidgetTester tester, Set<String> before) {
+  final now = DateTime.now();
+  for (final key in bookingCardKeys(tester).difference(before)) {
+    final finder = find.byKey(ValueKey<String>(key));
+    if (finder.evaluate().isEmpty) continue;
+    final card = tester.widget<BookingCard>(finder);
+    if (card.booking.canCancel(now)) return key;
+  }
+  return null;
+}
+
+/// Waits for [newCancelableCardKey], and returns the key it found.
+Future<String?> waitForNewCancelableCard(
+  WidgetTester tester,
+  Set<String> before,
+) async {
+  String? key;
+  await pumpUntil(tester, () {
+    key = newCancelableCardKey(tester, before);
+    return key != null;
+  });
+  return key;
+}
+
 Future<void> cancelBookingMadeByWalk(
   WidgetTester tester,
   Set<String> before,
@@ -382,18 +416,17 @@ Future<void> cancelBookingMadeByWalk(
     reason: 'the booking this walk made is not in My bookings, so it cannot be '
         'cleaned up (C-04 keeps the account under 3 future bookings)',
   );
-  final newKey = bookingCardKeys(tester).difference(before).first;
-  final card = find.byKey(ValueKey<String>(newKey));
+  final newKey = await waitForNewCancelableCard(tester, before);
+  expect(
+    newKey,
+    isNotNull,
+    reason: 'the new booking shows no cancel button inside its window (C-02), so '
+        'the cleanup could not run and the booking stays on staging',
+  );
+  final card = find.byKey(ValueKey<String>(newKey!));
   final cancel = find.descendant(
     of: card,
     matching: find.byKey(BookingKeys.cancelButton),
-  );
-  final hasCancel = await pumpUntil(tester, () => cancel.evaluate().isNotEmpty);
-  expect(
-    hasCancel,
-    isTrue,
-    reason: 'the new booking shows no cancel button inside its window (C-02), '
-        'so the cleanup could not run; $newKey stays on staging',
   );
   await tapVisible(tester, cancel);
   final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));

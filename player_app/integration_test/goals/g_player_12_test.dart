@@ -78,7 +78,14 @@ void main() {
           isTrue,
           reason: 'no new booking appeared, so the goal has nothing to cancel',
         );
-        newKey = bookingCardKeys(tester).difference(before).first;
+        final made = await waitForNewCancelableCard(tester, before);
+        expect(
+          made,
+          isNotNull,
+          reason: 'the booking this walk made has no cancel window open (C-02), so '
+              'there is nothing to cancel: another card in the list is not it',
+        );
+        newKey = made!;
       },
     );
 
