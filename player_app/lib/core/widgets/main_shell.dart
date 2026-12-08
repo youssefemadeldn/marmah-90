@@ -5,6 +5,8 @@ import '../keys.dart';
 import '../l10n/l10n_extension.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'shell_visibility.dart';
+
 class MainShell extends StatelessWidget {
   final StatefulNavigationShell shell;
   const MainShell({super.key, required this.shell});
@@ -13,7 +15,8 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      body: shell,
+      // Published so a tab that stays built can tell when it is shown again.
+      body: ShellVisibility(index: shell.currentIndex, child: shell),
       bottomNavigationBar: SafeArea(
         top: false,
         child: NavigationBar(
