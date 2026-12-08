@@ -106,6 +106,9 @@ jobs:
     name: Player app on the emulator
     needs: staging-guard
     runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-staging
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -234,6 +237,9 @@ jobs:
     name: Player push goal on a Play-services image
     needs: staging-guard
     runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-push-staging
+      cancel-in-progress: false
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
