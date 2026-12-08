@@ -89,6 +89,27 @@ SETTINGS=$(post GET /admin/settings "$ADMIN_TOKEN") || die "could not read the p
 HOLD_MINUTES=$(printf '%s' "$SETTINGS" | jq -er '.data.holdMinutes')
 say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a moment"
 
+# --- make room for the seed ---------------------------------------------------
+# The staging player account is the test account every walk shares, and a walk that
+# fails before its cleanup leaves its booking behind. Three of those and nothing can
+# book on that account any more: the API refuses the fourth upcoming booking, which
+# is what stopped this seed on 2026-12-08 with "You reached the limit of upcoming
+# bookings". So the bookings that are still upcoming are cancelled by the admin
+# first, which is the same cancel an admin can make on the board. The account is a
+# staging test account and every booking on it was made by a walk.
+say "clearing the player's upcoming bookings, so the seed has room"
+MINE=$(post GET "/bookings/mine?scope=upcoming" "$PLAYER_TOKEN") ||
+  die "could not read the player's upcoming bookings"
+LEFTOVERS=$(printf '%s' "$MINE" |
+  jq -r '.data[]? | select(.status == "Held" or .status == "Confirmed") | .id')
+for leftover in $LEFTOVERS; do
+  post DELETE "/admin/bookings/$leftover" "$ADMIN_TOKEN" \
+    '{"reason":"goal seed: clearing a booking an earlier run left behind"}' >/dev/null ||
+    die "could not cancel the leftover booking $leftover, so the seed has no room"
+  say "cancelled leftover booking $leftover"
+done
+say "leftovers cancelled: $(printf '%s' "$LEFTOVERS" | grep -c . || true)"
+
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
 # comparison would get wrong.
