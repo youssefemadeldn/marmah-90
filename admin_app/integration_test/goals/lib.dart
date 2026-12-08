@@ -321,6 +321,52 @@ List<String> builtSlotIds(WidgetTester tester) => byKeyPrefix(slotCardPrefix)
     )
     .toList();
 
+/// Opens a slot's action menu, and does not give up when the board reloads
+/// underneath the tap.
+///
+/// The board fetches its day again after every action, and the reload replaces
+/// the cards. A menu finder that matched a moment earlier is empty when the
+/// reload lands, and the tap then throws "Found 0 widgets": G-ADMIN-07 step 3 on
+/// run 48105995677, where the reopen PUT returned 200, the reload arrived while
+/// the walk was reaching for the menu, and the walk failed on a tap it had
+/// already found once. So the menu is tapped only while it is on screen, and
+/// the tap is repeated if a reload takes the card away, until the menu's own
+/// items are there.
+Future<void> openSlotMenu(WidgetTester tester, String slotId) async {
+  final menu = find.byKey(ScheduleKeys.slotMenu(slotId));
+  final items = byKeyPrefix('schedule.slotMenuItem.$slotId.');
+  for (var attempt = 0; attempt < 5; attempt++) {
+    final there = await pumpUntil(
+      tester,
+      () => menu.evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 25),
+    );
+    if (!there) {
+      fail(
+        'slot $slotId carries no action menu on the board. The board either '
+        'dropped the card or the slot offers no actions at all.',
+      );
+    }
+    await tester.ensureVisible(menu);
+    await settle(tester);
+    if (menu.evaluate().isEmpty) continue;
+    try {
+      await tester.tap(menu);
+    } catch (_) {
+      // A reload replaced the card between the check and the tap: look again.
+      continue;
+    }
+    await settle(tester);
+    final opened = await pumpUntil(
+      tester,
+      () => items.evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 10),
+    );
+    if (opened) return;
+  }
+  fail('the action menu on slot $slotId never opened');
+}
+
 /// Opens a slot's action menu and taps one item, and returns the slot id.
 ///
 /// Which items a menu offers is the board's own statement about the slot: a
@@ -337,10 +383,7 @@ Future<String> tapSlotAction(
   for (final id in ids) {
     final menu = find.byKey(ScheduleKeys.slotMenu(id));
     if (menu.evaluate().isEmpty) continue;
-    await tester.ensureVisible(menu);
-    await settle(tester);
-    await tester.tap(menu);
-    await settle(tester);
+    await openSlotMenu(tester, id);
     final item = find.byKey(ScheduleKeys.slotMenuItem(id, action));
     if (item.evaluate().isNotEmpty) {
       await tester.tap(item);
