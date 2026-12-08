@@ -635,6 +635,11 @@ class Walk {
   }) async {
     _step += 1;
     final name = '$goalId-${_step.toString().padLeft(2, '0')}-$slug';
+    // Printed before the step runs: when a failure reaches the test framework
+    // instead of the step, the log keeps only "it could not report the error" and
+    // the step that died is lost (G-ADMIN-02, runs 48059954043 and 48074217580).
+    // The last line of this shape names it.
+    debugPrint('== $goalId step $_step ($what) starting');
     try {
       await body();
     } catch (error) {
