@@ -56,6 +56,7 @@ LIST=$(mktemp)
 bash "$REPO_ROOT/scripts/walk-list.sh" "$ROLE" >"$LIST"
 EXPECTED=$(wc -l <"$LIST")
 RAN=0
+FAILED=''
 
 # The list is read on fd 3, not on stdin: a walk is a script full of commands, and
 # one of them reading stdin eats the rest of the list. That is not hypothetical -
@@ -73,12 +74,20 @@ while read -r app target run package_id <&3; do
   # not, the problem is inside the emulator, not on the box.
   adb -s "$DEVICE" shell dumpsys cpuinfo 2>/dev/null | head -4 \
     | sed "s/^/== walks: guest cpu before $run: /" >>"$SAMPLE_LOG" || true
+  status=0
   PREBUILT_APK="$apk" \
-    bash "$REPO_ROOT/scripts/emulator-walk.sh" "$app" "$target" "$run" "$package_id" </dev/null || {
-      echo "== walks: $run failed, so the walks after it did not run" >&2
-      exit 1
-    }
+    bash "$REPO_ROOT/scripts/emulator-walk.sh" "$app" "$target" "$run" "$package_id" </dev/null || status=$?
   RAN=$((RAN + 1))
+  if [ "$status" = "2" ]; then
+    # The emulator itself went away. Every walk after this one would fail the same
+    # way, so the rest of the list waits for the next run.
+    echo "== walks: $run lost the emulator, so the rest of the list did not run" >&2
+    rm -f "$LIST"
+    exit 1
+  fi
+  if [ "$status" != "0" ]; then
+    FAILED="$FAILED $run"
+  fi
 done 3<"$LIST"
 rm -f "$LIST"
 
@@ -86,6 +95,15 @@ rm -f "$LIST"
 # tested almost nothing.
 if [ "$RAN" -ne "$EXPECTED" ]; then
   echo "== walks: $RAN of $EXPECTED $ROLE walks ran; the list and the loop disagree" >&2
+  exit 1
+fi
+
+# One failed walk does not stop the list any more. It used to, and a single red
+# walk on the ninth of sixteen hid the seven after it: the run said nothing about
+# them and the next fix was guessed rather than read. Every walk now runs and the
+# job fails at the end, naming all of them.
+if [ -n "$FAILED" ]; then
+  echo "== walks: walked $RAN of $EXPECTED $ROLE walks; failed:$FAILED" >&2
   exit 1
 fi
 
