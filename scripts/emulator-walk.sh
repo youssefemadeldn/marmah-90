@@ -151,6 +151,23 @@ echo "== $RUN_NAME: turning off system error dialogs, which a widget walk cannot
 adb -s "$DEVICE" shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 ||
   echo "== $RUN_NAME: could not turn off system error dialogs" >&2
 
+# That setting stops a new "isn't responding" dialog from being raised. It does
+# not clear one that is already up, and one was up for a whole walk: run
+# 48047227505 has "Pixel Launcher isn't responding" over G-PLAYER-07 from its
+# first frame to its last, raised while the walk's own build had the machine
+# loaded, and it covers the bottom of the screen where the confirm button sits.
+# A walk that has to tap there can lose its tap to the dialog. So anything on
+# screen from before this walk is closed before the app starts.
+adb -s "$DEVICE" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+if adb -s "$DEVICE" shell dumpsys window 2>/dev/null | grep -qi "not responding"; then
+  echo "== $RUN_NAME: a system dialog was already up; dismissing it"
+  adb -s "$DEVICE" shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  sleep 1
+  if adb -s "$DEVICE" shell dumpsys window 2>/dev/null | grep -qi "not responding"; then
+    echo "== $RUN_NAME: the dialog is still up, so this walk may lose a tap to it" >&2
+  fi
+fi
+
 echo "== $RUN_NAME: walking $TARGET (stopped after ${DRIVE_TIMEOUT_SECONDS}s if the driver does not return)"
 set +e
 timeout --signal=INT --kill-after=30 "$DRIVE_TIMEOUT_SECONDS" \
