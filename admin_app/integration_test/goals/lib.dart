@@ -228,11 +228,15 @@ class Walk {
     final screenBefore = _screenFingerprint(tester);
     try {
       await body();
-    } catch (error) {
+    } catch (error, stack) {
       // Printed as well as thrown: when the binding reports a pending error of
       // its own, the thrown reason is not what reaches walk.log, and the step
-      // that stopped the walk has to be readable there.
+      // that stopped the walk has to be readable there. The stack goes with it:
+      // "Bad state: No element" reads the same whether a field was missing or a
+      // list was empty, and without the stack the log does not say which line
+      // threw.
       debugPrint('$goalId step $_step ($what) FAILED: $error');
+      debugPrint('$goalId step $_step ($what) failed at:\n$stack');
       try {
         await _shoot(tester, '$name-failed', settle: settle);
       } catch (_) {

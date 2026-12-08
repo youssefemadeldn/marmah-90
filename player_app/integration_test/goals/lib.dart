@@ -15,7 +15,7 @@ import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show FlutterError, debugPrint;
-import 'package:flutter/widgets.dart' show Key, ValueKey;
+import 'package:flutter/widgets.dart' show FocusManager, Key, Scrollable, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -249,6 +249,40 @@ class WalkAccount {
   final String password;
 }
 
+/// Closes the soft keyboard.
+///
+/// The sign-in and register screens open with the keyboard up, and it covers the
+/// lower half of the form: a control under it is either covered, so the tap lands
+/// on the keyboard, or, inside a ListView, not built at all.
+Future<void> dismissKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Types into a form field that a lazy list may not have built yet.
+///
+/// The register form is a ListView, so a field below the fold is not in the tree
+/// at all, and enterText then throws "Bad state: No element" instead of failing
+/// with a reason: G-PLAYER-15 on run 48115216040 filled in the full name,
+/// nickname, phone and email, and the password field under the keyboard was not
+/// there to type into. Scroll the field into view first.
+Future<void> enterWalkText(WidgetTester tester, Key key, String text) async {
+  final field = find.byKey(key);
+  if (field.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      field,
+      120,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 40,
+    );
+    await tester.pump();
+  }
+  await tester.ensureVisible(field);
+  await tester.pump();
+  await tester.enterText(field, text);
+  await tester.pump();
+}
+
 /// Registers an account for this walk through the app's own registration screen,
 /// and leaves the app signed in as it.
 ///
@@ -280,7 +314,22 @@ Future<WalkAccount> registerWalkAccount(
     reason: 'the sign-in screen never came up (waited 30s for '
         '${LoginKeys.emailField}), so this walk cannot make its own account',
   );
-  await tester.tap(find.byKey(LoginKeys.createAccountButton));
+  // The sign-in screen comes up with the keyboard open and the "Create account"
+  // button under it: G-PLAYER-12 tapped it there, the tap went to the keyboard,
+  // and the walk reported "the button did not open the form" when the button had
+  // in fact been covered (run 48115216040).
+  await dismissKeyboard(tester);
+  final createAccount = find.byKey(LoginKeys.createAccountButton);
+  final button = await pumpUntil(
+    tester,
+    () => createAccount.evaluate().isNotEmpty,
+  );
+  expect(
+    button,
+    isTrue,
+    reason: 'the sign-in screen never built its "Create account" button',
+  );
+  await tapVisible(tester, createAccount);
   final form = await pumpUntil(
     tester,
     () => onScreen(RegisterKeys.fullNameField),
@@ -290,25 +339,31 @@ Future<WalkAccount> registerWalkAccount(
     isTrue,
     reason: 'the "Create account" button did not open the registration form',
   );
-  await tester.enterText(
-    find.byKey(RegisterKeys.fullNameField),
-    'Walk $goalId',
-  );
-  await tester.enterText(
-    find.byKey(RegisterKeys.nicknameField),
+  await enterWalkText(tester, RegisterKeys.fullNameField, 'Walk $goalId');
+  await enterWalkText(
+    tester,
+    RegisterKeys.nicknameField,
     'walk${stamp.substring(stamp.length - 6)}',
   );
-  await tester.enterText(
-    find.byKey(RegisterKeys.phoneField),
+  await enterWalkText(
+    tester,
+    RegisterKeys.phoneField,
     '+2010${stamp.substring(stamp.length - 8)}',
   );
-  await tester.enterText(find.byKey(RegisterKeys.emailField), account.email);
-  await tester.enterText(
-    find.byKey(RegisterKeys.passwordField),
-    account.password,
+  await enterWalkText(tester, RegisterKeys.emailField, account.email);
+  await enterWalkText(tester, RegisterKeys.passwordField, account.password);
+  await dismissKeyboard(tester);
+  final submit = find.byKey(RegisterKeys.submitButton);
+  final submitReady = await pumpUntil(
+    tester,
+    () => submit.evaluate().isNotEmpty,
   );
-  await tester.pump();
-  await tester.tap(find.byKey(RegisterKeys.submitButton));
+  expect(
+    submitReady,
+    isTrue,
+    reason: 'the register form never built its submit button',
+  );
+  await tapVisible(tester, submit);
   final signedIn = await pumpUntil(
     tester,
     () => onScreen(ShellKeys.navBar),
@@ -676,11 +731,15 @@ class Walk {
     final screenBefore = _screenFingerprint(tester);
     try {
       await body();
-    } catch (error) {
+    } catch (error, stack) {
       // Printed as well as thrown: when the binding reports a pending error of
       // its own, the thrown reason is not what reaches walk.log, and the step
-      // that stopped the walk has to be readable there.
+      // that stopped the walk has to be readable there. The stack goes with it:
+      // "Bad state: No element" reads the same whether a field was missing or a
+      // list was empty, and without the stack the log does not say which line
+      // threw (run 48115216040, G-PLAYER-15).
       debugPrint('$goalId step $_step ($what) FAILED: $error');
+      debugPrint('$goalId step $_step ($what) failed at:\n$stack');
       if (shoot) {
         try {
           await _shoot(tester, '$name-failed', settle: settle);
