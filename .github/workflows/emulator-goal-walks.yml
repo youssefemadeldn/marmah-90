@@ -219,6 +219,17 @@ jobs:
           echo "no 'Firebase not configured' lines in the device logs"
           grep -hoE 'FirebaseApp initialization successful|Firebase Installations|FirebaseMessaging' $logs \
             | sort | uniq -c || true
+      - name: Delete the slots the seed parked in the past
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a staging row that outlives one run is not worth a red build. The
+        # seed cannot park its two past slots once every window behind the board
+        # is taken, so what a run parks is removed again (run 48099872991 died in
+        # the seed before the first walk for exactly that reason).
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-goal-state.sh
       - name: Upload screenshots and recording
         if: always()
         uses: actions/upload-artifact@v4
