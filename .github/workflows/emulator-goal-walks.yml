@@ -192,8 +192,8 @@ jobs:
           emulator-options: >-
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
-          # The emulator action runs each line of `script` as its own shell
-          # command, so every walk is one line and a failed line stops the rest.
+          # scripts/run-walks.sh walks the role's list in order and stops at the
+          # first walk that fails, so the sign-out walk is last.
           script: |
             bash scripts/run-walks.sh player
       - name: Check monitoring and push initialised

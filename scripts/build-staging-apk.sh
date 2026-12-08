@@ -62,7 +62,8 @@ while : ; do
   if grep -qE 'Received status code 429|Too Many Requests|Gradle threw an error while downloading artifacts from the network|Could not GET .https://' "$LOG"; then
     echo "== build: attempt $attempt failed while downloading build dependencies (Maven Central answered 429 or the download did not complete); that is the network, not the app" >&2
   else
-    echo "== build: attempt $attempt failed to compile" >&2
+    echo "== build: attempt $attempt failed to compile, and a compile error reads the same on every attempt" >&2
+    exit "$status"
   fi
 
   if [ "$attempt" -ge "$ATTEMPTS" ]; then

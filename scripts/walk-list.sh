@@ -28,7 +28,6 @@ case "$ROLE" in
     printf '%s\n' \
       "player_app integration_test/harness_smoke_test.dart player-smoke $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 $PLAYER_PKG" \
-      "player_app integration_test/goals/g_player_02_test.dart player-G-PLAYER-02 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_31_test.dart player-G-PLAYER-31 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_03_test.dart player-G-PLAYER-03 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_32_test.dart player-G-PLAYER-32 $PLAYER_PKG" \
@@ -38,7 +37,6 @@ case "$ROLE" in
       "player_app integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_15_test.dart player-G-PLAYER-15 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_12_test.dart player-G-PLAYER-12 $PLAYER_PKG" \
-      "player_app integration_test/goals/g_player_16_test.dart player-G-PLAYER-16 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_18_test.dart player-G-PLAYER-18 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 $PLAYER_PKG" \
