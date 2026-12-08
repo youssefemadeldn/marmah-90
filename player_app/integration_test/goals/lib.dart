@@ -81,6 +81,16 @@ class TestAccounts {
   );
   static const String adminEmail = String.fromEnvironment('ADMIN_EMAIL');
   static const String adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
+
+  /// The account the seed registered for this run, for a goal whose start state
+  /// the app cannot make by itself. The seed makes it over the API and hands it in
+  /// as a define, so the goal signs in as an account only this run has ever used.
+  static const String seededPlayerEmail = String.fromEnvironment(
+    'SEEDED_PLAYER_EMAIL',
+  );
+  static const String seededPlayerPassword = String.fromEnvironment(
+    'SEEDED_PLAYER_PASSWORD',
+  );
 }
 
 /// Fails the walk before its first step unless the account CI hands in is
@@ -217,6 +227,87 @@ Future<void> signInPlayer(
     reason: 'the app never signed in (waited 45s for ${ShellKeys.navBar}); the '
         'staging API refused the account or the sign-in did not complete',
   );
+}
+
+/// The account a walk registered for itself.
+class WalkAccount {
+  const WalkAccount({required this.email, required this.password});
+  final String email;
+  final String password;
+}
+
+/// Registers an account for this walk through the app's own registration screen,
+/// and leaves the app signed in as it.
+///
+/// The staging player account used to be shared by every walk, and that does not
+/// work: three upcoming bookings is its limit, a walk that fails before its cleanup
+/// leaves a booking behind, and two runs at once fight over the same rows and the
+/// same settings. A walk that books or changes state now arrives the way a real
+/// player does, with an account of its own, stamped so two runs cannot collide.
+/// Nothing else ever signs in as it, so no walk can be blocked by another one's
+/// leftovers.
+///
+/// The account is not deleted at the end: deleting an account is its own goal, and
+/// until that flow is on staging an account with no bookings behind it is harmless.
+Future<WalkAccount> registerWalkAccount(
+  WidgetTester tester,
+  String goalId,
+) async {
+  final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+  final slug = goalId.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+  final account = WalkAccount(
+    email: 'walk-$slug-$stamp@example.test',
+    password: 'Walk-Passw0rd!',
+  );
+
+  final arrived = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(
+    arrived,
+    isTrue,
+    reason: 'the sign-in screen never came up (waited 30s for '
+        '${LoginKeys.emailField}), so this walk cannot make its own account',
+  );
+  await tester.tap(find.byKey(LoginKeys.createAccountButton));
+  final form = await pumpUntil(
+    tester,
+    () => onScreen(RegisterKeys.fullNameField),
+  );
+  expect(
+    form,
+    isTrue,
+    reason: 'the "Create account" button did not open the registration form',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.fullNameField),
+    'Walk $goalId',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.nicknameField),
+    'walk${stamp.substring(stamp.length - 6)}',
+  );
+  await tester.enterText(
+    find.byKey(RegisterKeys.phoneField),
+    '+2010${stamp.substring(stamp.length - 8)}',
+  );
+  await tester.enterText(find.byKey(RegisterKeys.emailField), account.email);
+  await tester.enterText(
+    find.byKey(RegisterKeys.passwordField),
+    account.password,
+  );
+  await tester.pump();
+  await tester.tap(find.byKey(RegisterKeys.submitButton));
+  final signedIn = await pumpUntil(
+    tester,
+    () => onScreen(ShellKeys.navBar),
+    timeout: const Duration(seconds: 60),
+  );
+  expect(
+    signedIn,
+    isTrue,
+    reason: 'registering ${account.email} did not land on the board: the API '
+        'refused the registration or it never finished',
+  );
+  return account;
 }
 
 /// Opens the Profile tab and waits for its rows.

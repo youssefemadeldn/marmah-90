@@ -35,11 +35,6 @@ void main() {
 
   testWidgets('G-PLAYER-15 opens a booking details', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
-    final password = requireAccount(
-      'PLAYER_PASSWORD',
-      TestAccounts.playerPassword,
-    );
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-15');
@@ -52,7 +47,7 @@ void main() {
       'Player is signed in and the board is up',
       () async {
         await launchApp();
-        await signInPlayer(tester, email: email, password: password);
+        await registerWalkAccount(tester, 'G-PLAYER-15');
       },
     );
 

@@ -30,11 +30,6 @@ void main() {
 
   testWidgets('G-PLAYER-19 reads the privacy policy', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
-    final password = requireAccount(
-      'PLAYER_PASSWORD',
-      TestAccounts.playerPassword,
-    );
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-19');
@@ -45,7 +40,7 @@ void main() {
       'Player is signed in and the shell is up',
       () async {
         await launchApp();
-        await signInPlayer(tester, email: email, password: password);
+        await registerWalkAccount(tester, 'G-PLAYER-19');
       },
     );
 
