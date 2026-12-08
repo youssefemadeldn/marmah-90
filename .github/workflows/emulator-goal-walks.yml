@@ -299,6 +299,12 @@ jobs:
           script: |
             bash scripts/emulator-walk.sh admin_app integration_test/harness_smoke_test.dart admin-smoke com.marmah90.admin.staging
             bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_01_test.dart admin-G-ADMIN-01 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_02_test.dart admin-G-ADMIN-02 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_05_test.dart admin-G-ADMIN-05 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_06_test.dart admin-G-ADMIN-06 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_07_test.dart admin-G-ADMIN-07 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_09_test.dart admin-G-ADMIN-09 com.marmah90.admin.staging
+            bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_10_test.dart admin-G-ADMIN-10 com.marmah90.admin.staging
             bash scripts/emulator-walk.sh admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 com.marmah90.admin.staging
       - name: Check monitoring initialised
         if: always()
