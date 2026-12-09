@@ -267,7 +267,7 @@ class _DiagnosticsState extends State<_Diagnostics> with WidgetsBindingObserver 
               SizedBox(height: AppSpacing.v8),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _test,
-                icon: const Icon(LucideIcons.send),
+                icon: const Icon(LucideIcons.sendDir),
                 label: Text(l10n.pushSendTest),
               ),
             ],

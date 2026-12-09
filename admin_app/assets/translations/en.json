@@ -156,5 +156,6 @@
   "annScheduledOk": "Announcement scheduled",
   "annNeedText": "Write a title and message in at least one language.",
   "annHalfLanguage": "Fill both the title and the message for the same language.",
-  "annScheduleInPast": "Pick a time in the future."
+  "annScheduleInPast": "Pick a time in the future.",
+  "privacyPolicy": "Privacy policy"
 }

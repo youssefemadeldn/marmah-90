@@ -30,6 +30,18 @@ class ProfileRepositoryImpl implements ProfileRepository {
         fromJson: _parse,
       );
 
+  // The account row is gone once this returns, so there is nothing left to unregister
+  // the push token against: the device row went with the account. Only the local session
+  // is cleared here.
+  @override
+  Future<Either<Failure, bool>> deleteAccount() async {
+    final result = await _api.delete<bool>(path: '/me', fromJson: (_) => true);
+    if (result.isLeft()) return result;
+    await _storage.deleteToken();
+    await _storage.deleteRefreshToken();
+    return const Right(true);
+  }
+
   @override
   Future<void> logout() async {
     await _push.unregister();
