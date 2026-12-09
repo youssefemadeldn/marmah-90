@@ -10,4 +10,8 @@ public interface IUserService
     Task<ServiceResult<UserDetailsDto>> UpdateMeAsync(Guid userId, UpdateProfileDto dto);
     Task<ServiceResult<PaginatedResultDto<UserProfileDto>>> ListAsync(string? search, PaginationSpecification paging);
     Task<ServiceResult<UserProfileDto>> BlockAsync(Guid userId, BlockUserDto dto);
+
+    // Self-service account deletion. Takes the caller's own id and nothing else, so
+    // it cannot be pointed at another account.
+    Task<ServiceResult> DeleteMeAsync(Guid userId);
 }

@@ -36,6 +36,13 @@ public class MeController(IUserService userService, IDeviceService deviceService
     public async Task<IActionResult> Update(UpdateProfileDto dto)
         => new ResultActionResult<UserDetailsDto>(await userService.UpdateMeAsync(User.GetUserId(), dto));
 
+    // The caller deletes their own account. There is no id in the route and none in the
+    // body: the account is the one the access token belongs to, so this cannot be pointed
+    // at somebody else's account.
+    [HttpDelete]
+    public async Task<IActionResult> Delete()
+        => new ResultActionResult(await userService.DeleteMeAsync(User.GetUserId()));
+
     [HttpPost("devices")]
     public async Task<IActionResult> RegisterDevice(RegisterDeviceDto dto)
         => new ResultActionResult(await deviceService.RegisterAsync(User.GetUserId(), dto));

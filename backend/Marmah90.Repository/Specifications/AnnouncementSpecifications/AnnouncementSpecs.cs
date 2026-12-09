@@ -47,6 +47,11 @@ public class UserNotificationWithSpecs : BaseSpecification<UserNotification>
     }
 
     public static UserNotificationWithSpecs UnreadOf(Guid userId) => new(userId, true);
+
+    // Every inbox row of one user, for account deletion.
+    public UserNotificationWithSpecs(Guid userId) : base(x => x.UserId == userId)
+    {
+    }
 }
 
 public class AudienceWithSpecs : BaseSpecification<AppUser>
