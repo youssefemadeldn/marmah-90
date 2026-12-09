@@ -52,15 +52,29 @@ void main() {
       'Player opens Profile',
       () async {
         await openProfile(tester);
-        final button = await pumpUntil(
+        // The log out button is the last row on Profile, and the list is lazy:
+        // a row far below the fold is not in the tree at all, so the check only
+        // means something once the list has been scrolled to it. The English
+        // rows wrap where the Arabic ones do not, which put the row out of
+        // reach on run 48264375466 and failed this step 30s after Profile
+        // opened. Scroll first, then check.
+        final button = find.byKey(ProfileKeys.logoutButton);
+        final from =
+            tester.getCenter(find.byKey(ProfileKeys.notificationsTile));
+        for (var attempt = 0; attempt < 8; attempt++) {
+          if (button.evaluate().isNotEmpty) break;
+          await tester.dragFrom(from, const Offset(0, -240));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+        final shown = await pumpUntil(
           tester,
           () => onScreen(ProfileKeys.logoutButton),
         );
         expect(
-          button,
+          shown,
           isTrue,
-          reason: 'Profile shows no log out button (waited 30s for '
-              '${ProfileKeys.logoutButton})',
+          reason: 'Profile shows no log out button (scrolled the profile list '
+              'and waited 30s for ${ProfileKeys.logoutButton})',
         );
       },
     );
