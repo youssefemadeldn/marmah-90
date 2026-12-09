@@ -12,6 +12,8 @@ name: Build iOS
 #   APPSTORE_KEY_P8_BASE64    the .p8 key file, base64 encoded
 #   APPSTORE_CERT_P12_BASE64  our Apple Distribution certificate and its key, as .p12
 #   APPSTORE_CERT_PASSWORD    the password of that .p12
+#   APPSTORE_PROFILE_PLAYER_B64  our App Store profile for com.marmah90.player, base64
+#   APPSTORE_PROFILE_ADMIN_B64   our App Store profile for com.marmah90.admin, base64
 #
 # Uploading to TestFlight is deliberately not part of this workflow.
 
@@ -47,8 +49,16 @@ jobs:
         include:
           - app: player_app
             artifact: marmah90-player-ios
+            bundle_id: com.marmah90.player
+            profile_name: Marmah 90 Player App Store
+            profile_uuid: 7c9a9e60-dd9d-4979-8c3e-4ce8157a7692
+            profile_secret: APPSTORE_PROFILE_PLAYER_B64
           - app: admin_app
             artifact: marmah90-admin-ios
+            bundle_id: com.marmah90.admin
+            profile_name: Marmah 90 Admin App Store
+            profile_uuid: 8de677e0-d55e-49d0-a58c-a93d55f0fc4a
+            profile_secret: APPSTORE_PROFILE_ADMIN_B64
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -128,6 +138,18 @@ jobs:
           rm -f "$RUNNER_TEMP/dist.p12"
           echo "KEYCHAIN_PATH=$KEYCHAIN" >> "$GITHUB_ENV"
 
+      - name: Install the App Store provisioning profile
+        if: inputs.sign
+        env:
+          PROFILE_B64: ${{ secrets[matrix.profile_secret] }}
+          PROFILE_UUID: ${{ matrix.profile_uuid }}
+        run: |
+          set -euo pipefail
+          DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$DIR"
+          printf '%s' "$PROFILE_B64" | base64 -d > "$DIR/$PROFILE_UUID.mobileprovision"
+          ls -l "$DIR"
+
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
@@ -141,12 +163,11 @@ jobs:
             --dart-define=ENVIRONMENT=${{ inputs.environment }} \
             --dart-define=GIT_SHA=${{ github.sha }}
 
-      - name: Archive with automatic signing
+      - name: Archive with manual signing
         if: inputs.sign
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
-          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PROFILE_NAME: ${{ matrix.profile_name }}
         run: |
           set -euo pipefail
           flutter build ios --release --no-codesign \
@@ -158,18 +179,17 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$APPSTORE_KEY_PATH" \
-            -authenticationKeyID "$APPSTORE_KEY_ID" \
-            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             archive
 
       - name: Export the signed ipa
         if: inputs.sign
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
-          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PROFILE_NAME: ${{ matrix.profile_name }}
+          BUNDLE_ID: ${{ matrix.bundle_id }}
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
@@ -182,9 +202,14 @@ jobs:
             <key>destination</key>
             <string>export</string>
             <key>signingStyle</key>
-            <string>automatic</string>
+            <string>manual</string>
             <key>teamID</key>
             <string>${APPLE_TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
             <key>uploadSymbols</key>
             <true/>
             <key>manageAppVersionAndBuildNumber</key>
@@ -195,11 +220,7 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$APPSTORE_KEY_PATH" \
-            -authenticationKeyID "$APPSTORE_KEY_ID" \
-            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID"
+            -exportPath "$RUNNER_TEMP/export"
 
       - name: Upload the archive and ipa
         if: always()
