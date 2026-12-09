@@ -195,4 +195,5 @@ class AppStrings {
   String get privacyP4 => 'privacyP4'.tr();
   String get privacyP5 => 'privacyP5'.tr();
   String get privacyP6 => 'privacyP6'.tr();
+  String get privacyOpenFull => 'privacyOpenFull'.tr();
 }

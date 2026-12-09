@@ -1,6 +1,8 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/helpers/launch_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
@@ -23,9 +25,21 @@ class PrivacyScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView.separated(
           padding: EdgeInsetsDirectional.all(AppSpacing.s16),
-          itemCount: paragraphs.length,
+          itemCount: paragraphs.length + 1,
           separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v8),
-          itemBuilder: (context, i) => Text(paragraphs[i], style: AppTextStyles.bodyMedium),
+          itemBuilder: (context, i) {
+            if (i == paragraphs.length) {
+              return Padding(
+                padding: EdgeInsetsDirectional.only(top: AppSpacing.v8),
+                child: OutlinedButton.icon(
+                  onPressed: LaunchHelper.openPrivacyPolicy,
+                  icon: const Icon(LucideIcons.externalLink),
+                  label: Text(l10n.privacyOpenFull),
+                ),
+              );
+            }
+            return Text(paragraphs[i], style: AppTextStyles.bodyMedium);
+          },
         ),
       ),
     );

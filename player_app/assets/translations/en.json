@@ -188,5 +188,6 @@
   "privacyP4": "Notifications are sent to your device through Firebase Cloud Messaging. You can turn them off in Profile or in your device settings.",
   "privacyP5": "We never sell your data or share it with advertisers.",
   "privacyP6": "Questions about your data? Contact the venue through the booking details screen.",
-  "resumeHold": "Complete booking"
+  "resumeHold": "Complete booking",
+  "privacyOpenFull": "Read the full privacy policy online"
 }
