@@ -189,5 +189,10 @@
   "privacyP5": "We never sell your data or share it with advertisers.",
   "privacyP6": "Questions about your data? Contact the venue through the booking details screen.",
   "resumeHold": "Complete booking",
-  "privacyOpenFull": "Read the full privacy policy online"
+  "privacyOpenFull": "Read the full privacy policy online",
+  "deleteAccountTitle": "Delete my account",
+  "deleteAccountSubtitle": "Removes your account and the data tied to it",
+  "deleteAccountConfirmTitle": "Delete your account?",
+  "deleteAccountConfirmMessage": "This deletes your account, your profile, your bookings and your notification inbox. It cannot be undone, you will be signed out, and a backup copy may remain for a short time.",
+  "deleteAccountConfirmAction": "Delete my account"
 }
