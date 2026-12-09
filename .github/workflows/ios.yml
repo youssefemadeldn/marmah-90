@@ -6,10 +6,12 @@ name: Build iOS
 # App Store Connect credentials are present as repository secrets.
 #
 # Secrets used when "sign" is ticked:
-#   APPLE_TEAM_ID            10-character Apple Developer team id
-#   APPSTORE_KEY_ID          App Store Connect API key id
-#   APPSTORE_ISSUER_ID       App Store Connect API issuer id
-#   APPSTORE_KEY_P8_BASE64   the .p8 key file, base64 encoded
+#   APPLE_TEAM_ID             10-character Apple Developer team id
+#   APPSTORE_KEY_ID           App Store Connect API key id
+#   APPSTORE_ISSUER_ID        App Store Connect API issuer id
+#   APPSTORE_KEY_P8_BASE64    the .p8 key file, base64 encoded
+#   APPSTORE_CERT_P12_BASE64  our Apple Distribution certificate and its key, as .p12
+#   APPSTORE_CERT_PASSWORD    the password of that .p12
 #
 # Uploading to TestFlight is deliberately not part of this workflow.
 
@@ -85,9 +87,11 @@ jobs:
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
           APPSTORE_KEY_P8_BASE64: ${{ secrets.APPSTORE_KEY_P8_BASE64 }}
+          APPSTORE_CERT_P12_BASE64: ${{ secrets.APPSTORE_CERT_P12_BASE64 }}
+          APPSTORE_CERT_PASSWORD: ${{ secrets.APPSTORE_CERT_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in APPLE_TEAM_ID APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPSTORE_KEY_P8_BASE64; do
+          for name in APPLE_TEAM_ID APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPSTORE_KEY_P8_BASE64 APPSTORE_CERT_P12_BASE64 APPSTORE_CERT_PASSWORD; do
             [ -n "${!name}" ] || { echo "::error::missing repository secret $name"; exit 1; }
           done
 
@@ -102,6 +106,27 @@ jobs:
           printf '%s' "$APPSTORE_KEY_P8_BASE64" | base64 -d > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
           echo "APPSTORE_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Import the distribution certificate
+        if: inputs.sign
+        env:
+          CERT_P12_BASE64: ${{ secrets.APPSTORE_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPSTORE_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          # The private key for our Apple Distribution certificate lives only in
+          # this secret. The account's other certificates belong to other apps
+          # and are never used or touched here.
+          KEYCHAIN="$RUNNER_TEMP/marmah-ci.keychain-db"
+          security create-keychain -p "$CERT_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 900 "$KEYCHAIN"
+          security unlock-keychain -p "$CERT_PASSWORD" "$KEYCHAIN"
+          printf '%s' "$CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$CERT_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/dist.p12"
+          echo "KEYCHAIN_PATH=$KEYCHAIN" >> "$GITHUB_ENV"
 
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
