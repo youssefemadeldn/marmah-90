@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin_app/core/network/failure.dart';
 import 'package:admin_app/features/schedule/domain/entities/schedule_slot.dart';
 import 'package:admin_app/features/schedule/domain/entities/slot_batch_result.dart';
@@ -59,6 +61,16 @@ class _FakeRepo implements ScheduleRepository {
       _r(const SlotBatchResult(changed: 4));
 }
 
+class _SlowRepo extends _FakeRepo {
+  final gate = Completer<void>();
+
+  @override
+  Future<Either<Failure, List<ScheduleSlot>>> getSchedule(DateTime date) async {
+    await gate.future;
+    return super.getSchedule(date);
+  }
+}
+
 void main() {
   setUpAll(tzdata.initializeTimeZones);
 
@@ -74,6 +86,16 @@ void main() {
     final cubit = ScheduleListCubit(repo);
     await cubit.load(DateTime(2026, 12, 5));
     expect((cubit.state as ScheduleListError).errorCode, 'SLOT_HAS_ACTIVE_BOOKING');
+  });
+
+  test('list cubit drops a load that lands after it is closed', () async {
+    final repo = _SlowRepo();
+    final cubit = ScheduleListCubit(repo);
+    final pending = cubit.load(DateTime(2026, 12, 5));
+    await cubit.close();
+    repo.gate.complete();
+    await pending;
+    expect(cubit.state, isA<ScheduleListLoading>());
   });
 
   test('action cubit closes a slot', () async {
