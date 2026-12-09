@@ -62,6 +62,13 @@ on:
       - 'scripts/cleanup-walk-slots.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
+    inputs:
+      # Empty keeps the app's own default, which is Arabic. "en" is what a run
+      # that needs English store screenshots asks for.
+      locale:
+        description: 'Locale the walk apps start in (en, or empty for Arabic)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -77,6 +84,9 @@ env:
   STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
   PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
   DEVICE: emulator-5554
+  # Set only by a workflow_dispatch run that asks for it; empty on a push or a
+  # pull request, so an ordinary walk keeps its Arabic UI.
+  WALK_LOCALE: ${{ github.event.inputs.locale }}
 
 jobs:
   # The admin jobs of two branches share one staging admin account, so they queue
@@ -184,7 +194,7 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-walk-apks.sh player
+        run: bash scripts/build-walk-apks.sh player "${WALK_LOCALE:-}"
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -314,7 +324,7 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-walk-apks.sh player-push
+        run: bash scripts/build-walk-apks.sh player-push "${WALK_LOCALE:-}"
       - name: "Emulator: the push goal"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -431,7 +441,7 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-walk-apks.sh admin
+        run: bash scripts/build-walk-apks.sh admin "${WALK_LOCALE:-}"
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:

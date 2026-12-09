@@ -34,6 +34,13 @@ fi
 
 cd "$APP_DIR"
 
+# The locale the app starts in, when the caller asks for one. Empty means the
+# define is not passed at all, so the app keeps its own default (Arabic).
+LOCALE_DEFINES=()
+if [ -n "${START_LOCALE:-}" ]; then
+  LOCALE_DEFINES+=("--dart-define=START_LOCALE=$START_LOCALE")
+fi
+
 attempt=1
 while : ; do
   echo "== build: attempt $attempt of $ATTEMPTS: $APP_DIR $TARGET"
@@ -47,6 +54,7 @@ while : ; do
     --dart-define=ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}" \
     --dart-define=SEEDED_PLAYER_EMAIL="${MARMAH_SEEDED_PLAYER_EMAIL:-}" \
     --dart-define=SEEDED_PLAYER_PASSWORD="${MARMAH_SEEDED_PLAYER_PASSWORD:-}" \
+    ${LOCALE_DEFINES[@]+"${LOCALE_DEFINES[@]}"} \
     2>&1 | tee "$LOG" || status=$?
 
   if [ "$status" = "0" ]; then

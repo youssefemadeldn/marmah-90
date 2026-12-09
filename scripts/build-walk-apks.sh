@@ -17,12 +17,19 @@
 # Usage:
 #   scripts/build-walk-apks.sh player
 #   scripts/build-walk-apks.sh admin
+#   scripts/build-walk-apks.sh player en    # the walk apps start in English
+#
+# The optional second argument is the locale the walk apps start in. Empty, the
+# default, leaves the app in Arabic, which is what an ordinary walk wants. The
+# workflow passes it from its own dispatch input; WALK_LOCALE does the same job
+# when the script is run by hand.
 #
 # The APKs land in build/walk-apks/<run name>.apk (APK_DIR overrides).
 
 set -euo pipefail
 
 ROLE="${1:?role: player, player-push or admin}"
+WALK_LOCALE="${2:-${WALK_LOCALE:-}}"
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 APK_DIR="${APK_DIR:-$PWD/build/walk-apks}"
 
@@ -42,6 +49,7 @@ while read -r app target run _package <&3; do
   echo "== prebuild: $run"
   APK_OUT="$APK_DIR/$run.apk" \
     BUILD_LOG="$APK_DIR/$run.build.log" \
+    START_LOCALE="$WALK_LOCALE" \
     bash "$REPO_ROOT/scripts/build-staging-apk.sh" "$app" "$target" </dev/null
   [ -s "$APK_DIR/$run.apk" ] || {
     echo "== prebuild: $run produced no APK at $APK_DIR/$run.apk" >&2
