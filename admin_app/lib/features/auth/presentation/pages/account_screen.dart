@@ -186,7 +186,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: ListTile(
                   leading: const Icon(LucideIcons.megaphone, color: AppColors.primary),
                   title: Text(l10n.announcementsTitle, style: AppTextStyles.bodyLarge),
-                  trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                  trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
                   onTap: () => context.push(AppRoutes.announcements),
                 ),
               ),
