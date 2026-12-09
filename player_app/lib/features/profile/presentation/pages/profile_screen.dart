@@ -182,7 +182,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 key: ProfileKeys.privacyTile,
                                 leading: const Icon(LucideIcons.info, color: AppColors.primary),
                                 title: Text(l10n.privacyTitle, style: AppTextStyles.bodyLarge),
-                                trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
                                 onTap: () => context.push(AppRoutes.privacy),
                               ),
                             ),
@@ -215,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 leading: const Icon(LucideIcons.trash2, color: AppColors.error),
                                 title: Text(l10n.deleteAccountTitle, style: AppTextStyles.bodyLarge.copyWith(color: AppColors.error)),
                                 subtitle: Text(l10n.deleteAccountSubtitle, style: AppTextStyles.bodyMedium),
-                                trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
                                 onTap: _deleteAccount,
                               ),
                             ),
@@ -237,7 +237,7 @@ class _UnreadBadge extends StatelessWidget {
         future: getIt<NotificationsRepository>().unreadCount().then((r) => r.fold((_) => 0, (n) => n)),
         builder: (_, snap) {
           final n = snap.data ?? 0;
-          if (n == 0) return const Icon(LucideIcons.chevronLeft, size: 18);
+          if (n == 0) return const Icon(LucideIcons.chevronRightDir, size: 18);
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),

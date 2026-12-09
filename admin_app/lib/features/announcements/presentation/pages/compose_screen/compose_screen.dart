@@ -281,7 +281,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 ElevatedButton.icon(
                   key: ComposeKeys.submitButton,
                   onPressed: busy ? null : _submit,
-                  icon: const Icon(LucideIcons.send),
+                  icon: const Icon(LucideIcons.sendDir),
                   label: Text(_schedule ? l10n.annSchedulePlace : l10n.annSend),
                 ),
               ],
