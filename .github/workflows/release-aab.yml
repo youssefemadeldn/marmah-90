@@ -12,6 +12,13 @@ name: Release bundles
 
 on:
   workflow_dispatch:
+  # Temporary: lets the workflow run from staging until it exists on the default branch.
+  push:
+    branches: [staging]
+    paths:
+      - '.github/workflows/release-aab.yml'
+      - 'player_app/android/app/build.gradle.kts'
+      - 'admin_app/android/app/build.gradle.kts'
 
 permissions:
   contents: read
