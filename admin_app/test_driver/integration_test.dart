@@ -10,14 +10,19 @@ import 'dart:io';
 import 'package:integration_test/integration_test_driver_extended.dart';
 
 Future<void> main() async {
+  // SCREENSHOT_DIR is what CI sets; SHOT_DIR and SHOT_PREFIX come from
+  // tool/capture-screenshots.sh (the prefix is the language of the pass).
   final directory = Directory(
-    Platform.environment['SCREENSHOT_DIR'] ?? 'build/screenshots',
+    Platform.environment['SHOT_DIR'] ??
+        Platform.environment['SCREENSHOT_DIR'] ??
+        'build/screenshots',
   );
+  final prefix = Platform.environment['SHOT_PREFIX'] ?? '';
   await directory.create(recursive: true);
 
   await integrationDriver(
     onScreenshot: (String name, List<int> bytes, [Map<String, Object?>? args]) async {
-      final file = File('${directory.path}/$name.png');
+      final file = File('${directory.path}/$prefix$name.png');
       await file.writeAsBytes(bytes, flush: true);
       print('screenshot ${file.path} (${bytes.length} bytes)');
       return true;

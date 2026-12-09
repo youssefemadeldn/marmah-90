@@ -156,5 +156,6 @@
   "annScheduledOk": "تمت جدولة الإعلان",
   "annNeedText": "اكتب العنوان والرسالة بلغة واحدة على الأقل.",
   "annHalfLanguage": "أكمل العنوان والرسالة للغة نفسها.",
-  "annScheduleInPast": "اختر موعدًا في المستقبل."
+  "annScheduleInPast": "اختر موعدًا في المستقبل.",
+  "privacyPolicy": "سياسة الخصوصية"
 }

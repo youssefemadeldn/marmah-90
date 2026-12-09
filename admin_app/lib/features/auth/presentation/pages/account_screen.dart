@@ -9,6 +9,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/keys.dart';
+import '../../../../core/helpers/launch_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/l10n/locale_cubit.dart';
 import '../../../../core/router/app_routes.dart';
@@ -188,8 +189,17 @@ class _AccountScreenState extends State<AccountScreen> {
                   key: AccountKeys.announcementsTile,
                   leading: const Icon(LucideIcons.megaphone, color: AppColors.primary),
                   title: Text(l10n.announcementsTitle, style: AppTextStyles.bodyLarge),
-                  trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                  trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
                   onTap: () => context.push(AppRoutes.announcements),
+                ),
+              ),
+              SizedBox(height: AppSpacing.v8),
+              Card(
+                child: ListTile(
+                  leading: const Icon(LucideIcons.shieldCheck, color: AppColors.primary),
+                  title: Text(l10n.privacyPolicy, style: AppTextStyles.bodyLarge),
+                  trailing: const Icon(LucideIcons.externalLink, size: 18),
+                  onTap: LaunchHelper.openPrivacyPolicy,
                 ),
               ),
               SizedBox(height: AppSpacing.v24),
