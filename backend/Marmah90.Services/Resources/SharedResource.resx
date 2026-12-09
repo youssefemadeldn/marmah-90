@@ -25,6 +25,8 @@
   <data name="AUTH_REGISTER_FAILED" xml:space="preserve"><value>Could not create the account.</value></data>
   <data name="AUTH_INVALID_REFRESH_TOKEN" xml:space="preserve"><value>Your session expired. Please log in again.</value></data>
   <data name="AUTH_INVALID_RESET_TOKEN" xml:space="preserve"><value>This reset link is invalid or expired.</value></data>
+  <data name="ACCOUNT_DELETED" xml:space="preserve"><value>Your account and its data have been deleted.</value></data>
+  <data name="ACCOUNT_DELETE_ADMIN_REFUSED" xml:space="preserve"><value>An admin account cannot delete itself. Ask another admin to remove it.</value></data>
   <data name="SERVER_ERROR" xml:space="preserve"><value>Something went wrong. Please try again.</value></data>
   <data name="Validation.Required" xml:space="preserve"><value>This field is required.</value></data>
   <data name="Validation.TooLong" xml:space="preserve"><value>This value is too long.</value></data>
