@@ -1,1 +1,9 @@
 #include "Generated.xcconfig"
+
+// Manual signing for App Store builds: our own profile and our Apple
+// Distribution certificate. Kept here rather than on the xcodebuild command
+// line, because a command-line PROVISIONING_PROFILE_SPECIFIER also lands on the
+// Swift Package targets, which do not support provisioning profiles.
+CODE_SIGN_STYLE=Manual
+CODE_SIGN_IDENTITY=Apple Distribution
+PROVISIONING_PROFILE_SPECIFIER=Marmah 90 Admin App Store
