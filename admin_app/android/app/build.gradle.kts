@@ -7,27 +7,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Upload-key signing: CI writes android/key.properties from repository secrets and deletes it
-// after the build. Without the file (a local checkout) the release build keeps the debug key.
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-val hasUploadKey = keystorePropertiesFile.exists()
-if (hasUploadKey) {
-    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+// Release signing. CI writes android/key.properties and the keystore it points at from repository
+// secrets (KEYSTORE_BASE64_ADMIN, KEYSTORE_PASSWORD_ADMIN, KEY_ALIAS_ADMIN); neither file is committed.
+// Without key.properties the release build keeps signing with the debug key, so local builds still work.
+val uploadKeyPropertiesFile = rootProject.file("key.properties")
+val uploadKeyProperties = Properties().apply {
+    if (uploadKeyPropertiesFile.exists()) {
+        FileInputStream(uploadKeyPropertiesFile).use { load(it) }
+    }
 }
 
 android {
-    signingConfigs {
-        if (hasUploadKey) {
-            create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-            }
-        }
-    }
-
     namespace = "com.marmah90.admin"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -82,10 +72,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (uploadKeyPropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(uploadKeyProperties.getProperty("storeFile"))
+                storePassword = uploadKeyProperties.getProperty("storePassword")
+                keyAlias = uploadKeyProperties.getProperty("keyAlias")
+                keyPassword = uploadKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // The upload key when android/key.properties is present, the debug key otherwise.
-            signingConfig = if (hasUploadKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // Signed with the Play upload key when key.properties is present (CI), otherwise with the
+            // debug key so `flutter run --release` keeps working locally.
+            signingConfig = if (uploadKeyPropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
