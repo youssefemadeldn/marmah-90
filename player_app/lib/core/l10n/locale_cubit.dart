@@ -14,9 +14,17 @@ class LocaleCubit extends Cubit<Locale> {
   final SecureStorageHelper _storage;
   LocaleCubit(this._storage) : super(const Locale('ar'));
 
+  /// The locale to fall back to when nothing is saved yet. Arabic unless the
+  /// build asks otherwise: the store walk builds pass
+  /// --dart-define=START_LOCALE=en so their screenshots come out in English. A
+  /// locale the person chose in the app is saved under [kLocaleKey] and always
+  /// wins over this.
+  static const String _startLocale =
+      String.fromEnvironment('START_LOCALE', defaultValue: 'ar');
+
   Future<void> load() async {
     final saved = await _storage.getString(kLocaleKey);
-    final code = saved ?? 'ar';
+    final code = saved ?? (_startLocale == 'en' ? 'en' : 'ar');
     _apply(code);
   }
 

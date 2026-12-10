@@ -11,6 +11,7 @@ using Marmah90.Services.Services.DeviceService;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SlotService;
 using Marmah90.Services.Services.UserService;
+using Marmah90.Services.Services.VenueHistoryService;
 using Marmah90.Services.Validators;
 
 namespace Marmah90.WebAPI.Helpers;
@@ -37,6 +38,7 @@ public static class ServiceRegistration
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IVenueHistoryService, VenueHistoryService>();
 
         // Infrastructure
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));

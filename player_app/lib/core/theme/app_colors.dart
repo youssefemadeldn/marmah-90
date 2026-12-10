@@ -16,6 +16,10 @@ class AppColors {
   static const Color shadow = Color(0xFF000000);
   static const Color brandInk = Color(0xFF0C0E12);
   static const Color brandLime = Color(0xFFCDF564);
+
+  /// The pitch drawn on the launch screen: chalk lines and the lime glow around them.
+  static const Color pitchChalk = Color(0x20FFFFFF);
+  static const Color pitchLime = Color(0x54CDF564);
   static const Color brandMuted = Color(0xFF9AA0A6);
   static const Color success = Color(0xFF4ADE80);
   static const Color warning = Color(0xFFFBBF24);

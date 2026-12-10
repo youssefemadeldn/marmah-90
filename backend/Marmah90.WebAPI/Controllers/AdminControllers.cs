@@ -5,6 +5,8 @@ using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SettingsService.Dtos;
 using Marmah90.Services.Services.SlotService;
+using Marmah90.Services.Services.VenueHistoryService;
+using Marmah90.Services.Services.VenueHistoryService.Dtos;
 using Marmah90.Services.Services.SlotService.Dtos;
 using Marmah90.Services.Services.UserService;
 using Marmah90.Services.Services.UserService.Dtos;
@@ -46,6 +48,23 @@ public class AdminSlotsController(ISlotService slotService) : ApiControllerBase
     [HttpPut("slots/prices")]
     public async Task<IActionResult> SetPrices(BulkPriceDto dto)
         => new ResultActionResult<BulkPriceResultDto>(await slotService.SetPricesAsync(dto));
+}
+
+/// <summary>
+/// The venue's own numbers, read from the booking record that holds no personal
+/// data, so they do not drop when a player deletes their account.
+/// </summary>
+[Authorize(Policy = Policies.Admin)]
+[Route("api/v{version:apiVersion}/admin/venue-history")]
+public class AdminVenueHistoryController(IVenueHistoryService venueHistoryService) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Summary([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return new ResultActionResult<VenueHistorySummaryDto>(
+            await venueHistoryService.GetSummaryAsync(from ?? today.AddDays(-30), to ?? today));
+    }
 }
 
 [Authorize(Policy = Policies.Admin)]

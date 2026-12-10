@@ -15,6 +15,7 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
+    public DbSet<VenueBookingRecord> VenueBookingRecords => Set<VenueBookingRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,6 +28,59 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
         foreach (var entry in ChangeTracker.Entries<Booking>().Where(e => e.State == EntityState.Modified))
             entry.Entity.RowVersion = Guid.NewGuid();
 
+        RecordVenueHistory();
         return base.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Keeps <see cref="VenueBookingRecords"/> in step with the bookings, inside
+    /// the same save as the booking change itself.
+    ///
+    /// It lives here rather than in each service on purpose: a hold, a
+    /// confirmation, a player cancel, an admin cancel, a walk-in booking and the
+    /// expiry job all end in this one method, so no path that changes a booking
+    /// can miss the record. Nothing about the person is copied, because there is
+    /// nowhere on the record to put it.
+    /// </summary>
+    private void RecordVenueHistory()
+    {
+        var touched = ChangeTracker.Entries<Booking>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => e.Entity)
+            .ToList();
+        if (touched.Count == 0) return;
+
+        var ids = touched.Select(b => b.Id).ToList();
+        var existing = VenueBookingRecords
+            .Where(r => ids.Contains(r.BookingId))
+            .ToDictionary(r => r.BookingId);
+
+        var now = DateTime.UtcNow;
+        foreach (var booking in touched)
+        {
+            var slot = booking.Slot ?? Slots.Find(booking.SlotId);
+            if (slot is null) continue;
+
+            if (!existing.TryGetValue(booking.Id, out var record))
+            {
+                record = new VenueBookingRecord
+                {
+                    Id = Guid.NewGuid(),
+                    BookingId = booking.Id,
+                    RecordedAt = now,
+                };
+                VenueBookingRecords.Add(record);
+                existing[booking.Id] = record;
+            }
+
+            record.SlotId = booking.SlotId;
+            record.BusinessDate = slot.BusinessDate;
+            record.StartsAt = slot.StartsAt;
+            record.EndsAt = slot.EndsAt;
+            record.Price = booking.PriceAtBooking;
+            record.Status = booking.Status;
+            record.CreatedByAdmin = booking.CreatedByAdmin;
+            record.UpdatedAt = now;
+        }
     }
 }

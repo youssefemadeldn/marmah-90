@@ -7,6 +7,7 @@ import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -184,6 +185,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   children: [
                     for (final t in const ['Announcement', 'Offer', 'ScheduleChange'])
                       ChoiceChip(
+                        key: ComposeKeys.typeChip(t),
                         label: Text(typeLabel(l10n, t)),
                         selected: _type == t,
                         onSelected: (_) => setState(() => _type = t),
@@ -197,11 +199,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   spacing: 8,
                   children: [
                     ChoiceChip(
+                      key: ComposeKeys.audienceChip('AllPlayers'),
                       label: Text(l10n.annAudienceAll),
                       selected: _audience == 'AllPlayers',
                       onSelected: (_) => setState(() => _audience = 'AllPlayers'),
                     ),
                     ChoiceChip(
+                      key: ComposeKeys.audienceChip('BookedThisWeek'),
                       label: Text(l10n.annAudienceBooked),
                       selected: _audience == 'BookedThisWeek',
                       onSelected: (_) => setState(() => _audience = 'BookedThisWeek'),
@@ -211,16 +215,29 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 SizedBox(height: AppSpacing.v16),
                 Text(l10n.annLanguagesHint, style: AppTextStyles.bodySmall),
                 SizedBox(height: AppSpacing.v8),
-                TextField(controller: _titleAr, maxLength: 80, decoration: InputDecoration(labelText: l10n.annTitleAr)),
-                TextField(controller: _bodyAr, maxLength: 500, maxLines: 3, decoration: InputDecoration(labelText: l10n.annBodyAr)),
+                TextField(
+                  key: ComposeKeys.titleArField,
+                  controller: _titleAr,
+                  maxLength: 80,
+                  decoration: InputDecoration(labelText: l10n.annTitleAr),
+                ),
+                TextField(
+                  key: ComposeKeys.bodyArField,
+                  controller: _bodyAr,
+                  maxLength: 500,
+                  maxLines: 3,
+                  decoration: InputDecoration(labelText: l10n.annBodyAr),
+                ),
                 SizedBox(height: AppSpacing.v8),
                 TextField(
+                  key: ComposeKeys.titleEnField,
                   controller: _titleEn,
                   maxLength: 80,
                   textDirection: TextDirection.ltr,
                   decoration: InputDecoration(labelText: l10n.annTitleEn),
                 ),
                 TextField(
+                  key: ComposeKeys.bodyEnField,
                   controller: _bodyEn,
                   maxLength: 500,
                   maxLines: 3,
@@ -248,6 +265,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 ),
                 SizedBox(height: AppSpacing.v16),
                 SwitchListTile(
+                  key: ComposeKeys.scheduleSwitch,
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.annSchedule),
                   value: _schedule,
@@ -261,6 +279,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   ),
                 SizedBox(height: AppSpacing.v24),
                 ElevatedButton.icon(
+                  key: ComposeKeys.submitButton,
                   onPressed: busy ? null : _submit,
                   icon: const Icon(LucideIcons.sendDir),
                   label: Text(_schedule ? l10n.annSchedulePlace : l10n.annSend),

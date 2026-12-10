@@ -230,6 +230,9 @@ jobs:
           echo "Publishing $TAG"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/*.apk --clobber
+            # upload cannot retarget a tag, so keep the note on the build these assets came from
+            gh release edit "$TAG" --notes "Built from ${SHA} on ${BRANCH}."
           else
-            gh release create "$TAG" $PRE --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            # --target pins the tag to the commit that was built, not the default branch
+            gh release create "$TAG" $PRE --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
           fi

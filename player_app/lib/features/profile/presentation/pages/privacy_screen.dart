@@ -2,6 +2,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/helpers/launch_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -21,6 +22,7 @@ class PrivacyScreen extends StatelessWidget {
       l10n.privacyP6,
     ];
     return Scaffold(
+      key: PrivacyKeys.screen,
       appBar: AppBar(title: Text(l10n.privacyTitle)),
       body: SafeArea(
         child: ListView.separated(

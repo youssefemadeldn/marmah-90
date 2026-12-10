@@ -9,6 +9,7 @@ public static class ErrorCodes
     public const string BookingLimitReached = "BOOKING_LIMIT_REACHED";
     public const string BookingWindowExceeded = "BOOKING_WINDOW_EXCEEDED";
     public const string CancelWindowClosed = "CANCEL_WINDOW_CLOSED";
+    public const string CancelSlotStarted = "CANCEL_SLOT_STARTED";
     public const string BookingNotCancellable = "BOOKING_NOT_CANCELLABLE";
     public const string UserBlocked = "USER_BLOCKED";
     public const string SlotHasActiveBooking = "SLOT_HAS_ACTIVE_BOOKING";

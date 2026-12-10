@@ -9,6 +9,7 @@ import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/bottom_sheet_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/live/live_slots_service.dart';
 import '../../../../../core/push/push_service.dart';
@@ -215,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   children: [
                     SizedBox(height: AppSpacing.v8),
                     HoldBanner(
+                      key: HomeKeys.holdBanner,
                       refreshTick: _bannerTick,
                       onResume: (b) async {
                         AppAnalytics.event('hold_resumed_from_banner', {'booking_id': b.id});
@@ -234,7 +236,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         }
                       },
                     ),
-                    HomeDateStrip(days: state.days, selected: state.selected, onSelect: cubit.select),
+                    HomeDateStrip(key: HomeKeys.dateStrip, days: state.days, selected: state.selected, onSelect: cubit.select),
                     SizedBox(height: AppSpacing.v8),
                     Expanded(
                       child: RefreshIndicator(
@@ -247,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 ),
                               )
                             : ListView.separated(
+                                key: HomeKeys.slotList,
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 padding: EdgeInsetsDirectional.all(AppSpacing.s16),
                                 itemCount: state.slots.length,
@@ -254,6 +257,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 itemBuilder: (_, i) {
                                   final slot = state.slots[i];
                                   return SlotCard(
+                                    key: HomeKeys.slotCard(slot.id),
                                     slot: slot,
                                     onTap: slot.status == SlotStatus.available ? () => _openSheet(slot, state.selected) : null,
                                   );

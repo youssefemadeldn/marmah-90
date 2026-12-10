@@ -10,6 +10,7 @@
   <data name="BOOKING_LIMIT_REACHED" xml:space="preserve"><value>وصلت للحد الأقصى من الحجوزات القادمة.</value></data>
   <data name="BOOKING_WINDOW_EXCEEDED" xml:space="preserve"><value>هذا التاريخ بعيد جداً للحجز.</value></data>
   <data name="CANCEL_WINDOW_CLOSED" xml:space="preserve"><value>انتهى وقت الإلغاء. تواصل مع الإدارة.</value></data>
+  <data name="CANCEL_SLOT_STARTED" xml:space="preserve"><value>بدأ الموعد، لذلك لم يعد بالإمكان إلغاء الحجز. تواصل مع الإدارة.</value></data>
   <data name="BOOKING_NOT_CANCELLABLE" xml:space="preserve"><value>لا يمكن إلغاء هذا الحجز.</value></data>
   <data name="USER_BLOCKED" xml:space="preserve"><value>حسابك محظور. تواصل مع الإدارة.</value></data>
   <data name="SLOT_HAS_ACTIVE_BOOKING" xml:space="preserve"><value>هذا الموعد عليه حجز. ألغِ الحجز أولاً.</value></data>

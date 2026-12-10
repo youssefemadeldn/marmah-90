@@ -16,7 +16,7 @@ name: Build signed AAB
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, staging]
     paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-aab.yml']
   pull_request:
     branches: [main]

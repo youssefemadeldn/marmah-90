@@ -8,6 +8,7 @@ import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/app_routes.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -73,6 +74,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.announcementsTitle)),
       floatingActionButton: FloatingActionButton.extended(
+        key: AnnouncementsKeys.newAnnouncementFab,
         onPressed: () => _compose(),
         icon: const Icon(LucideIcons.megaphone),
         label: Text(l10n.newAnnouncement),
@@ -84,6 +86,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             AnnouncementsListError(:final message) => ErrorStateWidget(message: message, onRetry: list.load),
             AnnouncementsListLoaded(:final items) when items.isEmpty => _EmptyState(onPick: _compose),
             AnnouncementsListLoaded(:final items, :final loadingMore) => RefreshIndicator(
+                key: AnnouncementsKeys.refreshIndicator,
                 onRefresh: list.load,
                 child: ListView.separated(
                   controller: _scroll,
@@ -124,7 +127,7 @@ class _EmptyState extends StatelessWidget {
         SizedBox(height: AppSpacing.v4),
         Text(l10n.announcementsExamplesHint, style: AppTextStyles.bodySmall),
         SizedBox(height: AppSpacing.v8),
-        TemplateList(onPick: onPick),
+        TemplateList(key: AnnouncementsKeys.templateList, onPick: onPick),
       ],
     );
   }
@@ -138,8 +141,9 @@ class TemplateList extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        for (final t in announcementTemplates)
+        for (final (i, t) in announcementTemplates.indexed)
           Card(
+            key: AnnouncementsKeys.templateCard(i),
             child: ListTile(
               onTap: () => onPick(t),
               leading: Icon(typeIcon(t.type), color: AppColors.primary),
@@ -198,6 +202,7 @@ class _AnnouncementCard extends StatelessWidget {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
+                  key: AnnouncementsKeys.cancelButton(item.id),
                   onPressed: onCancel,
                   style: TextButton.styleFrom(foregroundColor: AppColors.error),
                   child: Text(l10n.annCancel),

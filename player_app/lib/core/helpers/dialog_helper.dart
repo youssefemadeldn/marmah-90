@@ -2,6 +2,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:injectable/injectable.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../keys.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 
@@ -20,7 +21,9 @@ class DialogHelper {
       builder: (ctx) => AlertDialog(
         title: Text(title, style: AppTextStyles.titleLarge),
         content: Text(message, style: AppTextStyles.bodyMedium),
-        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(okLabel))],
+        actions: [
+          TextButton(key: DialogKeys.okButton, onPressed: () => Navigator.of(ctx).pop(), child: Text(okLabel)),
+        ],
       ),
     );
   }
@@ -41,11 +44,13 @@ class DialogHelper {
         content: Text(message, style: AppTextStyles.bodyMedium),
         actions: [
           TextButton(
+            key: DialogKeys.cancelButton,
             onPressed: () => Navigator.of(ctx).pop(false),
             style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
             child: Text(cancelLabel),
           ),
           TextButton(
+            key: DialogKeys.confirmButton,
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: destructive ? AppColors.error : AppColors.primary),
             child: Text(confirmLabel),

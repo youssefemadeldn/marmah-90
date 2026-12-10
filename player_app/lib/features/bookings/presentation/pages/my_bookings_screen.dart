@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/router/app_routes.dart';
@@ -13,6 +14,7 @@ import '../../../../core/router/args/hold_args.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
 import '../../../../core/widgets/error_state_widget.dart';
+import '../../../../core/widgets/shell_visibility.dart';
 import '../../domain/repositories/bookings_repository.dart';
 import '../cubit/my_bookings/my_bookings_cubit.dart';
 import '../cubit/my_bookings/my_bookings_state.dart';
@@ -31,7 +33,10 @@ class MyBookingsScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.tabMyBookings),
-          bottom: TabBar(tabs: [Tab(text: l10n.upcoming), Tab(text: l10n.past)]),
+          bottom: TabBar(tabs: [
+            Tab(key: MyBookingsKeys.upcomingTab, text: l10n.upcoming),
+            Tab(key: MyBookingsKeys.pastTab, text: l10n.past),
+          ]),
         ),
         body: const TabBarView(children: [_BookingsTab(scope: BookingScope.upcoming), _BookingsTab(scope: BookingScope.past)]),
       ),
@@ -52,9 +57,38 @@ class _BookingsTab extends StatelessWidget {
   }
 }
 
-class _TabBody extends StatelessWidget {
+class _TabBody extends StatefulWidget {
   final BookingScope scope;
   const _TabBody({required this.scope});
+
+  @override
+  State<_TabBody> createState() => _TabBodyState();
+}
+
+class _TabBodyState extends State<_TabBody> {
+  bool _shownBefore = false;
+
+  /// Reloads the list when this tab comes back on screen.
+  ///
+  /// The shell keeps this tab built while another tab is showing, so nothing
+  /// reloads when the player comes back to it, and a booking confirmed or
+  /// cancelled while the tab was hidden leaves the list as it was. The reload
+  /// belongs here rather than after confirming, because confirming is only one of
+  /// the things that change this list.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = ShellVisibility.indexOf(context) == myBookingsBranch;
+    if (shown && !_shownBefore) {
+      final cubit = context.read<MyBookingsCubit>();
+      // The first show is already loading: the cubit loads when it is created.
+      if (cubit.state.status == MyBookingsStatus.loaded ||
+          cubit.state.status == MyBookingsStatus.error) {
+        cubit.load();
+      }
+    }
+    _shownBefore = shown;
+  }
 
   Future<void> _cancel(BuildContext context, String id) async {
     final l10n = context.l10n;
@@ -100,12 +134,13 @@ class _TabBody extends StatelessWidget {
                     itemBuilder: (_, i) {
                       final b = state.items[i];
                       return BookingCard(
+                        key: MyBookingsKeys.card(b.id),
                         booking: b,
                         onTap: () {
                           AppAnalytics.event('booking_viewed');
                           context.push(AppRoutes.bookingDetailsPath(b.id));
                         },
-                        footer: scope == BookingScope.upcoming
+                        footer: widget.scope == BookingScope.upcoming
                             ? Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -113,6 +148,7 @@ class _TabBody extends StatelessWidget {
                                   // so the confirm screen is rebuilt from the booking itself.
                                   if (b.isResumableHold(DateTime.now())) ...[
                                     FilledButton.icon(
+                                      key: MyBookingsKeys.resumeHoldButton,
                                       icon: const Icon(LucideIcons.timer),
                                       label: Text(l10n.resumeHold),
                                       onPressed: () async {

@@ -6,6 +6,7 @@ import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/format_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/monitoring/monitoring_service.dart';
 import '../../../../core/push/push_service.dart';
@@ -66,7 +67,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           appBar: AppBar(
             title: Text(l10n.notificationsTitle),
             actions: [
-              if (state.unread > 0) TextButton(onPressed: cubit.markAllRead, child: Text(l10n.notificationsMarkAll)),
+              if (state.unread > 0)
+                TextButton(
+                  key: NotificationsKeys.markAllReadButton,
+                  onPressed: cubit.markAllRead,
+                  child: Text(l10n.notificationsMarkAll),
+                ),
             ],
           ),
           body: SafeArea(
@@ -74,6 +80,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               NotificationsStatus.loading => const AppLoadingIndicator(),
               NotificationsStatus.error => ErrorStateWidget(message: state.message ?? '', onRetry: cubit.load),
               NotificationsStatus.loaded => RefreshIndicator(
+                  key: NotificationsKeys.refreshIndicator,
                   onRefresh: cubit.load,
                   child: ListView(
                     controller: _scroll,
@@ -85,6 +92,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       if (s != null) ...[
                         Text(l10n.notificationsSettings, style: AppTextStyles.labelLarge),
                         SwitchListTile(
+                          key: NotificationsKeys.announcementsSwitch,
                           contentPadding: EdgeInsets.zero,
                           secondary: const Icon(LucideIcons.megaphone),
                           title: Text(l10n.notifTypeAnnouncements),
@@ -92,6 +100,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           onChanged: (v) => _toggle(s.copyWith(announcements: v)),
                         ),
                         SwitchListTile(
+                          key: NotificationsKeys.offersSwitch,
                           contentPadding: EdgeInsets.zero,
                           secondary: const Icon(LucideIcons.tag),
                           title: Text(l10n.notifTypeOffers),
@@ -99,6 +108,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           onChanged: (v) => _toggle(s.copyWith(offers: v)),
                         ),
                         SwitchListTile(
+                          key: NotificationsKeys.scheduleChangesSwitch,
                           contentPadding: EdgeInsets.zero,
                           secondary: const Icon(LucideIcons.calendarClock),
                           title: Text(l10n.notifTypeScheduleChanges),
@@ -111,7 +121,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       if (state.items.isEmpty)
                         SizedBox(height: 280, child: EmptyStateWidget(icon: LucideIcons.bell, title: l10n.notificationsEmpty))
                       else
-                        for (final item in state.items) _Tile(item: item, onTap: () => cubit.open(item)),
+                        for (final item in state.items)
+                          _Tile(
+                            key: NotificationsKeys.tile(item.id),
+                            item: item,
+                            onTap: () => cubit.open(item),
+                          ),
                     ],
                   ),
                 ),
@@ -126,7 +141,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 class _Tile extends StatelessWidget {
   final InboxItem item;
   final VoidCallback onTap;
-  const _Tile({required this.item, required this.onTap});
+  const _Tile({super.key, required this.item, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +274,7 @@ class _DiagnosticsState extends State<_Diagnostics> with WidgetsBindingObserver 
             if (p == PushPermission.notAsked || p == PushPermission.denied) ...[
               SizedBox(height: AppSpacing.v8),
               ElevatedButton(
+                key: NotificationsKeys.enablePushButton,
                 onPressed: _busy ? null : _enable,
                 child: Text(p == PushPermission.denied ? l10n.pushOpenSettings : l10n.pushEnable),
               ),
@@ -266,6 +282,7 @@ class _DiagnosticsState extends State<_Diagnostics> with WidgetsBindingObserver 
             if (p == PushPermission.granted) ...[
               SizedBox(height: AppSpacing.v8),
               OutlinedButton.icon(
+                key: NotificationsKeys.sendTestButton,
                 onPressed: _busy ? null : _test,
                 icon: const Icon(LucideIcons.sendDir),
                 label: Text(l10n.pushSendTest),

@@ -515,6 +515,55 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserNotifications");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.VenueBookingRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("BookingId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateOnly>("BusinessDate")
+                    .HasColumnType("date");
+
+                b.Property<bool>("CreatedByAdmin")
+                    .HasColumnType("boolean");
+
+                b.Property<DateTime>("EndsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<decimal>("Price")
+                    .HasPrecision(10, 2)
+                    .HasColumnType("numeric(10,2)");
+
+                b.Property<DateTime>("RecordedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("SlotId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("StartsAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("BookingId")
+                    .IsUnique();
+
+                b.HasIndex("BusinessDate");
+
+                b.ToTable("VenueBookingRecords");
+            });
+
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
             {
                 var id = b.Property<int>("Id")

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
@@ -74,6 +75,7 @@ class SlotDetailsSheet extends StatelessWidget {
             SizedBox(height: AppSpacing.v24),
             BlocBuilder<HoldCubit, HoldState>(
               builder: (context, state) => LoadingButton(
+                key: SlotSheetKeys.bookButton,
                 onPressed: () => context.read<HoldCubit>().hold(slot.id),
                 loading: state is HoldLoading,
                 label: l10n.book,

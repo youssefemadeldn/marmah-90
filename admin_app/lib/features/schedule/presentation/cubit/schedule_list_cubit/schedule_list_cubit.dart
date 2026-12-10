@@ -17,9 +17,15 @@ class ScheduleListCubit extends Cubit<ScheduleListState> {
   DateTime get date => _date;
 
   Future<void> load([DateTime? date]) async {
+    if (isClosed) return;
     _date = date ?? _date;
     emit(const ScheduleListLoading());
     final result = await _repository.getSchedule(_date);
+    // The screen can be disposed while this fetch is in flight, for instance
+    // when a pushed route returns and the board is torn down underneath the
+    // reload. Emitting then throws "Cannot emit new states after calling
+    // close", so the result is dropped instead.
+    if (isClosed) return;
     result.fold(
       (failure) => emit(ScheduleListError(core.failureToMessage(failure), errorCode: failure.errorCode)),
       (slots) => emit(ScheduleListLoaded(_date, slots)),
@@ -33,6 +39,7 @@ class ScheduleListCubit extends Cubit<ScheduleListState> {
     final current = state;
     if (current is! ScheduleListLoaded) return;
     final result = await _repository.getSchedule(current.date);
+    if (isClosed) return;
     final latest = state;
     if (latest is! ScheduleListLoaded || latest.date != current.date) return;
     result.fold(

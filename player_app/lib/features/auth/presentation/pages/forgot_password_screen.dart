@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/widgets/loading_button.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -50,6 +51,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 Text(l10n.forgotPasswordHint, style: AppTextStyles.bodyMedium),
                 SizedBox(height: AppSpacing.v16),
                 TextFormField(
+                  key: ForgotPasswordKeys.emailField,
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(labelText: l10n.email),
@@ -57,6 +59,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 SizedBox(height: AppSpacing.v24),
                 LoadingButton(
+                  key: ForgotPasswordKeys.submitButton,
                   loading: state is ForgotLoading,
                   label: l10n.sendResetLink,
                   onPressed: () {

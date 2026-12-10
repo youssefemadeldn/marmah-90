@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -39,6 +40,7 @@ class BookingsFilters extends StatelessWidget {
       child: Column(
         children: [
           TextField(
+            key: BookingsKeys.searchField,
             controller: searchController,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(hintText: l10n.searchNameOrPhone, prefixIcon: const Icon(LucideIcons.search)),
@@ -50,6 +52,7 @@ class BookingsFilters extends StatelessWidget {
             child: Row(
               children: [
                 InputChip(
+                  key: BookingsKeys.dateChip,
                   avatar: const Icon(LucideIcons.calendarDays, size: 18),
                   label: Text(date == null ? l10n.anyDate : FormatHelper.day(date!)),
                   onPressed: onPickDate,
@@ -57,7 +60,12 @@ class BookingsFilters extends StatelessWidget {
                 ),
                 for (final entry in statuses.entries) ...[
                   SizedBox(width: AppSpacing.s8),
-                  ChoiceChip(label: Text(entry.value), selected: status == entry.key, onSelected: (_) => onStatus(entry.key)),
+                  ChoiceChip(
+                    key: BookingsKeys.statusChip(entry.key ?? 'all'),
+                    label: Text(entry.value),
+                    selected: status == entry.key,
+                    onSelected: (_) => onStatus(entry.key),
+                  ),
                 ],
               ],
             ),

@@ -1,0 +1,499 @@
+name: Emulator goal walks
+
+# Boots a real Android emulator on the runner and walks the apps' user goals
+# against the staging API, keeping one screenshot per step and a screen
+# recording of every run as artifacts. The APK builds stay in build-apks.yml;
+# this workflow is the emulator side only.
+#
+# Staging only. scripts/emulator-walk.sh refuses to run unless the flavor is
+# staging and the API URL is the staging one, and each walk asserts the same
+# thing inside the app before its first step.
+#
+# What a walk leaves behind on staging: one sign-in per account the goal uses,
+# and once a goal reaches booking, one booking (cancelled, never deleted).
+# G-PLAYER-01 and G-PLAYER-31 stop at the sign-in screen and sign nobody in.
+# G-PLAYER-03 signs the staging player account in and leaves one refresh token
+# behind; G-PLAYER-32 signs nobody in (its password is wrong on purpose). On the
+# admin side G-ADMIN-01 signs the staging admin account in (one refresh token)
+# and G-ADMIN-28 signs nobody in. G-PLAYER-21 signs the player in and leaves
+# NotifyOffers=false. G-PLAYER-20 signs the player in, leaves a DeviceTokens row,
+# and its permission is granted by the harness with adb, not by a person; it runs
+# in its own job on a Play-services image, because the API 34 google_apis image
+# cannot deliver a notification at all. A future goal that books must say so here.
+#
+# Credentials: repository secrets, referenced by name only, passed to the walk as
+# --dart-define values so they never reach the repository, a test file or a log:
+#   MARMAH_STAGING_PLAYER_EMAIL, MARMAH_STAGING_PLAYER_PASSWORD
+#   MARMAH_STAGING_ADMIN_EMAIL,  MARMAH_STAGING_ADMIN_PASSWORD
+# The smoke test and G-PLAYER-01 run without them; they are wired here for the
+# goals that sign in.
+#
+# Monitoring and push: each job writes the staging google-services.json into
+# android/app/src/staging/ from GOOGLE_SERVICES_PLAYER_STAGING_JSON and
+# GOOGLE_SERVICES_ADMIN_STAGING_JSON through scripts/write-monitoring-config.sh.
+# The file is never committed and never printed; without it the apps start with
+# Firebase off and log "not configured", which the check steps here catch.
+
+on:
+  push:
+    branches: [staging]
+    paths:
+      - 'player_app/**'
+      - 'admin_app/**'
+      - 'scripts/emulator-walk.sh'
+      - 'scripts/walk-list.sh'
+      - 'scripts/build-walk-apks.sh'
+      - 'scripts/run-walks.sh'
+      - 'scripts/build-staging-apk.sh'
+      - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
+      - '.github/workflows/emulator-goal-walks.yml'
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'player_app/**'
+      - 'admin_app/**'
+      - 'scripts/emulator-walk.sh'
+      - 'scripts/walk-list.sh'
+      - 'scripts/build-walk-apks.sh'
+      - 'scripts/run-walks.sh'
+      - 'scripts/build-staging-apk.sh'
+      - 'scripts/write-monitoring-config.sh'
+      - 'scripts/cleanup-walk-slots.sh'
+      - '.github/workflows/emulator-goal-walks.yml'
+  workflow_dispatch:
+    inputs:
+      # Empty keeps the app's own default, which is Arabic. "en" is what a run
+      # that needs English store screenshots asks for.
+      locale:
+        description: 'Locale the walk apps start in (en, or empty for Arabic)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-goal-walks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Gradle's own retry for a repository that answers with an error, on top of the
+  # attempts scripts/build-staging-apk.sh makes.
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+  STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
+  PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
+  DEVICE: emulator-5554
+  # Set only by a workflow_dispatch run that asks for it; empty on a push or a
+  # pull request, so an ordinary walk keeps its Arabic UI.
+  WALK_LOCALE: ${{ github.event.inputs.locale }}
+
+jobs:
+  # The admin jobs of two branches share one staging admin account, so they queue
+  # behind each other across branches. The player jobs do not need that: every walk
+  # that books or changes state registers its own account, and the seeded goal signs
+  # in as an account the seed registers for its run, so two runs never touch the
+  # same player. The workflow-level group above still cancels a branch's own older
+  # run when it is pushed again.
+  staging-guard:
+    name: Refuse anything that points at production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the staging API URL and the build environment
+        run: |
+          set -euo pipefail
+          for app in player_app admin_app; do
+            grep -q "$STAGING_API_URL" "$app/lib/core/constants/api_constants.dart" \
+              || { echo "::error::$app does not carry the staging API URL"; exit 1; }
+          done
+          # The pattern is written so it does not match this line itself.
+          if grep -nE 'ENVIRONMENT=(prod|production)' .github/workflows/emulator-goal-walks.yml scripts/emulator-walk.sh; then
+            echo "::error::the emulator workflow asks for the production environment"
+            exit 1
+          fi
+          echo "staging guard passed: $STAGING_API_URL"
+
+  player:
+    name: Player app on the emulator
+    needs: staging-guard
+    runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-staging
+      cancel-in-progress: false
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-player_app-${{ runner.os }}-${{ hashFiles('player_app/android/**/*.gradle*', 'player_app/android/gradle/wrapper/gradle-wrapper.properties', 'player_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-player_app-${{ runner.os }}-
+      - name: Install dependencies
+        working-directory: player_app
+        run: flutter pub get
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the staging monitoring config
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
+        run: |
+          printf '%s' "$GS_STAGING" \
+            | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Seed the state G-PLAYER-14 needs
+        # This runs before the build, not after: the seed puts the account it
+        # makes into $GITHUB_ENV, and the build is what carries that account
+        # into the walk as a dart define. Building first left G-PLAYER-14
+        # refusing to walk with SEEDED_PLAYER_EMAIL empty (run 48074217580).
+        # A booking can only be made on a slot that is still ahead, so the past
+        # state this goal reads is seeded here, over the API, before the walks
+        # start. The script makes the bookings while their slots are in the
+        # future and then moves those slots into the past through the admin API.
+        # Nothing is deleted and no credential is printed.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-goal-state.sh
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-walk-apks.sh player "${WALK_LOCALE:-}"
+      - name: "Emulator: smoke test, then the goal walks"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          # scripts/run-walks.sh walks the role's whole list and fails the job at
+          # the end if any walk failed, so one red walk no longer hides the rest.
+          script: |
+            bash scripts/run-walks.sh player
+      - name: Check monitoring and push initialised
+        if: always()
+        run: |
+          set -euo pipefail
+          logs=$(ls -1 player_app/build/emulator-evidence/*/logcat.txt 2>/dev/null || true)
+          if [ -z "$logs" ]; then
+            echo "::warning::no device log was captured, so Firebase init was not checked"
+            exit 0
+          fi
+          if grep -H "Firebase not configured" $logs; then
+            echo "::error::the app still starts without Firebase: the monitoring config did not reach the build"
+            exit 1
+          fi
+          echo "no 'Firebase not configured' lines in the device logs"
+          grep -hoE 'FirebaseApp initialization successful|Firebase Installations|FirebaseMessaging' $logs \
+            | sort | uniq -c || true
+      - name: Delete the slots the seed parked in the past
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a staging row that outlives one run is not worth a red build. The
+        # seed cannot park its two past slots once every window behind the board
+        # is taken, so what a run parks is removed again (run 48099872991 died in
+        # the seed before the first walk for exactly that reason).
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-goal-state.sh
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-player-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            player_app/build/emulator-evidence/
+            build/walk-apks/runner-player.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  player-push:
+    # The push goal gets its own emulator and its own job. It needs a Play-services
+    # image (the API 34 google_apis image answers SERVICE_VERSION_UPDATE_REQUIRED
+    # for the cloud messaging service and can never deliver a notification), and
+    # that image is heavy enough that three walks into a shared job the emulator
+    # went offline mid-walk (run 47878368060: "adb: device offline", "Service has
+    # disappeared"). So the proven walks keep the image they were green on, and
+    # this one job carries the image it needs.
+    name: Player push goal on a Play-services image
+    needs: staging-guard
+    runs-on: ubuntu-latest
+    concurrency:
+      group: emulator-player-push-staging
+      cancel-in-progress: false
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-player_app-${{ runner.os }}-${{ hashFiles('player_app/android/**/*.gradle*', 'player_app/android/gradle/wrapper/gradle-wrapper.properties', 'player_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-player_app-${{ runner.os }}-
+      - name: Install dependencies
+        working-directory: player_app
+        run: flutter pub get
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the staging monitoring config
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_PLAYER_STAGING_JSON }}
+        run: |
+          printf '%s' "$GS_STAGING" \
+            | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-walk-apks.sh player-push "${WALK_LOCALE:-}"
+      - name: "Emulator: the push goal"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          # The push walk's two settings: the harness grants the permission with
+          # adb and reads the device's own notification list.
+          GRANT_NOTIFICATIONS: '1'
+          CHECK_NOTIFICATION_TEXT: If you can read this
+        with:
+          api-level: 35
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          script: |
+            bash scripts/run-walks.sh player-push
+      - name: Check monitoring and push initialised
+        if: always()
+        run: |
+          set -euo pipefail
+          logs=$(ls -1 player_app/build/emulator-evidence/*/logcat.txt 2>/dev/null || true)
+          if [ -z "$logs" ]; then
+            echo "::warning::no device log was captured, so Firebase init was not checked"
+            exit 0
+          fi
+          if grep -H "Firebase not configured" $logs; then
+            echo "::error::the app still starts without Firebase: the monitoring config did not reach the build"
+            exit 1
+          fi
+          echo "no 'Firebase not configured' lines in the device logs"
+          # Record why a push walk found no notification when the reason is the
+          # device rather than the app. Run 48105995677: Play services could not
+          # authenticate, the SDK never got a token, and the server had nowhere to
+          # send. That is an environment result and the history has to show it as
+          # one, not as an unexplained gap. It does not change the verdict: the
+          # walk job has already failed on its own count.
+          if grep -H "AUTHENTICATION_FAILED" $logs; then
+            echo "::warning::the device could not get a Firebase token (the line above says why), so a push walk that found no notification is an environment result, not an app result"
+          fi
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-player-push-${{ github.run_id }}-${{ github.run_attempt }}
+          path: player_app/build/emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+  admin:
+    name: Admin app on the emulator
+    needs: staging-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: emulator-admin-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Restore the Gradle and pub caches
+        # The Gradle build pulls its plugins and dependencies from Maven Central,
+        # which has answered 429 to these runners more than once. On a cache hit
+        # the build needs no network at all; on a miss scripts/build-staging-apk.sh
+        # retries with a growing wait. The key follows the build files, so a
+        # dependency change gets a fresh cache instead of a stale one.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+            ~/.pub-cache
+          key: gradle-admin_app-${{ runner.os }}-${{ hashFiles('admin_app/android/**/*.gradle*', 'admin_app/android/gradle/wrapper/gradle-wrapper.properties', 'admin_app/pubspec.lock') }}
+          restore-keys: |
+            gradle-admin_app-${{ runner.os }}-
+      - name: Install dependencies
+        working-directory: admin_app
+        run: flutter pub get
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Write the staging monitoring config
+        env:
+          GS_STAGING: ${{ secrets.GOOGLE_SERVICES_ADMIN_STAGING_JSON }}
+        run: |
+          printf '%s' "$GS_STAGING" \
+            | bash scripts/write-monitoring-config.sh admin_app staging com.marmah90.admin.staging
+      - name: Build every walk's APK before the emulator boots
+        # Every build happens here, with no emulator running. A walk used to
+        # build its own APK with the emulator already up, and on this runner's
+        # four cores that starved the guest: the walks around it logged
+        # "Skipped 105 frames" at app start, and the launcher raised
+        # "Pixel Launcher isn't responding" between two walks, over the next
+        # walk's screen. The emulator step now only installs these APKs and
+        # walks. A build that needs the network still happens before a boot, so
+        # a Maven Central 429 costs a build step, not an emulator.
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/build-walk-apks.sh admin "${WALK_LOCALE:-}"
+      - name: "Emulator: harness smoke test"
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
+            -no-boot-anim -camera-back none
+          # The emulator action runs each line of `script` as its own shell
+          # command, so every walk is one line and a failed line stops the rest.
+          script: |
+            bash scripts/run-walks.sh admin
+      - name: Check monitoring initialised
+        if: always()
+        run: |
+          set -euo pipefail
+          logs=$(ls -1 admin_app/build/emulator-evidence/*/logcat.txt 2>/dev/null || true)
+          if [ -z "$logs" ]; then
+            echo "::warning::no device log was captured, so Firebase init was not checked"
+            exit 0
+          fi
+          if grep -H "Crashlytics not configured" $logs; then
+            echo "::error::the admin app still starts without Firebase: the monitoring config did not reach the build"
+            exit 1
+          fi
+          echo "no 'Crashlytics not configured' lines in the device log"
+      - name: Delete the slots the admin walks created
+        # Always, and it never fails the run: by now the walks have been judged,
+        # and a slot a failed walk left behind is not worth a red build. A walk
+        # deletes its own slot as its last step, so only a failed walk leaves one;
+        # the ids come from the walks' own "== harness: created slot <id>" lines,
+        # so a row the harness did not create is never touched.
+        if: always()
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/cleanup-walk-slots.sh
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-admin-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            admin_app/build/emulator-evidence/
+            build/walk-apks/runner-admin.log
+          if-no-files-found: warn
+          retention-days: 14

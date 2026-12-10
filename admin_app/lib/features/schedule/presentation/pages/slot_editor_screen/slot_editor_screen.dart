@@ -7,6 +7,7 @@ import '../../../../../core/di/injection_container.dart';
 import '../../../../../core/helpers/dialog_helper.dart';
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/helpers/snack_bar_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/router/args/slot_editor_args.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -24,7 +25,7 @@ class SlotEditorScreen extends StatefulWidget {
 }
 
 class _SlotEditorScreenState extends State<SlotEditorScreen> {
-  late final TextEditingController _price = TextEditingController(text: (widget.args.price ?? 0).toStringAsFixed(0));
+  late final TextEditingController _price = TextEditingController(text: FormatHelper.priceAmount(widget.args.price ?? 0));
   late TimeOfDay _start = _initialTime(widget.args.startsAt, const TimeOfDay(hour: 15, minute: 0));
   late TimeOfDay _end = _initialTime(widget.args.endsAt, const TimeOfDay(hour: 16, minute: 30));
   late bool _closed = widget.args.isClosed;
@@ -96,27 +97,45 @@ class _SlotEditorScreenState extends State<SlotEditorScreen> {
               children: [
                 Text(FormatHelper.fullDate(widget.args.date), style: AppTextStyles.titleMedium),
                 SizedBox(height: AppSpacing.v16),
-                _TimeTile(label: l10n.startTime, time: _start, onTap: () => _pick(true)),
+                _TimeTile(
+                  key: SlotEditorKeys.startTimeTile,
+                  label: l10n.startTime,
+                  time: _start,
+                  onTap: () => _pick(true),
+                ),
                 SizedBox(height: AppSpacing.v8),
-                _TimeTile(label: l10n.endTime, time: _end, onTap: () => _pick(false)),
+                _TimeTile(
+                  key: SlotEditorKeys.endTimeTile,
+                  label: l10n.endTime,
+                  time: _end,
+                  onTap: () => _pick(false),
+                ),
                 SizedBox(height: AppSpacing.v16),
                 TextField(
+                  key: SlotEditorKeys.priceField,
                   controller: _price,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(labelText: l10n.priceLabel),
                 ),
                 if (widget.args.isEdit)
                   SwitchListTile(
+                    key: SlotEditorKeys.closedSwitch,
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.slotClosed),
                     value: _closed,
                     onChanged: (v) => setState(() => _closed = v),
                   ),
                 SizedBox(height: AppSpacing.v24),
-                LoadingButton(onPressed: _save, loading: loading, label: l10n.save),
+                LoadingButton(
+                  key: SlotEditorKeys.saveButton,
+                  onPressed: _save,
+                  loading: loading,
+                  label: l10n.save,
+                ),
                 if (widget.args.isEdit) ...[
                   SizedBox(height: AppSpacing.v12),
                   OutlinedButton(
+                    key: SlotEditorKeys.deleteButton,
                     onPressed: loading ? null : _delete,
                     child: Text(l10n.deleteSlot, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
                   ),
@@ -134,7 +153,7 @@ class _TimeTile extends StatelessWidget {
   final String label;
   final TimeOfDay time;
   final VoidCallback onTap;
-  const _TimeTile({required this.label, required this.time, required this.onTap});
+  const _TimeTile({super.key, required this.label, required this.time, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
