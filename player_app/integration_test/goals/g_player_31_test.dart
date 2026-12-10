@@ -39,7 +39,7 @@ void main() {
     tester,
   ) async {
     assertStagingBuild();
-    await binding.convertFlutterSurfaceToImage();
+    await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-31');
 
