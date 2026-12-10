@@ -14,9 +14,14 @@ on:
 # The staging and production APKs have different package ids, so both can be installed on one device.
 # google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
-# Releases: main gets v<version> from pubspec.yaml and that tag is never overwritten - if it
-# already exists the publish step fails and the version in both pubspec files has to be bumped.
-# Staging gets one rolling prerelease, staging-latest, replaced on every push.
+# Releases, three of them:
+#   main            v<version> from pubspec.yaml, immutable. If it already exists the publish
+#                   step fails and the version in both pubspec files has to be bumped.
+#   staging         staging-v<version>, written once on the first push of that version and
+#                   never touched again, so a tested build can always be fetched exactly.
+#                   A later push of the same version keeps its APKs as run artifacts.
+#   staging-latest  one rolling prerelease that always follows the newest staging build.
+#                   It never touches a version tag.
 
 permissions:
   contents: read
@@ -333,20 +338,26 @@ jobs:
           set -euo pipefail
           VERSION=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' player_app/pubspec.yaml | head -n1)
           [ -n "$VERSION" ] || { echo "no version found in player_app/pubspec.yaml"; exit 1; }
-          mkdir -p out
+          mkdir -p out latest
           if [ "$BRANCH" = "main" ]; then
             TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"
             cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-$VERSION.apk"
             cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-$VERSION.apk"
           else
-            # One rolling prerelease for staging, so a staging push never leaves a red
-            # release job and never needs a version bump. Fixed asset names mean each
-            # push replaces the four files instead of piling up per-version copies.
-            TAG="staging-latest"; TITLE="Marmah 90 staging (latest)"
-            cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging.apk"
-            cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging.apk"
-            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod.apk"
-            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod.apk"
+            # Two releases on staging: a per-version prerelease that is written once and
+            # then left alone, so any build he tested can still be fetched exactly, and a
+            # rolling staging-latest that always follows the newest staging build.
+            TAG="staging-v$VERSION"; TITLE="Marmah 90 staging v$VERSION"
+            cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging-$VERSION.apk"
+            cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging-$VERSION.apk"
+            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod-$VERSION.apk"
+            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod-$VERSION.apk"
+            # staging-latest uses fixed names, so each build replaces the same four files
+            # instead of piling up a copy per version.
+            cp artifacts/marmah90-player-staging/player-staging.apk latest/marmah90-player-staging.apk
+            cp artifacts/marmah90-admin-staging/admin-staging.apk latest/marmah90-admin-staging.apk
+            cp artifacts/marmah90-player-prod/player-prod.apk latest/marmah90-player-prod.apk
+            cp artifacts/marmah90-admin-prod/admin-prod.apk latest/marmah90-admin-prod.apk
           fi
           echo "Publishing $TAG"
           if [ "$BRANCH" = "main" ]; then
@@ -358,9 +369,30 @@ jobs:
             fi
             # --target pins the tag to the commit that was built, not the default branch
             gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
-          elif gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/*.apk --clobber
-            gh release edit "$TAG" --notes "Built from ${SHA} on ${BRANCH}."
           else
-            gh release create "$TAG" --prerelease --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            # The version tag is written once and never touched again: it is the build he
+            # may have tested. A later push of the same version keeps its APKs as run
+            # artifacts and says so, rather than overwriting the tag or going red.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "::notice::$TAG already exists and was left untouched; this build is kept as the run artifacts of ${SHA}."
+              {
+                echo "### Staging release"
+                echo
+                echo "$TAG already exists, so it was not touched. This build (${SHA}) is kept as the run artifacts of this workflow run."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              gh release create "$TAG" --prerelease --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            fi
+            # The rolling pointer: newest staging build only. It never touches a version tag.
+            LATEST="staging-latest"
+            if gh release view "$LATEST" >/dev/null 2>&1; then
+              gh release upload "$LATEST" latest/*.apk --clobber
+              gh release edit "$LATEST" --notes "Newest staging build: ${SHA} on ${BRANCH}. The staging-v<version> releases are immutable."
+            else
+              gh release create "$LATEST" --prerelease --target "$SHA" --title "Marmah 90 staging (latest)" --notes "Newest staging build: ${SHA} on ${BRANCH}. The staging-v<version> releases are immutable." latest/*.apk
+            fi
+            # Keep the tag itself on the newest build too, so checking out staging-latest
+            # gives the code that the latest APKs came from.
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${LATEST}" -f sha="$SHA" -F force=true >/dev/null \
+              || echo "::warning::could not move the $LATEST tag to ${SHA}; its assets and notes are still current."
           fi
