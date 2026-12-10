@@ -1,7 +1,20 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Release signing. CI writes android/key.properties and the keystore it points at from repository
+// secrets (KEYSTORE_BASE64_ADMIN, KEYSTORE_PASSWORD_ADMIN, KEY_ALIAS_ADMIN); neither file is committed.
+// Without key.properties the release build keeps signing with the debug key, so local builds still work.
+val uploadKeyPropertiesFile = rootProject.file("key.properties")
+val uploadKeyProperties = Properties().apply {
+    if (uploadKeyPropertiesFile.exists()) {
+        FileInputStream(uploadKeyPropertiesFile).use { load(it) }
+    }
 }
 
 android {
@@ -59,11 +72,26 @@ android {
         }
     }
 
+    signingConfigs {
+        if (uploadKeyPropertiesFile.exists()) {
+            create("release") {
+                storeFile = file(uploadKeyProperties.getProperty("storeFile"))
+                storePassword = uploadKeyProperties.getProperty("storePassword")
+                keyAlias = uploadKeyProperties.getProperty("keyAlias")
+                keyPassword = uploadKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Signed with the Play upload key when key.properties is present (CI), otherwise with the
+            // debug key so `flutter run --release` keeps working locally.
+            signingConfig = if (uploadKeyPropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }
