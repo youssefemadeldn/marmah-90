@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below: the launch window background is all there is, so it shows the same
+     ink field and the same 104dp tile the system splash shows on Android 12 and up. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/marmah_ink" />
     <item>
-        <bitmap android:gravity="center" android:src="@drawable/splash_logo" />
+        <bitmap android:gravity="center" android:src="@drawable/splash_icon" />
     </item>
 </layer-list>
