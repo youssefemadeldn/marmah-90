@@ -12,7 +12,7 @@ size. This note says how that is built and how to prove it on a device.
 | Android 12+ | ink field, 104dp tile centred, no fade out | `values-v31/styles.xml`, `drawable-*/splash_icon.png` |
 | Android 11 and below | ink field, 104dp tile centred | `drawable*/launch_background.xml` |
 | iOS | ink field, 104pt tile centred | `Base.lproj/LaunchScreen.storyboard`, `LaunchTile.imageset`, `BrandInk.colorset` |
-| Flutter | the same tile, then the pitch draws on over 900ms | `lib/features/auth/presentation/widgets/pitch_splash.dart` |
+| Flutter | the same tile, then the pitch draws on over 1500ms | `lib/features/auth/presentation/widgets/pitch_splash.dart` |
 
 `scripts/generate_launch_assets.py` is the single source of truth for the artwork.
 It reads `assets/brand/icon.png` and writes the five Android densities and the
@@ -103,7 +103,7 @@ point width (`393` for a 6.1" iPhone, `430` for a Pro Max).
   mark is centred horizontally: centre x 589 of 1178
   no flash between the layers: every frame stays on the ink field
   no doubled or dissolving mark: peak mark coverage 16931px against 16931px settled
-  the sequence runs for about 0.9s: 850ms from the first moving frame to the settled frame
+  the sequence runs for about 1.5s: 1267ms of movement against 1367ms expected for a 1500ms sequence
   the mark is on screen before the pitch moves: mark at 0ms, pitch at 367ms
 ```
 

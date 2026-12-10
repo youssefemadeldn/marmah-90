@@ -200,10 +200,17 @@ def main() -> int:
     )
     parser.add_argument("--max-width", type=int, default=None, help="downscale before measuring")
     parser.add_argument(
-        "--motion",
+        "--draw-ms",
         type=int,
-        default=400,
-        help="pixels that must change between frames to count as motion (default 400)",
+        default=1500,
+        help="length of the splash sequence in ms, matching kSplashDrawMs (default 1500)",
+    )
+    parser.add_argument(
+        "--settle-pixels",
+        type=int,
+        default=300,
+        help="pixels that must differ from the first or last frame to count as change "
+        "(default 300)",
     )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
     args = parser.parse_args()
@@ -216,6 +223,8 @@ def main() -> int:
 
     frames: list[Frame] = []
     previous = None
+    first_luma = None
+    last_luma = None
     for index, image in enumerate(_frames(args.video, args.max_width)):
         frames.append(
             _measure(
@@ -228,6 +237,9 @@ def main() -> int:
             )
         )
         previous = image.convert("L")
+        if first_luma is None:
+            first_luma = previous
+        last_luma = previous
 
     if not frames:
         raise SystemExit("no frames decoded")
@@ -314,17 +326,35 @@ def main() -> int:
         )
     )
 
-    moving = [f for f in frames if f.delta_px > args.motion]
-    moved = moving[0] if moving else None
-    settle = moving[-1] if moving else None
+    # Frame-to-frame change is the wrong ruler for the tail of an ease-out: the last few
+    # frames each move a handful of pixels while the whole fade is still finishing. Compare
+    # against the first and last frames instead, which is where the sequence starts and ends.
+    def _differs_from(reference, image) -> bool:
+        changed = ImageChops.difference(image.convert("L"), reference).point(
+            lambda v: 255 if v > 6 else 0
+        )
+        return changed.histogram()[255] > args.settle_pixels
+
+    moved = None
+    settle = None
+    for index, image in enumerate(_frames(args.video, args.max_width)):
+        if moved is None and first_luma is not None and _differs_from(first_luma, image):
+            moved = frames[index]
+        if last_luma is not None and _differs_from(last_luma, image):
+            settle = frames[index]
 
     if moved and settle:
         draw_ms = settle.time_ms - moved.time_ms
+        # The choreography starts at 60ms and ends at 880ms of a 900ms reference sequence,
+        # so the moving part is 0.911 of whatever kSplashDrawMs is set to.
+        expected = args.draw_ms * (880 - 60) / 900.0
+        tolerance = max(120.0, expected * 0.15)
         checks.append(
             (
-                "the sequence runs for about 0.9s",
-                700 <= draw_ms <= 1200,
-                f"{draw_ms:.0f}ms from the first moving frame to the settled frame",
+                f"the sequence runs for about {args.draw_ms / 1000:.1f}s",
+                abs(draw_ms - expected) <= tolerance,
+                f"{draw_ms:.0f}ms of movement against {expected:.0f}ms expected for a "
+                f"{args.draw_ms}ms sequence",
             )
         )
     if lime_start and moved:

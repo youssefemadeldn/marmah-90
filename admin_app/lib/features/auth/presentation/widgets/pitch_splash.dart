@@ -27,13 +27,19 @@ const double kSplashWordmarkOffset = 92;
 const double kSplashSubtitleOffset = 124;
 
 /// The whole draw-on, in milliseconds.
-const int kSplashDrawMs = 900;
+const int kSplashDrawMs = 1500;
 
-double _segment(double progress, double startMs, double endMs) {
-  final ms = progress * kSplashDrawMs;
-  if (ms <= startMs) return 0;
-  if (ms >= endMs) return 1;
-  return Curves.easeOutCubic.transform((ms - startMs) / (endMs - startMs));
+/// The windows below are written in milliseconds of a 900ms reference sequence and
+/// converted to fractions of the whole, so [kSplashDrawMs] sets the pace on its own and no
+/// window has to be retuned when it changes.
+const double _referenceDrawMs = 900;
+
+double _at(double milliseconds) => milliseconds / _referenceDrawMs;
+
+double _segment(double progress, double start, double end) {
+  if (progress <= start) return 0;
+  if (progress >= end) return 1;
+  return Curves.easeOutCubic.transform((progress - start) / (end - start));
 }
 
 /// The static part of the sequence plus the drawn-on pitch, for one progress value.
@@ -58,8 +64,8 @@ class PitchSplashFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
-    final wordmark = _segment(progress, 560, 820);
-    final subtitleIn = _segment(progress, 700, 880);
+    final wordmark = _segment(progress, _at(560), _at(820));
+    final subtitleIn = _segment(progress, _at(700), _at(880));
 
     return ColoredBox(
       color: AppColors.brandInk,
@@ -143,7 +149,7 @@ class PitchPainter extends CustomPainter {
     // every frame and reads as a marking opening up.
 
     // Touchlines.
-    final touchlines = _segment(progress, 60, 380);
+    final touchlines = _segment(progress, _at(60), _at(380));
     if (touchlines > 0) {
       _drawOpeningRect(
         canvas,
@@ -154,7 +160,7 @@ class PitchPainter extends CustomPainter {
     }
 
     // Halfway line, out to both touchlines.
-    final halfway = _segment(progress, 90, 300);
+    final halfway = _segment(progress, _at(90), _at(300));
     if (halfway > 0) {
       final reach = (w - 2 * _margin) / 2 * halfway;
       canvas.drawLine(
@@ -165,7 +171,7 @@ class PitchPainter extends CustomPainter {
     }
 
     // Penalty area and goal area at both ends, together.
-    final boxes = _segment(progress, 150, 460);
+    final boxes = _segment(progress, _at(150), _at(460));
     if (boxes > 0) {
       for (final rect in _endBoxes(size)) {
         _drawOpeningRect(canvas, line, rect, boxes);
@@ -184,7 +190,7 @@ class PitchPainter extends CustomPainter {
     }
 
     // Centre circle, in lime, clockwise from the top.
-    final circle = _segment(progress, 260, 640);
+    final circle = _segment(progress, _at(260), _at(640));
     if (circle > 0) {
       canvas.drawArc(
         Rect.fromCircle(center: centre, radius: _circleRadius),
