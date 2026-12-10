@@ -38,9 +38,7 @@ void main() {
     tester,
   ) async {
     assertStagingBuild();
-    // Android captures screenshots from an image surface, so the surface is
-    // converted once, before the first screenshot.
-    await binding.convertFlutterSurfaceToImage();
+    await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-01');
 

@@ -48,7 +48,8 @@ const String buildEnvironment =
 /// Prepares the screenshot pipeline, once, before the first capture.
 ///
 /// Android captures screenshots from an image surface, which has to be
-/// converted first. iOS captures the live view, so the platform decides.
+/// converted first. iOS captures the live view and has nothing to convert, and
+/// the Android-only call throws there, so the platform decides.
 Future<void> prepareScreenshots(
   IntegrationTestWidgetsFlutterBinding binding,
 ) async {

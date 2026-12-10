@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/app_info.dart';
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
@@ -24,8 +25,6 @@ import '../cubit/session_cubit/session_cubit.dart';
 import '../cubit/session_cubit/session_state.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-
-const _appVersion = '0.1.7';
 
 /// Reads the signed-in admin from the access token claims (no extra request).
 ({String name, String email}) _identityFromToken(String? token) {
@@ -83,11 +82,15 @@ class _AccountScreenState extends State<AccountScreen> {
   PitchSettings? _venue;
   String _today = '–';
   String _players = '–';
+  String _version = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+    loadAppVersion().then((v) {
+      if (mounted && v.isNotEmpty) setState(() => _version = v);
+    });
   }
 
   Future<void> _load() async {
@@ -219,7 +222,9 @@ class _AccountScreenState extends State<AccountScreen> {
               _Row(
                 icon: LucideIcons.info,
                 title: l10n.accountAbout,
-                trailing: '${l10n.accountVersion} $_appVersion',
+                trailing: _version.isEmpty
+                    ? l10n.accountVersion
+                    : '${l10n.accountVersion} $_version',
               ),
               SizedBox(height: AppSpacing.v32),
               OutlinedButton.icon(

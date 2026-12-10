@@ -1,0 +1,75 @@
+name: iOS goal walks
+
+# The same user-goal walks as emulator-goal-walks.yml, on the iOS simulator.
+#
+# Manual only, on purpose: a macOS runner is billed at $0.062 a minute (free
+# while this repository is public), so this job is started by hand while the iOS
+# target is being proven, never on every push. When the walks are proven, a
+# schedule or a push trigger is a decision for the owner, not a default.
+#
+# What exists on the iOS side today: the untouched `flutter create` Xcode
+# project (bundle id com.marmah90.player), no staging flavor or scheme, and no
+# iOS Firebase app - no GoogleService-Info.plist and no APNs key. The app is
+# written to run without them: MonitoringService.init catches a missing Firebase
+# config and stays a no-op, and PushService documents the same. So the walks that
+# do not touch push run; the push goals (G-PLAYER-20, G-PLAYER-21, G-PLAYER-26)
+# cannot until an iOS Firebase app exists.
+#
+# Staging only, through scripts/simulator-walk.sh and the in-app guard.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  STAGING_API_URL: https://marmah-staging-api.169.58.64.110.sslip.io/api/v1
+  PRODUCTION_API_URL: https://marmah-api.169.58.64.110.sslip.io/api/v1
+
+jobs:
+  player-ios:
+    name: Player app on the iOS simulator
+    # Both earlier labels are retired: macos-13 on 4 December 2025 and macos-14
+    # on 2 November 2026. A retired label can sit queued instead of failing, which
+    # is what run 47838483951 did for three hours. macos-15 is a supported label.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        working-directory: player_app
+        run: flutter pub get
+      - name: Boot a simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available | sed -n '1,40p'
+          UDID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone [0-9]' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}')
+          if [ -z "$UDID" ]; then
+            echo "::error::no iPhone simulator is available on this runner"
+            exit 1
+          fi
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "booted $UDID"
+      - name: "Simulator: G-PLAYER-01"
+        env:
+          MARMAH_STAGING_PLAYER_EMAIL: ${{ secrets.MARMAH_STAGING_PLAYER_EMAIL }}
+          MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
+        run: |
+          bash scripts/simulator-walk.sh player_app \
+            integration_test/goals/g_player_01_test.dart player-G-PLAYER-01 "$SIM_UDID"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-player-${{ github.run_id }}-${{ github.run_attempt }}
+          path: player_app/build/emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
