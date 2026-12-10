@@ -109,4 +109,8 @@ Flutter needs the flavor on every build or run:
 
 Firebase config is per flavor and is never committed: put the file at `android/app/src/<flavor>/google-services.json`. CI writes it from repository secrets (`GOOGLE_SERVICES_{PLAYER,ADMIN}_STAGING_JSON` for staging, `GOOGLE_SERVICES_{PLAYER,ADMIN}_JSON` for production). The staging flavor is registered in the `marmah-90-staging` Firebase project, production in `marmah-90`. Without the file the app builds but push and crash reporting stay off.
 
-The app version lives in each `pubspec.yaml` (`version: 0.1.9+9`). CI names releases from it: `staging-v<version>` (pre-release) for the `staging` branch and `v<version>` for `main`. Bump `version` in both apps when you want a new release tag; the APK `versionName` follows the same number. A release is never overwritten: if the tag for that version already exists, the release job fails and names the tag, so bump `version` in both apps before pushing rather than expecting the assets to be replaced.
+The app version lives in each `pubspec.yaml` (`version: 1.0.2+12`), and the APK `versionName` follows it. CI publishes three kinds of release:
+
+- `v<version>` on `main`: immutable and never overwritten. If the tag already exists the release job skips publishing, writes a warning and a summary line naming the tag, and stays green; the APKs stay as that run's artifacts. Bump `version` in both apps to cut a new release.
+- `staging-v<version>` on `staging`: written once, on the first push of that version, and never touched again, so a build that was tested can still be fetched exactly. A later push of the same version keeps its APKs as that run's artifacts, writes a line in the run summary, and the job stays green.
+- `staging-latest`: one rolling prerelease that always follows the newest `staging` build, with fixed asset names and notes naming the commit. It never deletes or replaces a version tag.

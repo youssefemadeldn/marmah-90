@@ -14,9 +14,15 @@ on:
 # The staging and production APKs have different package ids, so both can be installed on one device.
 # google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
-# Releases are named after the app version in pubspec.yaml: staging-v<version> on staging, v<version> on main.
-# A release is never overwritten: if the tag already exists the publish step fails and the
-# version in both pubspec files has to be bumped.
+# Releases, three of them:
+#   main            v<version> from pubspec.yaml, immutable and never overwritten. If it already
+#                   exists the publish step skips publishing, warns, and the job stays green;
+#                   the version in both pubspec files has to be bumped for a new release.
+#   staging         staging-v<version>, written once on the first push of that version and
+#                   never touched again, so a tested build can always be fetched exactly.
+#                   A later push of the same version keeps its APKs as run artifacts.
+#   staging-latest  one rolling prerelease that always follows the newest staging build.
+#                   It never touches a version tag.
 
 permissions:
   contents: read
@@ -41,6 +47,16 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: true
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties', '**/gradle/wrapper/gradle-wrapper.jar', '**/*.gradle.kts', '**/*.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
@@ -51,7 +67,9 @@ jobs:
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
+          BUILD_LOG: ${{ runner.temp }}/build.log
         run: |
+          exec > >(tee -a "$BUILD_LOG") 2>&1
           set -euo pipefail
           SPLIT=""
           if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
@@ -74,6 +92,52 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" player-staging; fi
           build prod "$GS_PROD" player-prod
+      - name: Classify the failure
+        if: failure()
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          # Labels a red build infrastructure or real and writes it to the run summary.
+          # It never changes the job conclusion: the job has already failed by the time it runs.
+          set -uo pipefail
+          # The build step pipes its output through tee; give it a moment to flush.
+          sleep 1
+          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert'
+          repos='plugins\.gradle\.org|repo\.maven\.apache\.org|repo1\.maven\.org|dl\.google\.com|maven\.google\.com'
+          real='error: |Unresolved reference|Compilation failed|Execution failed for task|Some tests failed|Keystore|signingConfig|No key with alias'
+          KIND=unclassified
+          DETAIL="no known pattern matched; read the log"
+          if [ -s "$BUILD_LOG" ]; then
+            if grep -Eqi "$infra" "$BUILD_LOG" || { grep -Eqi 'Could not (GET|HEAD|download|resolve)' "$BUILD_LOG" && grep -Eqi "$repos" "$BUILD_LOG"; }; then
+              KIND=infrastructure
+              DETAIL="the build could not fetch its dependencies from a repository host (rate limit, reset or timeout). Re-run the job; it is not a code problem."
+            elif grep -Eqi "$real" "$BUILD_LOG"; then
+              KIND=real
+              DETAIL="the build failed on a compile, test or signing error."
+            fi
+          else
+            DETAIL="no build log was captured, so the failure came from a step before the build."
+          fi
+          {
+            echo "### Build failure: build-apks / player"
+            echo
+            case "$KIND" in
+              infrastructure) echo "**Infrastructure.** $DETAIL" ;;
+              real) echo "**Real.** $DETAIL" ;;
+              *) echo "**Unclassified.** $DETAIL" ;;
+            esac
+            if [ -s "$BUILD_LOG" ]; then
+              echo
+              echo "<details><summary>Last 40 lines of the build log</summary>"
+              echo
+              echo '```'
+              tail -n 40 "$BUILD_LOG"
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Build failure ($KIND)::$DETAIL"
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
@@ -129,6 +193,16 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: true
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties', '**/gradle/wrapper/gradle-wrapper.jar', '**/*.gradle.kts', '**/*.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
@@ -139,7 +213,9 @@ jobs:
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
+          BUILD_LOG: ${{ runner.temp }}/build.log
         run: |
+          exec > >(tee -a "$BUILD_LOG") 2>&1
           set -euo pipefail
           SPLIT=""
           if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
@@ -162,6 +238,52 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" admin-staging; fi
           build prod "$GS_PROD" admin-prod
+      - name: Classify the failure
+        if: failure()
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          # Labels a red build infrastructure or real and writes it to the run summary.
+          # It never changes the job conclusion: the job has already failed by the time it runs.
+          set -uo pipefail
+          # The build step pipes its output through tee; give it a moment to flush.
+          sleep 1
+          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert'
+          repos='plugins\.gradle\.org|repo\.maven\.apache\.org|repo1\.maven\.org|dl\.google\.com|maven\.google\.com'
+          real='error: |Unresolved reference|Compilation failed|Execution failed for task|Some tests failed|Keystore|signingConfig|No key with alias'
+          KIND=unclassified
+          DETAIL="no known pattern matched; read the log"
+          if [ -s "$BUILD_LOG" ]; then
+            if grep -Eqi "$infra" "$BUILD_LOG" || { grep -Eqi 'Could not (GET|HEAD|download|resolve)' "$BUILD_LOG" && grep -Eqi "$repos" "$BUILD_LOG"; }; then
+              KIND=infrastructure
+              DETAIL="the build could not fetch its dependencies from a repository host (rate limit, reset or timeout). Re-run the job; it is not a code problem."
+            elif grep -Eqi "$real" "$BUILD_LOG"; then
+              KIND=real
+              DETAIL="the build failed on a compile, test or signing error."
+            fi
+          else
+            DETAIL="no build log was captured, so the failure came from a step before the build."
+          fi
+          {
+            echo "### Build failure: build-apks / admin"
+            echo
+            case "$KIND" in
+              infrastructure) echo "**Infrastructure.** $DETAIL" ;;
+              real) echo "**Real.** $DETAIL" ;;
+              *) echo "**Unclassified.** $DETAIL" ;;
+            esac
+            if [ -s "$BUILD_LOG" ]; then
+              echo
+              echo "<details><summary>Last 40 lines of the build log</summary>"
+              echo
+              echo '```'
+              tail -n 40 "$BUILD_LOG"
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Build failure ($KIND)::$DETAIL"
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
@@ -217,25 +339,68 @@ jobs:
           set -euo pipefail
           VERSION=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' player_app/pubspec.yaml | head -n1)
           [ -n "$VERSION" ] || { echo "no version found in player_app/pubspec.yaml"; exit 1; }
-          mkdir -p out
+          mkdir -p out latest
           if [ "$BRANCH" = "main" ]; then
-            TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"; PRE=""
+            TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"
             cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-$VERSION.apk"
             cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-$VERSION.apk"
           else
-            TAG="staging-v$VERSION"; TITLE="Marmah 90 staging v$VERSION"; PRE="--prerelease"
+            # Two releases on staging: a per-version prerelease that is written once and
+            # then left alone, so any build he tested can still be fetched exactly, and a
+            # rolling staging-latest that always follows the newest staging build.
+            TAG="staging-v$VERSION"; TITLE="Marmah 90 staging v$VERSION"
             cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging-$VERSION.apk"
             cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging-$VERSION.apk"
             cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod-$VERSION.apk"
             cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod-$VERSION.apk"
+            # staging-latest uses fixed names, so each build replaces the same four files
+            # instead of piling up a copy per version.
+            cp artifacts/marmah90-player-staging/player-staging.apk latest/marmah90-player-staging.apk
+            cp artifacts/marmah90-admin-staging/admin-staging.apk latest/marmah90-admin-staging.apk
+            cp artifacts/marmah90-player-prod/player-prod.apk latest/marmah90-player-prod.apk
+            cp artifacts/marmah90-admin-prod/admin-prod.apk latest/marmah90-admin-prod.apk
           fi
           echo "Publishing $TAG"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # A tag cannot be retargeted, so re-uploading would leave the tag on an
-            # older commit while the assets came from this one. Refuse instead: a
-            # release needs a new version.
-            echo "::error::Release $TAG already exists, so this build cannot publish it. A release must come from a new version: bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml (both apps), commit, and push again."
-            exit 1
+          if [ "$BRANCH" = "main" ]; then
+            # A main tag is immutable: it is never overwritten. A tag cannot be retargeted,
+            # so re-uploading would leave the tag on an older commit while the assets came
+            # from this one. An existing tag therefore means this build is not published -
+            # it is a warning, not a failure, and the APKs stay as this run's artifacts.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "::warning title=Release $TAG already exists::$TAG already exists, so this build was not published. Bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml to cut a new release; the APKs of this build are kept as the run artifacts of ${SHA}."
+              {
+                echo "### Main release"
+                echo
+                echo "$TAG already exists and was not overwritten, so this build was not published. Bump \`version:\` in both pubspec files to cut a new release. This build (${SHA}) is kept as the run artifacts of this workflow run."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              # --target pins the tag to the commit that was built, not the default branch
+              gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            fi
+          else
+            # The version tag is written once and never touched again: it is the build he
+            # may have tested. A later push of the same version keeps its APKs as run
+            # artifacts and says so, rather than overwriting the tag or going red.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "::notice::$TAG already exists and was left untouched; this build is kept as the run artifacts of ${SHA}."
+              {
+                echo "### Staging release"
+                echo
+                echo "$TAG already exists, so it was not touched. This build (${SHA}) is kept as the run artifacts of this workflow run."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              gh release create "$TAG" --prerelease --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            fi
+            # The rolling pointer: newest staging build only. It never touches a version tag.
+            LATEST="staging-latest"
+            if gh release view "$LATEST" >/dev/null 2>&1; then
+              gh release upload "$LATEST" latest/*.apk --clobber
+              gh release edit "$LATEST" --notes "Newest staging build: ${SHA} on ${BRANCH}. The staging-v<version> releases are immutable."
+            else
+              gh release create "$LATEST" --prerelease --target "$SHA" --title "Marmah 90 staging (latest)" --notes "Newest staging build: ${SHA} on ${BRANCH}. The staging-v<version> releases are immutable." latest/*.apk
+            fi
+            # Keep the tag itself on the newest build too, so checking out staging-latest
+            # gives the code that the latest APKs came from.
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${LATEST}" -f sha="$SHA" -F force=true >/dev/null \
+              || echo "::warning::could not move the $LATEST tag to ${SHA}; its assets and notes are still current."
           fi
-          # --target pins the tag to the commit that was built, not the default branch
-          gh release create "$TAG" $PRE --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
