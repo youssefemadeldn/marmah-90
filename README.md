@@ -111,6 +111,6 @@ Firebase config is per flavor and is never committed: put the file at `android/a
 
 The app version lives in each `pubspec.yaml` (`version: 1.0.2+12`), and the APK `versionName` follows it. CI publishes three kinds of release:
 
-- `v<version>` on `main`: immutable. If the tag already exists the release job fails and names it, so bump `version` in both apps before pushing to `main`. Its assets are never replaced.
+- `v<version>` on `main`: immutable and never overwritten. If the tag already exists the release job skips publishing, writes a warning and a summary line naming the tag, and stays green; the APKs stay as that run's artifacts. Bump `version` in both apps to cut a new release.
 - `staging-v<version>` on `staging`: written once, on the first push of that version, and never touched again, so a build that was tested can still be fetched exactly. A later push of the same version keeps its APKs as that run's artifacts, writes a line in the run summary, and the job stays green.
 - `staging-latest`: one rolling prerelease that always follows the newest `staging` build, with fixed asset names and notes naming the commit. It never deletes or replaces a version tag.

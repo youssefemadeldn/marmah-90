@@ -15,8 +15,9 @@ on:
 # google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
 # Releases, three of them:
-#   main            v<version> from pubspec.yaml, immutable. If it already exists the publish
-#                   step fails and the version in both pubspec files has to be bumped.
+#   main            v<version> from pubspec.yaml, immutable and never overwritten. If it already
+#                   exists the publish step skips publishing, warns, and the job stays green;
+#                   the version in both pubspec files has to be bumped for a new release.
 #   staging         staging-v<version>, written once on the first push of that version and
 #                   never touched again, so a tested build can always be fetched exactly.
 #                   A later push of the same version keeps its APKs as run artifacts.
@@ -361,14 +362,21 @@ jobs:
           fi
           echo "Publishing $TAG"
           if [ "$BRANCH" = "main" ]; then
-            # A main tag is immutable. A tag cannot be retargeted, so re-uploading would
-            # leave the tag on an older commit while the assets came from this one.
+            # A main tag is immutable: it is never overwritten. A tag cannot be retargeted,
+            # so re-uploading would leave the tag on an older commit while the assets came
+            # from this one. An existing tag therefore means this build is not published -
+            # it is a warning, not a failure, and the APKs stay as this run's artifacts.
             if gh release view "$TAG" >/dev/null 2>&1; then
-              echo "::error::Release $TAG already exists, so this build cannot publish it. A release must come from a new version: bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml (both apps), commit, and push again."
-              exit 1
+              echo "::warning title=Release $TAG already exists::$TAG already exists, so this build was not published. Bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml to cut a new release; the APKs of this build are kept as the run artifacts of ${SHA}."
+              {
+                echo "### Main release"
+                echo
+                echo "$TAG already exists and was not overwritten, so this build was not published. Bump \`version:\` in both pubspec files to cut a new release. This build (${SHA}) is kept as the run artifacts of this workflow run."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              # --target pins the tag to the commit that was built, not the default branch
+              gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
             fi
-            # --target pins the tag to the commit that was built, not the default branch
-            gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
           else
             # The version tag is written once and never touched again: it is the build he
             # may have tested. A later push of the same version keeps its APKs as run
