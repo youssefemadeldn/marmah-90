@@ -27,7 +27,7 @@ const double kSplashWordmarkOffset = 92;
 const double kSplashSubtitleOffset = 124;
 
 /// The whole draw-on, in milliseconds.
-const int kSplashDrawMs = 1500;
+const int kSplashDrawMs = 1800;
 
 /// The windows below are written in milliseconds of a 900ms reference sequence and
 /// converted to fractions of the whole, so [kSplashDrawMs] sets the pace on its own and no

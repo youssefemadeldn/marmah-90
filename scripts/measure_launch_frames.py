@@ -202,8 +202,8 @@ def main() -> int:
     parser.add_argument(
         "--draw-ms",
         type=int,
-        default=1500,
-        help="length of the splash sequence in ms, matching kSplashDrawMs (default 1500)",
+        default=1800,
+        help="length of the splash sequence in ms, matching kSplashDrawMs (default 1800)",
     )
     parser.add_argument(
         "--settle-pixels",
