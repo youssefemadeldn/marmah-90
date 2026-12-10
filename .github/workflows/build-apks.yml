@@ -41,6 +41,16 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: true
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties', '**/gradle/wrapper/gradle-wrapper.jar', '**/*.gradle.kts', '**/*.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
@@ -51,7 +61,9 @@ jobs:
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
+          BUILD_LOG: ${{ runner.temp }}/build.log
         run: |
+          exec > >(tee -a "$BUILD_LOG") 2>&1
           set -euo pipefail
           SPLIT=""
           if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
@@ -74,6 +86,52 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" player-staging; fi
           build prod "$GS_PROD" player-prod
+      - name: Classify the failure
+        if: failure()
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          # Labels a red build infrastructure or real and writes it to the run summary.
+          # It never changes the job conclusion: the job has already failed by the time it runs.
+          set -uo pipefail
+          # The build step pipes its output through tee; give it a moment to flush.
+          sleep 1
+          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert'
+          repos='plugins\.gradle\.org|repo\.maven\.apache\.org|repo1\.maven\.org|dl\.google\.com|maven\.google\.com'
+          real='error: |Unresolved reference|Compilation failed|Execution failed for task|Some tests failed|Keystore|signingConfig|No key with alias'
+          KIND=unclassified
+          DETAIL="no known pattern matched; read the log"
+          if [ -s "$BUILD_LOG" ]; then
+            if grep -Eqi "$infra" "$BUILD_LOG" || { grep -Eqi 'Could not (GET|HEAD|download|resolve)' "$BUILD_LOG" && grep -Eqi "$repos" "$BUILD_LOG"; }; then
+              KIND=infrastructure
+              DETAIL="the build could not fetch its dependencies from a repository host (rate limit, reset or timeout). Re-run the job; it is not a code problem."
+            elif grep -Eqi "$real" "$BUILD_LOG"; then
+              KIND=real
+              DETAIL="the build failed on a compile, test or signing error."
+            fi
+          else
+            DETAIL="no build log was captured, so the failure came from a step before the build."
+          fi
+          {
+            echo "### Build failure: build-apks / player"
+            echo
+            case "$KIND" in
+              infrastructure) echo "**Infrastructure.** $DETAIL" ;;
+              real) echo "**Real.** $DETAIL" ;;
+              *) echo "**Unclassified.** $DETAIL" ;;
+            esac
+            if [ -s "$BUILD_LOG" ]; then
+              echo
+              echo "<details><summary>Last 40 lines of the build log</summary>"
+              echo
+              echo '```'
+              tail -n 40 "$BUILD_LOG"
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Build failure ($KIND)::$DETAIL"
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
@@ -129,6 +187,16 @@ jobs:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: true
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/gradle/wrapper/gradle-wrapper.properties', '**/gradle/wrapper/gradle-wrapper.jar', '**/*.gradle.kts', '**/*.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze --no-fatal-infos
@@ -139,7 +207,9 @@ jobs:
           GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
           GIT_SHA: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
+          BUILD_LOG: ${{ runner.temp }}/build.log
         run: |
+          exec > >(tee -a "$BUILD_LOG") 2>&1
           set -euo pipefail
           SPLIT=""
           if [ "$HAS_WIF" = "true" ]; then SPLIT="--split-debug-info=build/symbols"; fi
@@ -162,6 +232,52 @@ jobs:
           }
           if [ "$BRANCH" != "main" ]; then build staging "$GS_STAGING" admin-staging; fi
           build prod "$GS_PROD" admin-prod
+      - name: Classify the failure
+        if: failure()
+        env:
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          # Labels a red build infrastructure or real and writes it to the run summary.
+          # It never changes the job conclusion: the job has already failed by the time it runs.
+          set -uo pipefail
+          # The build step pipes its output through tee; give it a moment to flush.
+          sleep 1
+          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert'
+          repos='plugins\.gradle\.org|repo\.maven\.apache\.org|repo1\.maven\.org|dl\.google\.com|maven\.google\.com'
+          real='error: |Unresolved reference|Compilation failed|Execution failed for task|Some tests failed|Keystore|signingConfig|No key with alias'
+          KIND=unclassified
+          DETAIL="no known pattern matched; read the log"
+          if [ -s "$BUILD_LOG" ]; then
+            if grep -Eqi "$infra" "$BUILD_LOG" || { grep -Eqi 'Could not (GET|HEAD|download|resolve)' "$BUILD_LOG" && grep -Eqi "$repos" "$BUILD_LOG"; }; then
+              KIND=infrastructure
+              DETAIL="the build could not fetch its dependencies from a repository host (rate limit, reset or timeout). Re-run the job; it is not a code problem."
+            elif grep -Eqi "$real" "$BUILD_LOG"; then
+              KIND=real
+              DETAIL="the build failed on a compile, test or signing error."
+            fi
+          else
+            DETAIL="no build log was captured, so the failure came from a step before the build."
+          fi
+          {
+            echo "### Build failure: build-apks / admin"
+            echo
+            case "$KIND" in
+              infrastructure) echo "**Infrastructure.** $DETAIL" ;;
+              real) echo "**Real.** $DETAIL" ;;
+              *) echo "**Unclassified.** $DETAIL" ;;
+            esac
+            if [ -s "$BUILD_LOG" ]; then
+              echo
+              echo "<details><summary>Last 40 lines of the build log</summary>"
+              echo
+              echo '```'
+              tail -n 40 "$BUILD_LOG"
+              echo '```'
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Build failure ($KIND)::$DETAIL"
       - name: Authenticate to Google Cloud (keyless WIF)
         if: ${{ env.HAS_WIF == 'true' }}
         uses: google-github-actions/auth@v2
