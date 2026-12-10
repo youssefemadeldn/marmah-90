@@ -15,6 +15,8 @@ on:
 # google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
 # Releases are named after the app version in pubspec.yaml: staging-v<version> on staging, v<version> on main.
+# A release is never overwritten: if the tag already exists the publish step fails and the
+# version in both pubspec files has to be bumped.
 
 permissions:
   contents: read
@@ -229,10 +231,11 @@ jobs:
           fi
           echo "Publishing $TAG"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" out/*.apk --clobber
-            # upload cannot retarget a tag, so keep the note on the build these assets came from
-            gh release edit "$TAG" --notes "Built from ${SHA} on ${BRANCH}."
-          else
-            # --target pins the tag to the commit that was built, not the default branch
-            gh release create "$TAG" $PRE --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+            # A tag cannot be retargeted, so re-uploading would leave the tag on an
+            # older commit while the assets came from this one. Refuse instead: a
+            # release needs a new version.
+            echo "::error::Release $TAG already exists, so this build cannot publish it. A release must come from a new version: bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml (both apps), commit, and push again."
+            exit 1
           fi
+          # --target pins the tag to the commit that was built, not the default branch
+          gh release create "$TAG" $PRE --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
