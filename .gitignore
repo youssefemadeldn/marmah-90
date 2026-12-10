@@ -33,3 +33,4 @@ GoogleService-Info.plist
 google-services.json
 GoogleService-Info.plist
 *-firebase-adminsdk-*.json
+__pycache__/
