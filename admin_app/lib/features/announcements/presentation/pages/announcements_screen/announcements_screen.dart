@@ -145,7 +145,7 @@ class TemplateList extends StatelessWidget {
               leading: Icon(typeIcon(t.type), color: AppColors.primary),
               title: Text(t.titleAr, style: AppTextStyles.labelLarge),
               subtitle: Text(t.titleEn, style: AppTextStyles.bodySmall, textDirection: TextDirection.ltr),
-              trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+              trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
             ),
           ),
       ],

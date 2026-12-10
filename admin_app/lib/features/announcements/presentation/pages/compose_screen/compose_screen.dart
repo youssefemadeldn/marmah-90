@@ -262,7 +262,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 SizedBox(height: AppSpacing.v24),
                 ElevatedButton.icon(
                   onPressed: busy ? null : _submit,
-                  icon: const Icon(LucideIcons.send),
+                  icon: const Icon(LucideIcons.sendDir),
                   label: Text(_schedule ? l10n.annSchedulePlace : l10n.annSend),
                 ),
               ],

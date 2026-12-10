@@ -36,6 +36,7 @@ class AppStrings {
   String get tabUsers => 'tabUsers'.tr();
   String get tabSettings => 'tabSettings'.tr();
   String get tabAccount => 'tabAccount'.tr();
+  String get privacyPolicy => 'privacyPolicy'.tr();
   String get statusAvailable => 'statusAvailable'.tr();
   String get statusHeld => 'statusHeld'.tr();
   String get statusBooked => 'statusBooked'.tr();

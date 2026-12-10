@@ -62,6 +62,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (ok) await cubit.logout();
   }
 
+  /// Deletes the account. The confirmation names what goes, because the row is the last
+  /// thing on the screen and it cannot be undone.
+  Future<void> _deleteAccount() async {
+    final l10n = context.l10n;
+    final cubit = context.read<ProfileCubit>();
+    final ok = await getIt<DialogHelper>().showConfirmDialog(
+      title: l10n.deleteAccountConfirmTitle,
+      message: l10n.deleteAccountConfirmMessage,
+      confirmLabel: l10n.deleteAccountConfirmAction,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+    );
+    if (ok) await cubit.deleteAccount();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -159,7 +174,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: ListTile(
                                 leading: const Icon(LucideIcons.info, color: AppColors.primary),
                                 title: Text(l10n.privacyTitle, style: AppTextStyles.bodyLarge),
-                                trailing: const Icon(LucideIcons.chevronLeft, size: 18),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
                                 onTap: () => context.push(AppRoutes.privacy),
                               ),
                             ),
@@ -183,6 +198,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               icon: const Icon(LucideIcons.logOutDir, color: AppColors.error),
                               label: Text(l10n.logout, style: AppTextStyles.labelLarge.copyWith(color: AppColors.error)),
                             ),
+                            SizedBox(height: AppSpacing.v16),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(LucideIcons.trash2, color: AppColors.error),
+                                title: Text(l10n.deleteAccountTitle, style: AppTextStyles.bodyLarge.copyWith(color: AppColors.error)),
+                                subtitle: Text(l10n.deleteAccountSubtitle, style: AppTextStyles.bodyMedium),
+                                trailing: const Icon(LucideIcons.chevronRightDir, size: 18),
+                                onTap: _deleteAccount,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -201,7 +226,7 @@ class _UnreadBadge extends StatelessWidget {
         future: getIt<NotificationsRepository>().unreadCount().then((r) => r.fold((_) => 0, (n) => n)),
         builder: (_, snap) {
           final n = snap.data ?? 0;
-          if (n == 0) return const Icon(LucideIcons.chevronLeft, size: 18);
+          if (n == 0) return const Icon(LucideIcons.chevronRightDir, size: 18);
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
