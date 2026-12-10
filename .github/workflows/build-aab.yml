@@ -1,0 +1,151 @@
+name: Build signed AAB
+
+# Builds a release Android App Bundle for Google Play, signed with the app's upload key.
+# The bundle is kept as an artifact; this workflow never talks to Play. The Play upload happens
+# separately, from the release artifact of a green run.
+#
+# Repository secrets used:
+#   KEYSTORE_BASE64_PLAYER / KEYSTORE_BASE64_ADMIN      the upload keystore, base64 encoded
+#   KEYSTORE_PASSWORD_PLAYER / KEYSTORE_PASSWORD_ADMIN  its store password (also used as the key password)
+#   KEY_ALIAS_PLAYER / KEY_ALIAS_ADMIN                  the key alias inside that keystore
+#   GOOGLE_SERVICES_PLAYER_JSON / GOOGLE_SERVICES_ADMIN_JSON  the prod google-services.json
+#
+# The keystore, key.properties and google-services.json are written on the runner and removed before
+# the job ends; none of them is ever committed (.gitignore covers all three).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-aab.yml']
+  pull_request:
+    branches: [main]
+    paths: ['player_app/**', 'admin_app/**', '.github/workflows/build-aab.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  player:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: player_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - name: Write the upload key and the monitoring config
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64_PLAYER }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD_PLAYER }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS_PLAYER }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_PLAYER_JSON }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            [ -n "${!name}" ] || { echo "::error::missing repository secret $name"; exit 1; }
+          done
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+          {
+            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEYSTORE_PASSWORD"
+          } > android/key.properties
+          chmod 600 android/key.properties android/app/upload-keystore.jks
+          if [ -n "$GS_PROD" ]; then
+            mkdir -p android/app/src/prod
+            printf '%s' "$GS_PROD" > android/app/src/prod/google-services.json
+            echo "monitoring config added (prod)"
+          else
+            echo "no monitoring config (prod)"
+          fi
+      - name: Build the signed bundle
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release --flavor prod \
+            --dart-define=ENVIRONMENT=prod --dart-define=GIT_SHA="$GIT_SHA"
+      - name: Remove the signing material
+        if: always()
+        run: |
+          rm -f android/key.properties android/app/upload-keystore.jks
+          rm -rf android/app/src/prod/google-services.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-player-aab
+          path: player_app/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          retention-days: 14
+
+  admin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - name: Write the upload key and the monitoring config
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64_ADMIN }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD_ADMIN }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS_ADMIN }}
+          GS_PROD: ${{ secrets.GOOGLE_SERVICES_ADMIN_JSON }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            [ -n "${!name}" ] || { echo "::error::missing repository secret $name"; exit 1; }
+          done
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+          {
+            printf 'storeFile=upload-keystore.jks\n'
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEYSTORE_PASSWORD"
+          } > android/key.properties
+          chmod 600 android/key.properties android/app/upload-keystore.jks
+          if [ -n "$GS_PROD" ]; then
+            mkdir -p android/app/src/prod
+            printf '%s' "$GS_PROD" > android/app/src/prod/google-services.json
+            echo "monitoring config added (prod)"
+          else
+            echo "no monitoring config (prod)"
+          fi
+      - name: Build the signed bundle
+        env:
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release --flavor prod \
+            --dart-define=ENVIRONMENT=prod --dart-define=GIT_SHA="$GIT_SHA"
+      - name: Remove the signing material
+        if: always()
+        run: |
+          rm -f android/key.properties android/app/upload-keystore.jks
+          rm -rf android/app/src/prod/google-services.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: marmah90-admin-aab
+          path: admin_app/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          retention-days: 14
