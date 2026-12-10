@@ -14,9 +14,9 @@ on:
 # The staging and production APKs have different package ids, so both can be installed on one device.
 # google-services.json is injected here from secrets into android/app/src/<flavor>/ and never committed.
 # Dart symbol upload runs only when WIF_PROVIDER/WIF_SERVICE_ACCOUNT secrets are set (keyless auth).
-# Releases are named after the app version in pubspec.yaml: staging-v<version> on staging, v<version> on main.
-# A release is never overwritten: if the tag already exists the publish step fails and the
-# version in both pubspec files has to be bumped.
+# Releases: main gets v<version> from pubspec.yaml and that tag is never overwritten - if it
+# already exists the publish step fails and the version in both pubspec files has to be bumped.
+# Staging gets one rolling prerelease, staging-latest, replaced on every push.
 
 permissions:
   contents: read
@@ -335,23 +335,32 @@ jobs:
           [ -n "$VERSION" ] || { echo "no version found in player_app/pubspec.yaml"; exit 1; }
           mkdir -p out
           if [ "$BRANCH" = "main" ]; then
-            TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"; PRE=""
+            TAG="v$VERSION"; TITLE="Marmah 90 v$VERSION"
             cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-$VERSION.apk"
             cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-$VERSION.apk"
           else
-            TAG="staging-v$VERSION"; TITLE="Marmah 90 staging v$VERSION"; PRE="--prerelease"
-            cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging-$VERSION.apk"
-            cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging-$VERSION.apk"
-            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod-$VERSION.apk"
-            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod-$VERSION.apk"
+            # One rolling prerelease for staging, so a staging push never leaves a red
+            # release job and never needs a version bump. Fixed asset names mean each
+            # push replaces the four files instead of piling up per-version copies.
+            TAG="staging-latest"; TITLE="Marmah 90 staging (latest)"
+            cp artifacts/marmah90-player-staging/player-staging.apk "out/marmah90-player-staging.apk"
+            cp artifacts/marmah90-admin-staging/admin-staging.apk "out/marmah90-admin-staging.apk"
+            cp artifacts/marmah90-player-prod/player-prod.apk "out/marmah90-player-prod.apk"
+            cp artifacts/marmah90-admin-prod/admin-prod.apk "out/marmah90-admin-prod.apk"
           fi
           echo "Publishing $TAG"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # A tag cannot be retargeted, so re-uploading would leave the tag on an
-            # older commit while the assets came from this one. Refuse instead: a
-            # release needs a new version.
-            echo "::error::Release $TAG already exists, so this build cannot publish it. A release must come from a new version: bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml (both apps), commit, and push again."
-            exit 1
+          if [ "$BRANCH" = "main" ]; then
+            # A main tag is immutable. A tag cannot be retargeted, so re-uploading would
+            # leave the tag on an older commit while the assets came from this one.
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "::error::Release $TAG already exists, so this build cannot publish it. A release must come from a new version: bump version: in player_app/pubspec.yaml and admin_app/pubspec.yaml (both apps), commit, and push again."
+              exit 1
+            fi
+            # --target pins the tag to the commit that was built, not the default branch
+            gh release create "$TAG" --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
+          elif gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/*.apk --clobber
+            gh release edit "$TAG" --notes "Built from ${SHA} on ${BRANCH}."
+          else
+            gh release create "$TAG" --prerelease --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
           fi
-          # --target pins the tag to the commit that was built, not the default branch
-          gh release create "$TAG" $PRE --target "$SHA" --title "$TITLE" --notes "Built from ${SHA} on ${BRANCH}." out/*.apk
