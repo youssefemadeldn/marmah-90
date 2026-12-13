@@ -7,6 +7,14 @@ public class Booking
 {
     public Guid Id { get; set; }
     public Guid SlotId { get; set; }
+
+    /// <summary>
+    /// Denormalised from the slot, so the admin lists, revenue and isolation do not need a
+    /// join, and the composite foreign key to Slots(Id, ClubId) makes a booking whose club
+    /// disagrees with its slot impossible at the database level.
+    /// </summary>
+    public Guid? ClubId { get; set; }
+
     public Guid? UserId { get; set; }
 
     [MaxLength(100)]
@@ -34,5 +42,6 @@ public class Booking
     public Guid RowVersion { get; set; } = Guid.NewGuid();
 
     public Slot Slot { get; set; } = null!;
+    public Club Club { get; set; } = null!;
     public AppUser? User { get; set; }
 }

@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203055103_AddUserNickname";
+    public override string LastMigrationId => "20261213142710_AddClubsAndPitches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -47,6 +47,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
@@ -95,6 +98,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Status", "ScheduledFor");
 
+                b.HasIndex("ClubId", "Status", "ScheduledFor");
+
                 b.ToTable("Announcements");
             });
 
@@ -106,6 +111,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("integer");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("ConcurrencyStamp")
                     .IsConcurrencyToken()
@@ -188,6 +196,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("ClubId");
+
                 b.HasIndex("NormalizedEmail")
                     .HasDatabaseName("EmailIndex");
 
@@ -218,6 +228,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(20)");
 
                 b.Property<Guid?>("CancelledByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime?>("ConfirmedAt")
@@ -273,9 +286,77 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("UX_Bookings_ActivePerSlot")
                     .HasFilter("\"Status\" IN ('Held', 'Confirmed')");
 
+                b.HasIndex("ClubId", "Status");
+
                 b.HasIndex("UserId", "Status");
 
                 b.ToTable("Bookings");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.Club", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("AddressLine")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("City")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<decimal?>("CommissionRate")
+                    .HasPrecision(5, 4)
+                    .HasColumnType("numeric(5,4)");
+
+                b.Property<string>("ContactPhone")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<double?>("Latitude")
+                    .HasColumnType("double precision");
+
+                b.Property<string>("LogoUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<double?>("Longitude")
+                    .HasColumnType("double precision");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("SettingsJson")
+                    .HasColumnType("jsonb");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Status");
+
+                b.ToTable("Clubs");
             });
 
         modelBuilder.Entity("Marmah90.Data.Entities.DeviceToken", b =>
@@ -346,6 +427,37 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("PasswordResetTokens");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.Pitch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ClubId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("NameAr")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClubId");
+
+                b.ToTable("Pitches");
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.PitchSettings", b =>
             {
                 b.Property<Guid>("Id")
@@ -357,6 +469,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<TimeOnly>("CloseTime")
                     .HasColumnType("time without time zone");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("ContactPhone")
                     .IsRequired()
@@ -404,6 +519,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id");
 
+                b.HasIndex("ClubId")
+                    .IsUnique();
+
                 b.ToTable("PitchSettings");
             });
 
@@ -449,6 +567,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("BusinessDate")
                     .HasColumnType("date");
 
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
+
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
@@ -457,6 +578,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("IsClosed")
                     .HasColumnType("boolean");
+
+                b.Property<Guid?>("PitchId")
+                    .HasColumnType("uuid");
 
                 b.Property<decimal>("Price")
                     .HasPrecision(10, 2)
@@ -470,6 +594,13 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("BusinessDate");
 
                 b.HasIndex("StartsAt")
+                    .IsUnique();
+
+                b.HasIndex("ClubId", "BusinessDate");
+
+                b.HasIndex("PitchId", "BusinessDate");
+
+                b.HasIndex("PitchId", "StartsAt")
                     .IsUnique();
 
                 b.ToTable("Slots");
@@ -527,6 +658,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("BusinessDate")
                     .HasColumnType("date");
 
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
+
                 b.Property<bool>("CreatedByAdmin")
                     .HasColumnType("boolean");
 
@@ -560,6 +694,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.HasIndex("BusinessDate");
+
+                b.HasIndex("ClubId");
 
                 b.ToTable("VenueBookingRecords");
             });
@@ -628,8 +764,21 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUserTokens");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.AppUser", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.Club", null)
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.Booking", b =>
             {
+                b.HasOne("Marmah90.Data.Entities.Club", "Club")
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("Marmah90.Data.Entities.Slot", "Slot")
                     .WithMany("Bookings")
                     .HasForeignKey("SlotId")
@@ -640,6 +789,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .WithMany("Bookings")
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.SetNull);
+
+                b.Navigation("Club");
 
                 b.Navigation("Slot");
 
@@ -668,6 +819,25 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.Pitch", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.Club", "Club")
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Club");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.PitchSettings", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.Club", null)
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.RefreshToken", b =>
             {
                 b.HasOne("Marmah90.Data.Entities.AppUser", "User")
@@ -679,6 +849,21 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Navigation("User");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.Slot", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.Club", null)
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("Marmah90.Data.Entities.Pitch", "Pitch")
+                    .WithMany()
+                    .HasForeignKey("PitchId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("Pitch");
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.UserNotification", b =>
             {
                 b.HasOne("Marmah90.Data.Entities.AppUser", null)
@@ -686,6 +871,14 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.VenueBookingRecord", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.Club", null)
+                    .WithMany()
+                    .HasForeignKey("ClubId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

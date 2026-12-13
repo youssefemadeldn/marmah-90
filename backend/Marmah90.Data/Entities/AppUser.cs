@@ -12,6 +12,13 @@ public class AppUser : IdentityUser<Guid>
     [MaxLength(20)]
     public string? Nickname { get; set; }
     public UserRole Role { get; set; } = UserRole.Player;
+
+    /// <summary>
+    /// The club an admin belongs to. Null for players and for a super admin. The role and club
+    /// check constraint arrives in phase C with the role rename, because the roles are still
+    /// Admin and Player at the end of phase B.
+    /// </summary>
+    public Guid? ClubId { get; set; }
     public bool IsBlocked { get; set; }
     public AppLanguage PreferredLanguage { get; set; } = AppLanguage.Ar;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -13,6 +13,12 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.PreferredLanguage).HasConversion<string>().HasMaxLength(5);
         builder.HasIndex(x => x.Role);
+        builder.HasIndex(x => x.ClubId);
+
+        // The role and club check constraint is phase C: the roles are still Admin and Player
+        // until the rename, so an Admin row with a club would violate a rule naming CLUB_ADMIN.
+        builder.HasOne<Club>().WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -61,6 +67,11 @@ public class PitchSettingsConfiguration : IEntityTypeConfiguration<PitchSettings
         builder.Property(x => x.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(x => x.ContactPhone).HasMaxLength(20).IsRequired();
         builder.Property(x => x.DefaultPrice).HasPrecision(10, 2);
+
+        // One settings row per club. Nullable in the model until M3 makes it required.
+        builder.HasOne<Club>().WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(x => x.ClubId).IsUnique();
     }
 }
 
@@ -70,8 +81,31 @@ public class SlotConfiguration : IEntityTypeConfiguration<Slot>
     {
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Price).HasPrecision(10, 2);
+
+        // Nullable in the model until M3 makes them required: M1 has to add them fillable,
+        // because M2 fills them before anything can enforce them.
+
+        builder.HasOne<Club>().WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(x => x.Pitch).WithMany()
+            .HasForeignKey(x => x.PitchId).OnDelete(DeleteBehavior.Restrict);
+
+        // The global uniqueness this schema was built with. Dropped in M3, when uniqueness moves
+        // to the pitch: a club with two pitches needs two slots at 7 PM.
         builder.HasIndex(x => x.StartsAt).IsUnique();
+
+        // Uniqueness belongs to the pitch, not the club.
+        builder.HasIndex(x => new { x.PitchId, x.StartsAt }).IsUnique();
+
+        // Club-wide schedule and availability, and the per-pitch day view. The plain
+        // BusinessDate index stays: this migration adds, it does not tidy.
         builder.HasIndex(x => x.BusinessDate);
+        builder.HasIndex(x => new { x.ClubId, x.BusinessDate });
+        builder.HasIndex(x => new { x.PitchId, x.BusinessDate });
+
+        // The alternate key on (Id, ClubId) that the booking's composite foreign key points at
+        // is added with that foreign key in M3: an alternate key makes its columns required, and
+        // Slots.ClubId has to stay nullable until M3. See the plan's B3/M3 split.
     }
 }
 
@@ -86,6 +120,11 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
 
         builder.HasOne(x => x.Slot).WithMany(x => x.Bookings)
             .HasForeignKey(x => x.SlotId).OnDelete(DeleteBehavior.Restrict);
+        // Nullable until M3; the composite foreign key to Slots(Id, ClubId) replaces this one in
+        // M3, after M2 has set both sides from the same source.
+        builder.HasOne(x => x.Club).WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => new { x.ClubId, x.Status });
         builder.HasOne(x => x.User).WithMany(x => x.Bookings)
             .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
 
@@ -110,6 +149,9 @@ public class VenueBookingRecordConfiguration : IEntityTypeConfiguration<VenueBoo
         // never leave two rows behind and be counted twice.
         builder.HasIndex(x => x.BookingId).IsUnique();
         builder.HasIndex(x => x.BusinessDate);
+
+        builder.HasOne<Club>().WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
 
         // No relationship is configured here on purpose. This table has no
         // foreign key, so deleting a user or a booking cascades nowhere near it.
@@ -162,6 +204,8 @@ public class AnnouncementConfiguration : IEntityTypeConfiguration<Announcement>
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
         builder.HasIndex(x => new { x.Status, x.ScheduledFor });
         builder.HasIndex(x => new { x.CreatedByUserId, x.CreatedAt });
+
+        builder.HasIndex(x => new { x.ClubId, x.Status, x.ScheduledFor });
     }
 }
 

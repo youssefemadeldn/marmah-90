@@ -22,6 +22,12 @@ public class VenueBookingRecord
     public Guid Id { get; set; }
 
     /// <summary>
+    /// Which club's numbers this record counts towards. A foreign key to Clubs only: club rows
+    /// are never deleted, so it does not undermine the no-FK property this table exists for.
+    /// </summary>
+    public Guid? ClubId { get; set; }
+
+    /// <summary>
     /// The booking this record stands for. Not a foreign key: the booking row is
     /// deleted with the account, and this record has to outlive it.
     /// </summary>

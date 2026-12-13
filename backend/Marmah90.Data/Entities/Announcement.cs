@@ -7,6 +7,9 @@ public class Announcement
 {
     public Guid Id { get; set; }
 
+    /// <summary>The club whose players this announcement reaches. Nullable until M3.</summary>
+    public Guid? ClubId { get; set; }
+
     // English text. Empty when the admin wrote Arabic only.
     [MaxLength(120)]
     public string Title { get; set; } = string.Empty;

@@ -75,6 +75,7 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
                 existing[booking.Id] = record;
             }
 
+            record.ClubId = slot.ClubId;
             record.SlotId = booking.SlotId;
             record.BusinessDate = slot.BusinessDate;
             record.StartsAt = slot.StartsAt;
