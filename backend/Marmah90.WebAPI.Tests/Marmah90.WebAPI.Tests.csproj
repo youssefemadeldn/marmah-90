@@ -24,6 +24,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Response bodies captured from the build before phase B, for ApiShapeTests. -->
+    <Content Include="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Marmah90.Data\Marmah90.Data.csproj" />
     <ProjectReference Include="..\Marmah90.Repository\Marmah90.Repository.csproj" />
     <ProjectReference Include="..\Marmah90.Services\Marmah90.Services.csproj" />

@@ -600,7 +600,7 @@ The 2.1 build is on Play closed testing with a single opted-in tester and is not
 - hold and confirm a booking through `POST /bookings {slotId}`,
 - see its own bookings and notifications.
 
-That is why phase B changes no API shape and why the legacy endpoints survive phase C, resolving to `LegacyClubId`. The `LegacyClubId` setting is the single place where "the app in the store has no club" is expressed, and it is deleted when the 2.1 build is retired. There is no calendar sunset (section 13).
+That is why phase B changes no API shape and why the legacy endpoints survive phase C, resolving to the launch club. `Tenancy:LaunchClubId` is the single place where "the app in the store has no club" is expressed, and it is deleted when the 2.1 build is retired. There is no calendar sunset (section 13).
 
 ### 10.5 Deploy
 
