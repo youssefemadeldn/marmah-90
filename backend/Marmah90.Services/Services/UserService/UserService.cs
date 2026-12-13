@@ -1,5 +1,6 @@
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Specifications.AnnouncementSpecifications;
 using Marmah90.Repository.Specifications.BookingSpecifications;
@@ -18,6 +19,7 @@ namespace Marmah90.Services.Services.UserService;
 
 public class UserService(
     IUnitOfWork unitOfWork,
+    IClubContext clubContext,
     IClock clock,
     ILogger<UserService> logger,
     IStringLocalizer<SharedResource> localizer,
@@ -54,14 +56,14 @@ public class UserService(
         string? search, PaginationSpecification paging)
     {
         var repo = unitOfWork.Repository<AppUser, Guid>();
-        var spec = new UserWithSpecs(search, paging);
+        var spec = new UserWithSpecs(search, paging, clubContext.ClubId);
         var items = await repo.ListAllWithSpecAsync(spec);
         var total = await repo.CountWithSpecAsync(spec);
 
         var ids = items.Select(u => u.Id).ToList();
         var bookings = ids.Count == 0
             ? []
-            : await unitOfWork.Repository<Booking, Guid>().ListAllWithSpecAsync(BookingWithSpecs.ConfirmedOfUsers(ids));
+            : await unitOfWork.Repository<Booking, Guid>().ListAllWithSpecAsync(BookingWithSpecs.ConfirmedOfUsers(ids, clubContext.ClubId));
         var counts = bookings.GroupBy(b => b.UserId!.Value).ToDictionary(g => g.Key, g => g.Count());
 
         return ServiceResult<PaginatedResultDto<UserProfileDto>>.Ok(new PaginatedResultDto<UserProfileDto>
@@ -77,7 +79,10 @@ public class UserService(
     {
         logger.LogInformation("Setting block {IsBlocked} on user {UserId}", dto.IsBlocked, userId);
 
-        var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdWithSpecAsync(new UserWithSpecs(userId));
+        // Blocking follows the same rule as the list: a club admin can only reach a player who has
+        // booked with them, and anyone else resolves to nothing.
+        var user = await unitOfWork.Repository<AppUser, Guid>()
+            .GetByIdWithSpecAsync(UserWithSpecs.InClub(userId, clubContext.ClubId));
         if (user is null)
             return ServiceResult<UserProfileDto>.NotFound(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound);
 

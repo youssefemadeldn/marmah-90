@@ -47,9 +47,10 @@ public class BookingWithSpecs : BaseSpecification<Booking>
         if (includeUser) AddInclude(x => x.User!);
     }
 
-    // Confirmed bookings of the given players (for the admin user list count).
-    public static BookingWithSpecs ConfirmedOfUsers(IReadOnlyCollection<Guid> userIds)
-        => new(x => x.Status == BookingStatus.Confirmed && x.UserId != null && userIds.Contains(x.UserId.Value));
+    // Confirmed bookings of the given players at one club (for the admin user list count).
+    public static BookingWithSpecs ConfirmedOfUsers(IReadOnlyCollection<Guid> userIds, Guid clubId)
+        => new(x => x.Status == BookingStatus.Confirmed && x.ClubId == clubId
+                    && x.UserId != null && userIds.Contains(x.UserId.Value));
 
     // Held bookings whose timer ran out or whose slot has started (a hold never outlives the slot start).
     public static BookingWithSpecs ExpiredHolds(DateTime nowUtc)
