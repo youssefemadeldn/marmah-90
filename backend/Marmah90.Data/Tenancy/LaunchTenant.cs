@@ -15,7 +15,7 @@ public static class LaunchTenant
 
     public const string Name = "Kafr El Regalt Club";
 
-    public const string NameAr = "كفر الرجلت";
+    public const string NameAr = "كفر الرجالات";
 
     public const string ContactPhone = "0112 4505002";
 

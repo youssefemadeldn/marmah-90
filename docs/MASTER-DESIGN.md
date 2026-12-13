@@ -366,7 +366,7 @@ Every `SUPER_ADMIN` write is audit logged with actor, club and change, because t
 
 ### 6.5 Legacy player endpoints during the transition
 
-The 2.1 build calls `GET /pitch`, `GET /slots?date=` and `GET /slots/days`. Those keep working unchanged after the club migration and after phase C, resolving to a configured `LegacyClubId` (the Kafr El Regalt club), so the build that is already on Play closed testing keeps working while it is replaced.
+The 2.1 build calls `GET /pitch`, `GET /slots?date=` and `GET /slots/days`. Those keep working unchanged after the club migration and after phase C, resolving to the configured launch club (`Tenancy:LaunchClubId`, the Kafr El Regalt club), so the build that is already on Play closed testing keeps working while it is replaced.
 
 Nothing is published, so this is a technical compatibility note, not a live-user dependency: the only real install of the old build anywhere is the closed-testing build on one opted-in tester's phone. There is no calendar sunset. The endpoints can go once the store build is replaced by 2.2 and that tester is on it.
 
@@ -728,7 +728,7 @@ Every design choice above, with the alternative that was rejected and why. One l
 | Player endpoints stay `[Authorize]` | Require the `PLAYER` role | The live build may carry the old role spelling for minutes after the rename; a gate would 401 real users for no security gain |
 | One claim builder for all tokens | Per-endpoint claim assembly | The club claim cannot drift between login, refresh and future grants |
 | Logo as a super-admin-set URL in C, upload in D | Upload in C | No storage path exists yet; a URL field the club controls is a content problem in a store app |
-| Legacy endpoints resolve to `LegacyClubId` | Remove them at cutover | The 2.1 build is live and cannot be forced to update |
+| Legacy endpoints resolve to `Tenancy:LaunchClubId` | Remove them at cutover | The 2.1 build is live and cannot be forced to update |
 | Three migrations, add and backfill and enforce | One combined migration | Gives a point to inspect the data before a constraint makes a mistake fatal |
 | Concurrent index builds, `SET NOT NULL` in the window | Rebuild indexes inside the window | Keeps the exclusive lock to the few statements that need it |
 | Pre-launch, test data only: one migration per step, no phased backfill | A production-shaped rehearsal and a long cutover checklist | There is no real data to lose; that ceremony belongs to the first change after real clubs are booking |

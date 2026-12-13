@@ -91,11 +91,11 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
         var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
 
         // The fixture owns the slot, booking and history tables: whatever a startup seeder left
-        // behind is cleared, so the response depends on this data set and nothing else.
-        db.VenueBookingRecords.RemoveRange(db.VenueBookingRecords);
-        db.Bookings.RemoveRange(db.Bookings);
-        db.Slots.RemoveRange(db.Slots);
-        db.SaveChanges();
+        // behind is cleared first, in raw SQL, so the response depends on this data set and nothing
+        // else and the clearing cannot be reordered against the inserts.
+        db.Database.ExecuteSqlRaw("DELETE FROM \"VenueBookingRecords\"");
+        db.Database.ExecuteSqlRaw("DELETE FROM \"Bookings\"");
+        db.Database.ExecuteSqlRaw("DELETE FROM \"Slots\"");
 
         if (db.Users.Any(u => u.Id == PlayerId))
         {
