@@ -62,14 +62,18 @@ public class AudienceWithSpecs : BaseSpecification<AppUser>
         if (withDevices) AddInclude(x => x.DeviceTokens);
     }
 
-    // Active players. BookedThisWeek: with a confirmed booking starting between now and the end of the window.
-    public static AudienceWithSpecs For(AnnouncementAudience audience, DateTime nowUtc, bool withDevices)
+    // The club's players. AllPlayers means every player with a booking at this club, which is the
+    // only reading that makes sense once clubs exist: a player who never booked here is not this
+    // club's audience. BookedThisWeek narrows that to a confirmed booking starting inside the window.
+    public static AudienceWithSpecs For(Guid clubId, AnnouncementAudience audience, DateTime nowUtc, bool withDevices)
     {
         var to = nowUtc.AddDays(7);
         return audience == AnnouncementAudience.AllPlayers
-            ? new(x => x.Role == UserRole.Player && !x.IsBlocked, withDevices)
+            ? new(x => x.Role == UserRole.Player && !x.IsBlocked
+                       && x.Bookings.Any(b => b.ClubId == clubId), withDevices)
             : new(x => x.Role == UserRole.Player && !x.IsBlocked
-                       && x.Bookings.Any(b => b.Status == BookingStatus.Confirmed
+                       && x.Bookings.Any(b => b.ClubId == clubId
+                                              && b.Status == BookingStatus.Confirmed
                                               && b.Slot.StartsAt >= nowUtc && b.Slot.StartsAt < to), withDevices);
     }
 }

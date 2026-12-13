@@ -2,6 +2,7 @@ using Marmah90.Repository.Specifications.TokenSpecifications;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Specifications.AnnouncementSpecifications;
 using Marmah90.Repository.Specifications.Paginated;
@@ -19,6 +20,7 @@ namespace Marmah90.Services.Services.AnnouncementService;
 // Limits count announcements, never recipients. One announcement to every player is always allowed.
 public class AnnouncementService(
     IUnitOfWork unitOfWork,
+    IClubContext clubContext,
     IClock clock,
     IPushSender pushSender,
     IOptions<AnnouncementOptions> options,
@@ -31,8 +33,10 @@ public class AnnouncementService(
     public async Task<ServiceResult<AudiencePreviewDto>> PreviewAsync(AudiencePreviewRequestDto dto)
     {
         var audience = Enum.Parse<AnnouncementAudience>(dto.Audience, ignoreCase: true);
+        // The audience is the request club's players: the count the admin sees is the count that
+        // will be sent.
         var users = await unitOfWork.Repository<AppUser, Guid>()
-            .ListAllWithSpecAsync(AudienceWithSpecs.For(audience, clock.UtcNow, withDevices: true));
+            .ListAllWithSpecAsync(AudienceWithSpecs.For(clubContext.ClubId, audience, clock.UtcNow, withDevices: true));
         return ServiceResult<AudiencePreviewDto>.Ok(new AudiencePreviewDto
         {
             Recipients = users.Count,
@@ -65,6 +69,7 @@ public class AnnouncementService(
         var announcement = new Announcement
         {
             Id = Guid.NewGuid(),
+            ClubId = clubContext.ClubId,
             Title = dto.Title.Trim(),
             Body = dto.Body.Trim(),
             TitleAr = dto.TitleAr.Trim(),
@@ -141,8 +146,10 @@ public class AnnouncementService(
 
     private async Task SendAsync(Announcement a, CancellationToken ct)
     {
+        // The announcement's own club drives the audience: the dispatch job runs cross-tenant and
+        // sends for every club, so the club cannot come from the context here.
         var users = await unitOfWork.Repository<AppUser, Guid>()
-            .ListAllWithSpecAsync(AudienceWithSpecs.For(a.Audience, clock.UtcNow, withDevices: true));
+            .ListAllWithSpecAsync(AudienceWithSpecs.For(TenantClub.Of(a), a.Audience, clock.UtcNow, withDevices: true));
 
         var inbox = unitOfWork.Repository<UserNotification, Guid>();
         await inbox.AddRangeAsync(users.Select(u =>

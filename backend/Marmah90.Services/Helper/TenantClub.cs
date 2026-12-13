@@ -16,6 +16,8 @@ internal static class TenantClub
 
     public static Guid Of(Pitch pitch) => pitch.ClubId;
 
+    public static Guid Of(Announcement announcement) => announcement.ClubId ?? throw Missing(nameof(Announcement), announcement.Id);
+
     private static InvalidOperationException Missing(string entity, Guid id)
         => new($"{entity} {id} has no club. Every operational row belongs to a club.");
 }
