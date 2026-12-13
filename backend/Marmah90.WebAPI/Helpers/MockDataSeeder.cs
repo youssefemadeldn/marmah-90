@@ -2,6 +2,7 @@ using Bogus;
 using Marmah90.Data.Contexts;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Services.SlotService;
@@ -18,6 +19,7 @@ public static class MockDataSeeder
     public static async Task SeedAsync(IServiceProvider services)
     {
         var context = services.GetRequiredService<Marmah90DbContext>();
+        services.GetRequiredService<IClubContext>().SetCrossTenant(true);
         await SeedSlotsAsync(services);
         var players = await SeedPlayersAsync(services, context);
         await SeedBookingsAsync(context, services.GetRequiredService<IClock>(), players);
@@ -28,7 +30,7 @@ public static class MockDataSeeder
         var context = services.GetRequiredService<Marmah90DbContext>();
         if (await context.Slots.AnyAsync()) return;
 
-        var settings = await context.PitchSettings.FirstAsync();
+        var settings = await context.PitchSettings.FirstAsync(x => x.ClubId == LaunchTenant.ClubId);
         var today = PitchClock.TodayBusinessDate(services.GetRequiredService<IClock>().UtcNow, settings);
         await services.GetRequiredService<ISlotService>().EnsureGeneratedAsync(today, today.AddDays(21));
     }

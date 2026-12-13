@@ -1,6 +1,7 @@
 using Marmah90.Services.Abstractions;
 using System.Globalization;
 using Marmah90.Data.Entities;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Services.SettingsService.Dtos;
@@ -8,11 +9,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Marmah90.Services.Services.SettingsService;
 
-public class SettingsService(IUnitOfWork unitOfWork, IClock clock, ILogger<SettingsService> logger) : ISettingsService
+// Every read and write here is the request club's own settings row: the club comes from the
+// context, never from the body or the query string.
+public class SettingsService(
+    IUnitOfWork unitOfWork,
+    IClubContext clubContext,
+    IClock clock,
+    ILogger<SettingsService> logger) : ISettingsService
 {
     public async Task<ServiceResult<PitchInfoDto>> GetPitchInfoAsync()
     {
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
         return ServiceResult<PitchInfoDto>.Ok(new PitchInfoDto
         {
@@ -25,13 +32,13 @@ public class SettingsService(IUnitOfWork unitOfWork, IClock clock, ILogger<Setti
     }
 
     public async Task<ServiceResult<SettingsDetailsDto>> GetAsync()
-        => ServiceResult<SettingsDetailsDto>.Ok(ToDto(await unitOfWork.GetPitchSettingsAsync()));
+        => ServiceResult<SettingsDetailsDto>.Ok(ToDto(await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId)));
 
     public async Task<ServiceResult<SettingsDetailsDto>> UpdateAsync(UpdateSettingsDto dto)
     {
         logger.LogInformation("Updating {Entity}", nameof(PitchSettings));
 
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         settings.Name = dto.Name.Trim();
         settings.NameAr = string.IsNullOrWhiteSpace(dto.NameAr) ? null : dto.NameAr.Trim();
         settings.OpenTime = TimeOnly.ParseExact(dto.OpenTime, "HH:mm", CultureInfo.InvariantCulture);

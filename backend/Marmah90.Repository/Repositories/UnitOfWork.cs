@@ -30,8 +30,15 @@ public class UnitOfWork(Marmah90DbContext context) : IUnitOfWork, IDisposable
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync()
         => new Transaction(await context.Database.BeginTransactionAsync());
 
-    public async Task<PitchSettings> GetPitchSettingsAsync()
-        => await context.PitchSettings.OrderBy(x => x.Id).FirstAsync();
+    public async Task<PitchSettings> GetPitchSettingsAsync(Guid clubId)
+        => await context.PitchSettings.FirstOrDefaultAsync(x => x.ClubId == clubId)
+           ?? throw new ClubSettingsNotFoundException(clubId);
+
+    public async Task<Pitch?> GetPitchAsync(Guid clubId)
+        => await context.Pitches
+            .Where(x => x.ClubId == clubId && x.IsActive)
+            .OrderBy(x => x.CreatedAt)
+            .FirstOrDefaultAsync();
 
     public ValueTask DisposeAsync() => context.DisposeAsync();
     public void Dispose() => context.Dispose();

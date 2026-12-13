@@ -1,4 +1,5 @@
 using Marmah90.Data.Entities;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Repositories;
 using Marmah90.Repository.Specifications.BookingSpecifications;
@@ -14,6 +15,7 @@ namespace Marmah90.Services.Services.SlotService;
 
 public class SlotService(
     IUnitOfWork unitOfWork,
+    IClubContext clubContext,
     IClock clock,
     ISlotEvents slotEvents,
     ILogger<SlotService> logger,
@@ -24,7 +26,7 @@ public class SlotService(
 
     public async Task<ServiceResult<IReadOnlyList<SlotProfileDto>>> GetSlotsAsync(DateOnly date)
     {
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
         await EnsureWithinGeneratedWindowAsync(settings, date, date, now);
 
@@ -39,7 +41,7 @@ public class SlotService(
             return ServiceResult<IReadOnlyList<SlotDayDto>>.Fail(
                 localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
 
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
         await EnsureWithinGeneratedWindowAsync(settings, from, to, now);
 
@@ -56,7 +58,7 @@ public class SlotService(
 
     public async Task<ServiceResult<IReadOnlyList<AdminSlotDto>>> GetScheduleAsync(DateOnly date)
     {
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
         await EnsureWithinGeneratedWindowAsync(settings, date, date, now);
         return await LoadAdminRangeAsync(date, date, now);
@@ -75,7 +77,7 @@ public class SlotService(
     {
         logger.LogInformation("Creating {Entity} starting {StartsAt}", nameof(Slot), dto.StartsAt);
 
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var startsAt = PitchClock.Utc(dto.StartsAt);
         var endsAt = PitchClock.Utc(dto.EndsAt);
         var repo = unitOfWork.Repository<Slot, Guid>();
@@ -115,7 +117,7 @@ public class SlotService(
     {
         logger.LogInformation("Updating {Entity} {Id}", nameof(Slot), id);
 
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
         var repo = unitOfWork.Repository<Slot, Guid>();
         var slot = await repo.GetByIdWithSpecAsync(new SlotWithSpecs(id));
@@ -208,7 +210,7 @@ public class SlotService(
 
         logger.LogInformation("Bulk price {Price} from {From} to {To}", dto.Price, dto.FromDate, dto.ToDate);
 
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var zone = PitchClock.Zone(settings);
         var repo = unitOfWork.Repository<Slot, Guid>();
         var slots = await repo.ListAllWithSpecAsync(new SlotWithSpecs(dto.FromDate, dto.ToDate));
@@ -237,7 +239,7 @@ public class SlotService(
 
     public async Task<GenerateSlotsResultDto> EnsureGeneratedAsync(DateOnly from, DateOnly to)
     {
-        var settings = await unitOfWork.GetPitchSettingsAsync();
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var repo = unitOfWork.Repository<Slot, Guid>();
 
         var candidates = new List<(DateOnly Date, DateTime StartsAt, DateTime EndsAt)>();

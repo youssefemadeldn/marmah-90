@@ -108,10 +108,30 @@ public sealed class TestHost : IAsyncDisposable
 
         using var scope = Root.CreateScope();
         scope.ServiceProvider.GetRequiredService<Marmah90DbContext>().Database.EnsureCreated();
+        // The seed runs cross-tenant, as the real one does.
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
         var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
-        db.PitchSettings.Add(new PitchSettings { Id = Guid.NewGuid() });
+        db.Clubs.Add(new Club
+        {
+            Id = LaunchTenant.ClubId,
+            Name = LaunchTenant.Name,
+            NameAr = LaunchTenant.NameAr,
+            ContactPhone = LaunchTenant.ContactPhone,
+            Status = ClubStatus.ACTIVE,
+        });
+        db.PitchSettings.Add(new PitchSettings
+        {
+            Id = Guid.NewGuid(),
+            ClubId = LaunchTenant.ClubId,
+            Name = LaunchTenant.Name,
+            NameAr = LaunchTenant.NameAr,
+            ContactPhone = LaunchTenant.ContactPhone,
+        });
         db.SaveChanges();
     }
+
+    /// <summary>The club every test row belongs to.</summary>
+    public Guid ClubId => LaunchTenant.ClubId;
 
     public IServiceScope Scope() => Root.CreateScope();
 
@@ -144,7 +164,7 @@ public sealed class TestHost : IAsyncDisposable
         await using var scope = Root.CreateAsyncScope();
         var slots = scope.ServiceProvider.GetRequiredService<Marmah90.Services.Services.SlotService.ISlotService>();
         var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
-        var settings = await db.PitchSettings.FirstAsync();
+        var settings = await db.PitchSettings.FirstAsync(x => x.ClubId == LaunchTenant.ClubId);
         var today = Marmah90.Services.Helper.PitchClock.TodayBusinessDate(Clock.UtcNow, settings);
         await slots.EnsureGeneratedAsync(today, today.AddDays(days - 1));
         return await db.Slots.OrderBy(s => s.StartsAt).ToListAsync();

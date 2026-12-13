@@ -4,6 +4,7 @@ using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Specifications.BookingSpecifications;
 using Marmah90.Repository.Specifications.TokenSpecifications;
 using Marmah90.Services.Abstractions;
+using Marmah90.Services.Helper;
 using Microsoft.Extensions.Logging;
 
 namespace Marmah90.Services.Services.BookingService;
@@ -48,11 +49,23 @@ public class BookingMaintenanceService(
     public async Task<int> SendRemindersAsync()
     {
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
-        var horizon = now.AddMinutes(settings.ReminderMinutesBefore);
 
-        var due = await unitOfWork.Repository<Booking, Guid>()
-            .ListAllWithSpecAsync(BookingWithSpecs.DueForReminder(now, horizon));
+        // The reminder window is a field of the club's settings row, so it is per club now. This
+        // job runs cross-tenant, so it reads every settings row once, asks for the widest window,
+        // and then lets each booking's own club decide whether that booking is due.
+        var settingsByClub = (await unitOfWork.Repository<PitchSettings, Guid>().ListAllAsync())
+            .Where(s => s.ClubId is not null)
+            .ToDictionary(s => s.ClubId!.Value);
+        if (settingsByClub.Count == 0) return 0;
+
+        var widestWindow = settingsByClub.Values.Max(s => s.ReminderMinutesBefore);
+        var candidates = await unitOfWork.Repository<Booking, Guid>()
+            .ListAllWithSpecAsync(BookingWithSpecs.DueForReminder(now, now.AddMinutes(widestWindow)));
+
+        var due = candidates
+            .Where(b => settingsByClub.TryGetValue(TenantClub.Of(b), out var clubSettings)
+                        && b.Slot.StartsAt <= now.AddMinutes(clubSettings.ReminderMinutesBefore))
+            .ToList();
         if (due.Count == 0) return 0;
 
         // One query for every user's devices, never one per booking.
@@ -71,6 +84,7 @@ public class BookingMaintenanceService(
             try
             {
                 var arabic = booking.User?.PreferredLanguage == AppLanguage.Ar;
+                var settings = settingsByClub[TenantClub.Of(booking)];
                 var local = Helper.PitchClock.ToLocal(booking.Slot.StartsAt, Helper.PitchClock.Zone(settings));
                 var time = local.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
                 var pushResult = await pushSender.SendAsync(

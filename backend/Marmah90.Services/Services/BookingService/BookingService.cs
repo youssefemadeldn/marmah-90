@@ -1,5 +1,6 @@
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Repositories;
 using Marmah90.Repository.Specifications.BookingSpecifications;
@@ -18,6 +19,7 @@ namespace Marmah90.Services.Services.BookingService;
 
 public class BookingService(
     IUnitOfWork unitOfWork,
+    IClubContext clubContext,
     IClock clock,
     IPushSender pushSender,
     Marmah90.Services.Services.SlotService.ISlotEvents slotEvents,
@@ -31,7 +33,6 @@ public class BookingService(
         logger.LogInformation("Holding {Entity} slot {SlotId} for user {UserId}", nameof(Booking), dto.SlotId, userId);
 
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
 
         var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdAsync(userId);
         if (user is null)
@@ -46,6 +47,9 @@ public class BookingService(
         if (slot.IsClosed || slot.StartsAt <= now || SlotMapper.ActiveBooking(slot, now) is not null)
             return Fail<BookingDetailsDto>(ErrorCodes.SlotNotAvailable, 409);
 
+        // The player has no club of their own: the slot decides which club's settings, and
+        // therefore which club's limits, this hold is judged against.
+        var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(slot));
         var bookings = unitOfWork.Repository<Booking, Guid>();
 
         // Limits apply to players only, each one switchable off by the admin (null = off).
@@ -105,11 +109,12 @@ public class BookingService(
         logger.LogInformation("Confirming {Entity} {Id}", nameof(Booking), bookingId);
 
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
         var booking = await unitOfWork.Repository<Booking, Guid>()
             .GetByIdWithSpecAsync(new BookingWithSpecs(bookingId, userId));
         if (booking is null)
             return Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404);
+
+        var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(booking));
 
         if (booking.Status == BookingStatus.Confirmed)
             return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
@@ -141,11 +146,12 @@ public class BookingService(
         logger.LogInformation("Player cancelling {Entity} {Id}", nameof(Booking), bookingId);
 
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
         var booking = await unitOfWork.Repository<Booking, Guid>()
             .GetByIdWithSpecAsync(new BookingWithSpecs(bookingId, userId));
         if (booking is null)
             return Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404);
+
+        var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(booking));
 
         var activeHold = booking.Status == BookingStatus.Held && booking.HoldExpiresAt > now;
         if (booking.Status != BookingStatus.Confirmed && !activeHold)
@@ -177,28 +183,32 @@ public class BookingService(
     public async Task<ServiceResult<BookingDetailsDto>> GetAsync(Guid userId, Guid bookingId)
     {
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
         var booking = await unitOfWork.Repository<Booking, Guid>()
             .GetByIdWithSpecAsync(new BookingWithSpecs(bookingId, userId));
-        return booking is null
-            ? Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404)
-            : ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
+        if (booking is null)
+            return Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404);
+
+        var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(booking));
+        return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
     }
 
     public async Task<ServiceResult<PaginatedResultDto<BookingProfileDto>>> GetMineAsync(
         Guid userId, bool upcoming, PaginationSpecification paging)
     {
         var now = clock.UtcNow;
-        var settings = await unitOfWork.GetPitchSettingsAsync();
         var repo = unitOfWork.Repository<Booking, Guid>();
 
         var spec = new BookingWithSpecs(userId, upcoming, now, paging);
         var items = await repo.ListAllWithSpecAsync(spec);
         var total = await repo.CountWithSpecAsync(spec);
 
+        // A player's bookings span clubs, so each one is displayed with the settings of the
+        // club it was made at: the cancel window is that club's, not a global one.
+        var settingsByClub = await SettingsByClubAsync(items.Select(TenantClub.Of));
+
         var page = new PaginatedResultDto<BookingProfileDto>
         {
-            Items = items.Select(b => BookingMapper.ToProfile(b, settings, now)).ToList(),
+            Items = items.Select(b => BookingMapper.ToProfile(b, settingsByClub[TenantClub.Of(b)], now)).ToList(),
             Page = paging.PageIndex,
             PageSize = paging.PageSize,
             Total = total,
@@ -354,6 +364,14 @@ public class BookingService(
             // A push failure never blocks the cancellation that already happened.
             logger.LogWarning(ex, "Cancel push failed for booking {BookingId}", booking.Id);
         }
+    }
+
+    private async Task<Dictionary<Guid, PitchSettings>> SettingsByClubAsync(IEnumerable<Guid> clubIds)
+    {
+        var settings = new Dictionary<Guid, PitchSettings>();
+        foreach (var clubId in clubIds.Distinct())
+            settings[clubId] = await unitOfWork.GetPitchSettingsAsync(clubId);
+        return settings;
     }
 
     private ServiceResult<T> Fail<T>(string code, int status)

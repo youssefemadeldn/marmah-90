@@ -1,6 +1,7 @@
 using Marmah90.Data.Contexts;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Services.Helper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -17,9 +18,38 @@ public static class BootstrapSeeder
         var context = services.GetRequiredService<Marmah90DbContext>();
         var userManager = services.GetRequiredService<UserManager<AppUser>>();
 
-        if (!await context.PitchSettings.AnyAsync())
+        // The seeder is one of the few places that has to look at every club, so it reads
+        // cross-tenant: a club-scoped context would see no rows and seed a duplicate every start.
+        services.GetRequiredService<IClubContext>().SetCrossTenant(true);
+
+        if (!await context.Clubs.AnyAsync(x => x.Id == LaunchTenant.ClubId))
         {
-            context.PitchSettings.Add(new PitchSettings { Id = Guid.NewGuid(), NameAr = "مرمى 90" });
+            var now = DateTime.UtcNow;
+            context.Clubs.Add(new Club
+            {
+                Id = LaunchTenant.ClubId,
+                Name = LaunchTenant.Name,
+                NameAr = LaunchTenant.NameAr,
+                ContactPhone = LaunchTenant.ContactPhone,
+                Status = ClubStatus.ACTIVE,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+            await context.SaveChangesAsync();
+            logger.LogInformation("Seeded the launch club {ClubId}", LaunchTenant.ClubId);
+        }
+
+        if (!await context.PitchSettings.AnyAsync(x => x.ClubId == LaunchTenant.ClubId))
+        {
+            // The venue name and phone are data now, not defaults compiled into the entity.
+            context.PitchSettings.Add(new PitchSettings
+            {
+                Id = Guid.NewGuid(),
+                ClubId = LaunchTenant.ClubId,
+                Name = LaunchTenant.Name,
+                NameAr = LaunchTenant.NameAr,
+                ContactPhone = LaunchTenant.ContactPhone,
+            });
             await context.SaveChangesAsync();
         }
 
