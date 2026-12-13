@@ -31,8 +31,10 @@ public static class MockDataSeeder
         if (await context.Slots.AnyAsync()) return;
 
         var settings = await context.PitchSettings.FirstAsync(x => x.ClubId == LaunchTenant.ClubId);
+        var pitch = await context.Pitches.FirstOrDefaultAsync(x => x.ClubId == LaunchTenant.ClubId && x.IsActive);
+        if (pitch is null) return;
         var today = PitchClock.TodayBusinessDate(services.GetRequiredService<IClock>().UtcNow, settings);
-        await services.GetRequiredService<ISlotService>().EnsureGeneratedAsync(today, today.AddDays(21));
+        await services.GetRequiredService<ISlotService>().EnsureGeneratedAsync(pitch.Id, today, today.AddDays(21));
     }
 
     private static async Task<List<AppUser>> SeedPlayersAsync(IServiceProvider services, Marmah90DbContext context)

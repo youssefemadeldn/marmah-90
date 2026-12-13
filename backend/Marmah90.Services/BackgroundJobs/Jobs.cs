@@ -115,10 +115,17 @@ public class SlotGenerationService(IServiceScopeFactory scopeFactory, ILogger<Sl
                     try
                     {
                         clubContext.SetClub(club.Id);
+                        var pitch = await unitOfWork.GetPitchAsync(club.Id);
+                        if (pitch is null)
+                        {
+                            logger.LogWarning("Club {ClubId} has no active pitch, nothing to generate", club.Id);
+                            continue;
+                        }
+
                         var settings = await unitOfWork.GetPitchSettingsAsync(club.Id);
                         var today = PitchClock.TodayBusinessDate(clock.UtcNow, settings);
                         var to = today.AddDays((settings.BookingWindowDays ?? 60) + MarginDays);
-                        var result = await slotService.EnsureGeneratedAsync(today, to);
+                        var result = await slotService.EnsureGeneratedAsync(pitch.Id, today, to);
                         logger.LogInformation("Slot top-up for club {ClubId} created {Created} skipped {Skipped}",
                             club.Id, result.Created, result.Skipped);
                     }

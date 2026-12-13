@@ -28,9 +28,15 @@ public class SlotService(
     {
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
-        await EnsureWithinGeneratedWindowAsync(settings, date, date, now);
 
-        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(date, date));
+        // A club with no active pitch has nothing bookable. That is an empty day, not an error:
+        // the player app shows no slots rather than a failure.
+        var pitch = await unitOfWork.GetPitchAsync(clubContext.ClubId);
+        if (pitch is null) return ServiceResult<IReadOnlyList<SlotProfileDto>>.Ok([]);
+
+        await EnsureWithinGeneratedWindowAsync(pitch.Id, settings, date, date, now);
+
+        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(date, date, pitch.Id));
         IReadOnlyList<SlotProfileDto> result = slots.Select(s => SlotMapper.ToProfile(s, now)).ToList();
         return ServiceResult<IReadOnlyList<SlotProfileDto>>.Ok(result);
     }
@@ -43,9 +49,17 @@ public class SlotService(
 
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
-        await EnsureWithinGeneratedWindowAsync(settings, from, to, now);
 
-        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(from, to));
+        var pitch = await unitOfWork.GetPitchAsync(clubContext.ClubId);
+        if (pitch is null)
+            return ServiceResult<IReadOnlyList<SlotDayDto>>.Ok(Enumerable
+                .Range(0, to.DayNumber - from.DayNumber + 1)
+                .Select(i => new SlotDayDto { Date = from.AddDays(i), AvailableCount = 0 })
+                .ToList());
+
+        await EnsureWithinGeneratedWindowAsync(pitch.Id, settings, from, to, now);
+
+        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(from, to, pitch.Id));
         var byDate = slots.GroupBy(s => s.BusinessDate).ToDictionary(g => g.Key,
             g => g.Count(s => SlotMapper.StatusOf(s, now) == SlotStatus.Available));
 
@@ -60,7 +74,8 @@ public class SlotService(
     {
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
-        await EnsureWithinGeneratedWindowAsync(settings, date, date, now);
+        var pitch = await unitOfWork.GetPitchAsync(clubContext.ClubId) ?? throw new ClubPitchNotFoundException(clubContext.ClubId);
+        await EnsureWithinGeneratedWindowAsync(pitch.Id, settings, date, date, now);
         return await LoadAdminRangeAsync(date, date, now);
     }
 
@@ -78,11 +93,13 @@ public class SlotService(
         logger.LogInformation("Creating {Entity} starting {StartsAt}", nameof(Slot), dto.StartsAt);
 
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
+        // The request does not name a pitch, so it is the club's single active pitch.
+        var pitch = await unitOfWork.GetPitchAsync(clubContext.ClubId) ?? throw new ClubPitchNotFoundException(clubContext.ClubId);
         var startsAt = PitchClock.Utc(dto.StartsAt);
         var endsAt = PitchClock.Utc(dto.EndsAt);
         var repo = unitOfWork.Repository<Slot, Guid>();
 
-        var overlapping = await repo.CountWithSpecAsync(new SlotWithSpecs(startsAt, endsAt, null));
+        var overlapping = await repo.CountWithSpecAsync(new SlotWithSpecs(startsAt, endsAt, null, pitch.Id));
         if (overlapping > 0)
         {
             logger.LogWarning("Slot overlap on create at {StartsAt}", startsAt);
@@ -92,6 +109,8 @@ public class SlotService(
         var slot = new Slot
         {
             Id = Guid.NewGuid(),
+            ClubId = pitch.ClubId,
+            PitchId = pitch.Id,
             StartsAt = startsAt,
             EndsAt = endsAt,
             BusinessDate = PitchClock.BusinessDateOf(startsAt, settings),
@@ -144,7 +163,7 @@ public class SlotService(
                 return ServiceResult<AdminSlotDto>.Fail(
                     localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
 
-            var overlapping = await repo.CountWithSpecAsync(new SlotWithSpecs(newStart, newEnd, slot.Id));
+            var overlapping = await repo.CountWithSpecAsync(new SlotWithSpecs(newStart, newEnd, slot.Id, slot.PitchId));
             if (overlapping > 0)
                 return ServiceResult<AdminSlotDto>.Conflict(localizer[ErrorCodes.SlotOverlap], ErrorCodes.SlotOverlap);
 
@@ -199,7 +218,8 @@ public class SlotService(
                 localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
 
         logger.LogInformation("Generating slots from {From} to {To}", dto.FromDate, dto.ToDate);
-        return ServiceResult<GenerateSlotsResultDto>.Ok(await EnsureGeneratedAsync(dto.FromDate, dto.ToDate));
+        var pitch = await unitOfWork.GetPitchAsync(clubContext.ClubId) ?? throw new ClubPitchNotFoundException(clubContext.ClubId);
+        return ServiceResult<GenerateSlotsResultDto>.Ok(await EnsureGeneratedAsync(pitch.Id, dto.FromDate, dto.ToDate));
     }
 
     public async Task<ServiceResult<BulkPriceResultDto>> SetPricesAsync(BulkPriceDto dto)
@@ -237,9 +257,13 @@ public class SlotService(
         return ServiceResult<BulkPriceResultDto>.Ok(new BulkPriceResultDto { Updated = updated });
     }
 
-    public async Task<GenerateSlotsResultDto> EnsureGeneratedAsync(DateOnly from, DateOnly to)
+    public async Task<GenerateSlotsResultDto> EnsureGeneratedAsync(Guid pitchId, DateOnly from, DateOnly to)
     {
-        var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
+        // The pitch names its club, so generation never depends on which club the caller happens
+        // to have in its context: the job loops every club and calls this once per pitch.
+        var pitch = await unitOfWork.Repository<Pitch, Guid>().GetByIdAsync(pitchId)
+                    ?? throw new InvalidOperationException($"Pitch {pitchId} does not exist.");
+        var settings = await unitOfWork.GetPitchSettingsAsync(pitch.ClubId);
         var repo = unitOfWork.Repository<Slot, Guid>();
 
         var candidates = new List<(DateOnly Date, DateTime StartsAt, DateTime EndsAt)>();
@@ -249,13 +273,15 @@ public class SlotService(
         if (candidates.Count == 0) return new GenerateSlotsResultDto { Created = 0, Skipped = 0 };
 
         var existing = await repo.ListAllWithSpecAsync(SlotWithSpecs.StartingBetween(
-            candidates.Min(c => c.StartsAt), candidates.Max(c => c.StartsAt).AddMinutes(1)));
+            candidates.Min(c => c.StartsAt), candidates.Max(c => c.StartsAt).AddMinutes(1), pitchId));
         var existingStarts = existing.Select(s => PitchClock.Utc(s.StartsAt)).ToHashSet();
 
         var toCreate = candidates.Where(c => !existingStarts.Contains(c.StartsAt))
             .Select(c => new Slot
             {
                 Id = Guid.NewGuid(),
+                ClubId = pitch.ClubId,
+                PitchId = pitch.Id,
                 BusinessDate = c.Date,
                 StartsAt = c.StartsAt,
                 EndsAt = c.EndsAt,
@@ -288,13 +314,13 @@ public class SlotService(
             : time.ToTimeSpan();
 
     private async Task EnsureWithinGeneratedWindowAsync(
-        Marmah90.Data.Entities.PitchSettings settings, DateOnly from, DateOnly to, DateTime now)
+        Guid pitchId, Marmah90.Data.Entities.PitchSettings settings, DateOnly from, DateOnly to, DateTime now)
     {
         var today = PitchClock.TodayBusinessDate(now, settings);
         var horizon = today.AddDays((settings.BookingWindowDays ?? 60) + GenerateMarginDays);
         var start = from < today ? today : from;
         var end = to > horizon ? horizon : to;
-        if (start <= end) await EnsureGeneratedAsync(start, end);
+        if (start <= end) await EnsureGeneratedAsync(pitchId, start, end);
     }
 
     private async Task<ServiceResult<IReadOnlyList<AdminSlotDto>>> LoadAdminRangeAsync(DateOnly from, DateOnly to, DateTime now)

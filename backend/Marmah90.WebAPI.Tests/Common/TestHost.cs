@@ -119,6 +119,13 @@ public sealed class TestHost : IAsyncDisposable
             ContactPhone = LaunchTenant.ContactPhone,
             Status = ClubStatus.ACTIVE,
         });
+        db.Pitches.Add(new Pitch
+        {
+            Id = LaunchTenant.PitchId,
+            ClubId = LaunchTenant.ClubId,
+            Name = LaunchTenant.PitchName,
+            NameAr = LaunchTenant.PitchNameAr,
+        });
         db.PitchSettings.Add(new PitchSettings
         {
             Id = Guid.NewGuid(),
@@ -166,7 +173,7 @@ public sealed class TestHost : IAsyncDisposable
         var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
         var settings = await db.PitchSettings.FirstAsync(x => x.ClubId == LaunchTenant.ClubId);
         var today = Marmah90.Services.Helper.PitchClock.TodayBusinessDate(Clock.UtcNow, settings);
-        await slots.EnsureGeneratedAsync(today, today.AddDays(days - 1));
+        await slots.EnsureGeneratedAsync(LaunchTenant.PitchId, today, today.AddDays(days - 1));
         return await db.Slots.OrderBy(s => s.StartsAt).ToListAsync();
     }
 

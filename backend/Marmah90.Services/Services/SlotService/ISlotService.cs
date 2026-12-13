@@ -18,6 +18,7 @@ public interface ISlotService
     Task<ServiceResult<GenerateSlotsResultDto>> GenerateAsync(GenerateSlotsDto dto);
     Task<ServiceResult<BulkPriceResultDto>> SetPricesAsync(BulkPriceDto dto);
 
-    // Used by the daily job and by lazy generation.
-    Task<GenerateSlotsResultDto> EnsureGeneratedAsync(DateOnly from, DateOnly to);
+    // Used by the daily job and by lazy generation. The pitch decides which slots already exist
+    // and which settings the candidate times come from.
+    Task<GenerateSlotsResultDto> EnsureGeneratedAsync(Guid pitchId, DateOnly from, DateOnly to);
 }
