@@ -5,10 +5,32 @@ on:
   push:
     branches: ['**']
     paths: ['backend/**', '.github/workflows/backend-ci.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend-ci.yml']
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The migration smoke test applies the real migrations to a real PostgreSQL database. It is a
+    # failing test, not a skip, when the database is missing, so the service is part of CI.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      MARMAH_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
+      ConnectionStrings__Marmah90DB: Host=localhost;Port=5432;Username=postgres;Password=postgres;Database=postgres
+      Jwt__Key: ci-only-key-ci-only-key-ci-only-key-1234
     defaults:
       run:
         working-directory: backend

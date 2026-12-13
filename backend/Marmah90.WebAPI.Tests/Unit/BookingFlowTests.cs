@@ -148,7 +148,11 @@ public class BookingFlowTests : IAsyncLifetime
         var slot = _slots[4];
 
         foreach (var status in new[] { BookingStatus.Held, BookingStatus.Confirmed })
-            db.Bookings.Add(new Booking { Id = Guid.NewGuid(), SlotId = slot.Id, Status = status, CustomerName = "x", CustomerPhone = "1" });
+            db.Bookings.Add(new Booking
+            {
+                Id = Guid.NewGuid(), SlotId = slot.Id, ClubId = slot.ClubId, Status = status,
+                CustomerName = "x", CustomerPhone = "1",
+            });
 
         var act = () => uow.SaveChangesAsync();
         await act.Should().ThrowAsync<UniqueConstraintViolationException>();
@@ -329,6 +333,11 @@ public class BookingFlowTests : IAsyncLifetime
     [Fact]
     public async Task Blocked_player_cannot_hold()
     {
+        // A club admin can only reach a player who has booked with the club, so the fixture books
+        // one first; that rule has its own test in AdminUserScopeTests.
+        var held = await Hold(_player.Id, _slots[0]);
+        (await Confirm(_player.Id, held.Data!.Id)).Success.Should().BeTrue();
+
         await _host.Run(sp => sp.GetRequiredService<Marmah90.Services.Services.UserService.IUserService>()
             .BlockAsync(_player.Id, new Marmah90.Services.Services.UserService.Dtos.BlockUserDto { IsBlocked = true }));
 

@@ -24,10 +24,29 @@ public class AnnouncementTests : IAsyncLifetime
         _p1 = await _host.AddUserAsync("Player One");
         _p2 = await _host.AddUserAsync("Player Two");
         _blocked = await _host.AddUserAsync("Blocked");
-        await _host.GenerateTodayAsync(days: 10);
+        var slots = await _host.GenerateTodayAsync(days: 10);
         await Db(async db =>
         {
             (await db.Users.FirstAsync(u => u.Id == _blocked.Id)).IsBlocked = true;
+
+            // The audience is "players with a booking at this club", so the two players this file
+            // treats as the club's players have booked here before. Cancelled bookings, so the
+            // BookedThisWeek test still has only the one upcoming booking it creates itself.
+            db.Bookings.AddRange(
+                new Booking
+                {
+                    Id = Guid.NewGuid(), SlotId = slots[0].Id, ClubId = slots[0].ClubId, UserId = _p1.Id,
+                    CustomerName = "Player One", CustomerPhone = "+201001234567",
+                    Status = BookingStatus.Cancelled, CancelledBy = CancelledBy.Player,
+                    PriceAtBooking = slots[0].Price,
+                },
+                new Booking
+                {
+                    Id = Guid.NewGuid(), SlotId = slots[1].Id, ClubId = slots[1].ClubId, UserId = _p2.Id,
+                    CustomerName = "Player Two", CustomerPhone = "+201001234567",
+                    Status = BookingStatus.Cancelled, CancelledBy = CancelledBy.Player,
+                    PriceAtBooking = slots[1].Price,
+                });
             db.DeviceTokens.AddRange(
                 new DeviceToken { Id = Guid.NewGuid(), UserId = _p1.Id, FcmToken = "tok-p1" },
                 new DeviceToken { Id = Guid.NewGuid(), UserId = _p2.Id, FcmToken = "tok-p2" },
@@ -159,8 +178,8 @@ public class AnnouncementTests : IAsyncLifetime
             var slot = await db.Slots.OrderBy(s => s.StartsAt).FirstAsync(s => s.StartsAt > _host.Clock.UtcNow.AddHours(2));
             db.Bookings.Add(new Booking
             {
-                Id = Guid.NewGuid(), SlotId = slot.Id, UserId = _p1.Id, CustomerName = "P1", CustomerPhone = "+201001234567",
-                Status = BookingStatus.Confirmed,
+                Id = Guid.NewGuid(), SlotId = slot.Id, ClubId = slot.ClubId, UserId = _p1.Id,
+                CustomerName = "P1", CustomerPhone = "+201001234567", Status = BookingStatus.Confirmed,
             });
         });
 

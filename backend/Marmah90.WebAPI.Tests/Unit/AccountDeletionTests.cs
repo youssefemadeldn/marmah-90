@@ -33,13 +33,13 @@ public class AccountDeletionTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
         db.Bookings.Add(new Booking
         {
-            Id = Guid.NewGuid(), SlotId = slots[0].Id, UserId = user.Id, CustomerName = user.FullName,
+            Id = Guid.NewGuid(), SlotId = slots[0].Id, ClubId = slots[0].ClubId, UserId = user.Id, CustomerName = user.FullName,
             CustomerPhone = user.PhoneNumber!, Status = BookingStatus.Confirmed, ConfirmedAt = host.Clock.UtcNow,
             PriceAtBooking = slots[0].Price,
         });
         db.Bookings.Add(new Booking
         {
-            Id = Guid.NewGuid(), SlotId = slots[1].Id, UserId = other.Id, CustomerName = other.FullName,
+            Id = Guid.NewGuid(), SlotId = slots[1].Id, ClubId = slots[1].ClubId, UserId = other.Id, CustomerName = other.FullName,
             CustomerPhone = other.PhoneNumber!, Status = BookingStatus.Confirmed, ConfirmedAt = host.Clock.UtcNow,
             PriceAtBooking = slots[1].Price,
         });

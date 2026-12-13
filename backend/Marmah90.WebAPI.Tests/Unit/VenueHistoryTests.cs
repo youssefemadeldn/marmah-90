@@ -3,6 +3,7 @@ using FluentAssertions;
 using Marmah90.Data.Contexts;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.BookingService.Dtos;
@@ -27,6 +28,7 @@ public class VenueHistoryTests : IAsyncLifetime
     private static VenueBookingRecord Record(DateOnly date, decimal price, BookingStatus status, DateTime now) => new()
     {
         Id = Guid.NewGuid(),
+        ClubId = LaunchTenant.ClubId,
         BookingId = Guid.NewGuid(),
         SlotId = Guid.NewGuid(),
         BusinessDate = date,
