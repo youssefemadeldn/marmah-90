@@ -32,6 +32,7 @@ public class ClubContextTests
         a.SetClub(clubA);
         a.SetCrossTenant(true);
         b.SetClub(clubB);
+        b.SetCrossTenant(false);
 
         a.ClubId.Should().Be(clubA);
         a.IsCrossTenant.Should().BeTrue();

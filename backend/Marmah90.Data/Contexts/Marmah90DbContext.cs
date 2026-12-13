@@ -1,12 +1,21 @@
 using Marmah90.Data.Entities;
+using Marmah90.Data.Tenancy;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Marmah90.Data.Contexts;
 
-public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
+public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClubContext clubContext)
     : IdentityUserContext<AppUser, Guid>(options)
 {
+    private readonly IClubContext _clubContext = clubContext;
+
+    // Read through properties on the instance, never through a value captured at startup: EF
+    // re-evaluates these for every query, so the mode can change between the request that
+    // serves a club admin and the job that processes every club.
+    private Guid FilterClubId => _clubContext.ClubId;
+    private bool FilterCrossTenant => _clubContext.IsCrossTenant;
+
     public DbSet<Club> Clubs => Set<Club>();
     public DbSet<Pitch> Pitches => Set<Pitch>();
     public DbSet<PitchSettings> PitchSettings => Set<PitchSettings>();
@@ -23,6 +32,23 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Marmah90DbContext).Assembly);
+
+        // Isolation lives here, under every query the repository builds, so a query written
+        // without a club predicate still cannot return another club's rows.
+        //
+        // The filter reads both fields, because one is not enough: a club admin request must
+        // never see another club's rows, but a player's bookings span clubs, and a background
+        // job has to process every club. Club admin requests run club-scoped; player requests
+        // and jobs run cross-tenant.
+        //
+        // AppUser and UserNotification get no filter: players belong to no club, and an inbox
+        // row is already scoped to the one user who can read it.
+        modelBuilder.Entity<Slot>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        modelBuilder.Entity<Pitch>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        modelBuilder.Entity<PitchSettings>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        modelBuilder.Entity<Booking>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        modelBuilder.Entity<Announcement>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        modelBuilder.Entity<VenueBookingRecord>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

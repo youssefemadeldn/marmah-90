@@ -2,6 +2,7 @@ using FluentAssertions;
 using Marmah90.Data.Contexts;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
 using Marmah90.Services.Abstractions;
 using Marmah90.WebAPI.Extensions;
 using Marmah90.WebAPI.Helpers;
@@ -89,6 +90,16 @@ public sealed class TestHost : IAsyncDisposable
         services.AddDbContext<Marmah90DbContext>(o => o.UseSqlite(_connection));
         services.AddApplicationServices(config);
         services.AddIdentityService(config);
+        // Every scope in the suite starts cross-tenant, the way a player request and a background
+        // job run, so a test keeps seeing the rows it seeds. A test that proves isolation sets the
+        // club on the context it resolves, which is what a club admin request does.
+        services.AddScoped<IClubContext>(_ =>
+        {
+            var context = new ClubContext();
+            context.SetClub(LaunchTenant.ClubId);
+            context.SetCrossTenant(true);
+            return context;
+        });
         services.AddSingleton<IClock>(Clock);
         services.AddSingleton<IEmailSender>(Email);
         services.AddSingleton<IPushSender>(Push);

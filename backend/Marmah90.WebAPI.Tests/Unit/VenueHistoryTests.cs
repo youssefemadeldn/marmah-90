@@ -132,7 +132,9 @@ public class VenueHistoryTests : IAsyncLifetime
         properties.Should().Equal(
             new[]
             {
-                "BookingId", "BusinessDate", "CreatedByAdmin", "EndsAt", "Id", "Price",
+                // ClubId is the tenant key the record counts towards: a foreign key to Clubs,
+                // which are never deleted, so it does not point at a person either.
+                "BookingId", "BusinessDate", "ClubId", "CreatedByAdmin", "EndsAt", "Id", "Price",
                 "RecordedAt", "SlotId", "StartsAt", "Status", "UpdatedAt",
             }.OrderBy(n => n, StringComparer.Ordinal),
             "this list is the whole record: a new column is a decision about personal data, " +
