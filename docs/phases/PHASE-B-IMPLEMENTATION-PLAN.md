@@ -3,7 +3,7 @@
 **Status:** plan only. No code written, no branches with code. This document is the proposal for Emad's approval.
 **Audited against:** `dcebede` (docs/MASTER-DESIGN.md revision of 13 December 2026).
 **Phase:** B, the tenancy foundation, per sections 9 and 10 of the master design.
-**Rule for the reader:** every claim below about current code was read from the files named. Where the master design assumed something the code does not support, section 1.9 says so and proposes the correction instead of planning around it.
+**Rule for the reader:** every claim below about current code was read from the files named. Where the master design assumed something the code does not support, section 1.9 says so, records the accepted correction, and the plan is built on the correction. Every correction and every open item from that audit has been decided and is applied in both documents.
 
 Phase B makes the database multi-tenant and leaves the product behaving exactly as it does today. No new endpoint, no new claim, no new role, no screen change, no response shape change. The output of the phase is: one club row, one pitch, every operational row attached to them, a club context that every query respects, and a test suite that proves the public API did not move.
 
@@ -130,19 +130,19 @@ Other service detail that matters:
 
 ### 1.9 Where the audit corrects the master design
 
-**1. Live slot topics are global by date, and scoping them is client-visible.** `SlotEvents.TopicFor` (SlotEvents.cs:19) produces `slots-2026-12-14`, used both as the SignalR group name (SlotsHub.cs:25) and as the FCM topic (SlotEvents.cs:36). The shipped clients join `JoinDay(date)` and subscribe to those topics. Adding a club to the topic breaks both installed apps, which contradicts "phase B changes no API shape and no client behaviour". **Proposal:** phase B leaves the topic scheme exactly as it is, because with one club there is nothing to leak; phase C introduces `slots-{clubId}-{date}` when both apps are updated in the same release. Record it in the master design as a phase C item.
+**1. Live slot topics are global by date, and scoping them is client-visible.** `SlotEvents.TopicFor` (SlotEvents.cs:19) produces `slots-2026-12-14`, used both as the SignalR group name (SlotsHub.cs:25) and as the FCM topic (SlotEvents.cs:36). The shipped clients join `JoinDay(date)` and subscribe to those topics. Adding a club to the topic breaks both installed apps, which contradicts "phase B changes no API shape and no client behaviour". **Accepted.** Phase B leaves the topic scheme exactly as it is, because with one club there is nothing to leak; phase C introduces `slots-{clubId}-{date}` when both apps are updated in the same release. Recorded in master design 5.6 and in the phase C deliverables.
 
-**2. The club context must live in the Data assembly.** `ArchitectureLayeringTests` forbids Data depending on Repository, Services or WebAPI. Since `Marmah90DbContext` needs the context to build its filters, `IClubContext` and `ClubContext` go in `Marmah90.Data/Tenancy/`, and the WebAPI registers the implementation. The master design's 5.3 does not say where the context lives.
+**2. The club context must live in the Data assembly.** `ArchitectureLayeringTests` forbids Data depending on Repository, Services or WebAPI. Since `Marmah90DbContext` needs the context to build its filters, `IClubContext` and `ClubContext` go in `Marmah90.Data/Tenancy/`, and the WebAPI registers the implementation. Recorded in master design 5.3.
 
-**3. A single global filter cannot serve both audiences.** A `CLUB_ADMIN` must never see another club's bookings, but a `PLAYER` must see their own bookings across every club. One filter on `Booking` keyed on the club would hide a player's other-club bookings once a second club exists. **Proposal:** the context carries `ClubId` plus `IsCrossTenant`, the filter is `e => IsCrossTenant || e.ClubId == ClubId`, admin requests run with `IsCrossTenant = false`, player requests and background jobs run with `IsCrossTenant = true`, and admin booking queries additionally carry an explicit club predicate so the intent is visible in the query and not only in the context. The master design's 5.3 states the filter but not this distinction.
+**3. A single global filter cannot serve both audiences.** A `CLUB_ADMIN` must never see another club's bookings, but a `PLAYER` must see their own bookings across every club. One filter on `Booking` keyed on the club would hide a player's other-club bookings once a second club exists. **Accepted.** The context carries `ClubId` plus `IsCrossTenant`, the filter is `e => IsCrossTenant || e.ClubId == ClubId`, admin requests run with `IsCrossTenant = false`, player requests and background jobs run with `IsCrossTenant = true`, and admin booking queries additionally carry an explicit club predicate so the intent is visible in the query and not only in the context. Recorded in master design 5.3.
 
-**4. Player limits silently become per club.** `BookingWindowDays`, `MaxActiveHoldsPerPlayer` and `MaxUpcomingBookingsPerPlayer` live in `PitchSettings`, so making settings per club makes the limits per club: a player could hold one slot at each club instead of one in total. That is a real product decision the master design does not make. **Proposal:** accept it, because it is the behaviour a club admin would expect from their own settings, and add the club argument to `ActiveHoldsOf` and `UpcomingConfirmedOf` so the count matches the limit. Flag it for Emad in section 8.
+**4. Player limits silently become per club.** `BookingWindowDays`, `MaxActiveHoldsPerPlayer` and `MaxUpcomingBookingsPerPlayer` live in `PitchSettings`, so making settings per club makes the limits per club: a player could hold one slot at each club instead of one in total. That is a real product decision the master design does not make. **Accepted as a decision:** limits are per club, because they are fields of the club's settings row, and a player may hold one slot at each club. The counting queries gain the club argument so the count always matches the limit. Recorded in master design 4.5.
 
-**5. Announcement audience is defined by role, not by club.** `AudienceWithSpecs.For` (AnnouncementSpecs.cs:66-74) selects every non-blocked player, or every player with a confirmed booking in the next seven days, with no club. **Proposal:** in phase B the audience becomes "players with a booking at this club", so the audience predicate needs the club. `AllPlayers` therefore means "all players of this club", which is the only reading that makes sense once clubs exist.
+**5. Announcement audience is defined by role, not by club.** `AudienceWithSpecs.For` (AnnouncementSpecs.cs:66-74) selects every non-blocked player, or every player with a confirmed booking in the next seven days, with no club. **Accepted:** in phase B the audience is "players with a booking at this club", so the audience predicate needs the club. `AllPlayers` means "all players of this club", which is the only reading that makes sense once clubs exist. Recorded in master design 4.3 and 6.3.
 
-**6. `/admin/users` has no club dimension at all.** `UserService.ListAsync` (UserService.cs:53-74) lists every player in the system. Phase B has to filter it by "has a booking at this club", which is a join through bookings, not a column filter. It is the only list in the phase that cannot be solved by the club column alone.
+**6. `/admin/users` has no club dimension at all.** `UserService.ListAsync` (UserService.cs:53-74) lists every player in the system. Phase B filters it by "has a booking at this club", which is a join through bookings, not a column filter. It is the only list in the phase that cannot be solved by the club column alone. Confirmed in master design 6.3.
 
-**7. Tests never run the migrations.** `TestHost` uses `EnsureCreated()`, so the migration set is unverified by CI. The master design's exit criteria assume the migrations work. **Proposal:** add a migration smoke test that applies the real migrations to a throwaway PostgreSQL database in CI, or, if that is too much for this phase, a documented staging step that is not skippable. Section 4 recommends the first.
+**7. Tests never run the migrations.** `TestHost` uses `EnsureCreated()`, so the migration set is unverified by CI. The master design's exit criteria assume the migrations work. **Accepted:** a migration smoke test applies the real migrations to a throwaway PostgreSQL service in CI, as part of this phase. Section 4 defines it.
 
 ---
 
@@ -180,6 +180,8 @@ Verified by: a schema-only migration, and a test that saves a slot and a booking
 
 The filters read the context through a property on the DbContext instance, so EF re-evaluates them per query rather than baking a value into the model.
 
+The mode is set in B1: club-scoped for the request paths that serve a club admin, cross-tenant for player paths and for the background jobs. Player paths are cross-tenant on purpose: a player's bookings span clubs, and a club-only filter would hide their own bookings at every club but one.
+
 Why here: the moment the columns exist, an unfiltered query would return every club's rows. This closes that window before any service starts setting clubs.
 
 Verified by: a test that seeds two clubs and asserts a club-scoped read returns only its own rows, for each filtered type.
@@ -187,6 +189,8 @@ Verified by: a test that seeds two clubs and asserts a club-scoped read returns 
 ### B5. Scoped settings lookup, and every caller of it
 
 **Change:** `IUnitOfWork.cs:10` to `GetPitchSettingsAsync(Guid clubId)` and add `GetPitchAsync(Guid clubId)`; `UnitOfWork.cs:33-34` to look up by club and throw a named exception when the row is missing. **Change every caller** from the table in 1.6, in this order: `SettingsService`, `SlotService`, `BookingService`, `Jobs.cs`, then the seeders and the test host.
+
+Player limits come from the settings row, so they are per club by decision: the booking window, the active-hold limit and the upcoming-bookings limit all apply to the club whose row they live in. B7 makes the counting queries take the same club, so a limit and the count that enforces it can never disagree.
 
 Why after the filters: the settings row is the first thing every service reads, and it is also the first place the old singleton assumption would survive silently if the signature were left alone. Deleting the parameterless overload is deliberate: a leftover call is a compile error, not a runtime bug.
 
@@ -232,7 +236,7 @@ Verified by: seed test (section 4).
 
 **Add:** the two migrations in section 3 that point the existing rows at the launch club and then make the columns required. **Change:** nothing else.
 
-Why last: it is the only step that cannot be undone by editing code, and it must run against a schema and a seeder that are already correct.
+Why last: it is the only step that cannot be undone by editing code, and it must run against a schema and a seeder that are already correct. M2 and M3 are what the CI migration smoke test (section 4.1) exercises, so a mistake in either fails a pull request rather than a deploy.
 
 Verified by: staging run, then production.
 
@@ -311,7 +315,7 @@ The hardcoded `"Marmah 90"` name default (`PitchSettings.cs:6`) and the compiled
 | `Unit/ApiShapeTests.cs` | `GET /pitch`, `GET /slots?date=`, `GET /slots/days`, `GET /bookings/mine`, `GET /admin/settings` and `GET /admin/schedule` return byte-identical JSON to fixtures captured from `dcebede` before the change, with the clock fixed. This is the test that makes "the API did not move" a fact rather than a hope |
 | `Unit/PlayerLimitsPerClubTests.cs` | A hold in club A does not count against the hold limit in club B, and the limit and the count agree |
 | `Unit/AdminUserScopeTests.cs` | The admin user list contains a player who booked at that club and not a player who only booked at another club; blocking follows the same rule |
-| `Migrations/MigrationSmokeTests.cs` | The real migrations apply cleanly to a throwaway PostgreSQL database: the schema ends with `Clubs`, `Pitches`, `NOT NULL` on the six tenant columns, the unique `(PitchId, StartsAt)` index present, `IX_Slots_StartsAt` absent, and one club row after the seed. Runs in CI only, skipped when no PostgreSQL is configured |
+| `Migrations/MigrationSmokeTests.cs` | The real migrations apply cleanly to a throwaway PostgreSQL database: the schema ends with `Clubs`, `Pitches`, `NOT NULL` on the six tenant columns, the unique `(PitchId, StartsAt)` index present, `IX_Slots_StartsAt` absent, and one club row after the seed. Runs in CI on every pull request that touches `Marmah90.Data` or the migrations, against a PostgreSQL service container. It is not skipped: an unconfigured database is a failing test, not a passing one. |
 
 ### 4.2 Changed tests
 
@@ -373,7 +377,7 @@ Normalise each with `jq -S .` and keep them. They are the fixtures for `ApiShape
 
 **9. Restart.** Restart the backend and confirm the seeder does not create a second club, a second pitch or a second settings row.
 
-Only after all nine does the production deploy get scheduled, and production repeats steps 1 to 3 and 8 with the same expected results.
+Only after all nine does the production deploy get scheduled. Two conditions come before it, both decided: the player app must have been accepted in phase A, because a rejection would leave the backend migrated while the store build is blocked, and the single Play closed-testing tester is told to expect a restart so an app opened mid-deploy is not mistaken for a bug. Production then repeats steps 1 to 3 and 8 with the same expected results.
 
 ---
 
@@ -405,6 +409,8 @@ Two different rollbacks, and they are not interchangeable.
 | Unique index on `(PitchId, StartsAt)` present, global `IX_Slots_StartsAt` gone | M3; staging step 2 lists indexes |
 | Staging and production both run the migrated backend; closed-testing build and installed admin app walked through their main flows | Staging steps 1 to 9, then the same core steps on production |
 | A database snapshot immediately before the production deploy | Section 6, step 2 of the rollback |
+| The migration set is exercised in CI, not only on staging | `MigrationSmokeTests` (4.1) applies the real migrations to a PostgreSQL service on every pull request that touches the data layer |
+| The production deploy happens only after phase A acceptance, with the tester warned | Section 5 closing paragraph and the rollback plan in section 6 |
 
 **Must not break, and how it is protected:**
 
@@ -431,10 +437,16 @@ Two different rollbacks, and they are not interchangeable.
 | The migration smoke test needs a PostgreSQL service in CI | CI time and cost | Run it on pull requests that touch `Marmah90.Data` or migrations only |
 | Production deploy ordering with the closed-testing build | A tester opens the app mid-deploy | Deploy outside the tester's stated window, and the legacy endpoints are unchanged so a mid-deploy open still works |
 
-### Open items for Emad
+### Items that were open, now answered
 
-1. **Player limits become per club** (1.9, item 4). A player could then hold one slot at each club instead of one in total. Confirm that is what he wants, or say the limits stay global per player and are enforced across clubs, which needs the counting queries to ignore the club.
-2. **Live slot topics stay global until phase C** (1.9, item 1). This is a correction to the master design, which implies everything is club-scoped in B. Confirm the deferral, and the master design gets the phase C line.
-3. **`PitchSettings.Name` versus `Clubs.Name`.** After this phase there are two names for the same venue: the settings row still has `Name` and `NameAr`, and the club has its own. `/pitch` reads the settings row, and the player app shows it. Proposal: keep the settings name for the player-facing venue label in this phase, and have the club name become the marketplace label in phase C, where the client reads the club object. Confirm, or say the settings name is dropped now and `/pitch` reads the club.
-4. **The migration smoke test in CI** (1.9, item 7). It needs a PostgreSQL service in the workflow. Approve the extra CI time, or accept staging-only migration verification.
-5. **Production deploy timing.** The master design requires the phase A acceptance before this deploy. Confirm the deploy is scheduled only after that acceptance lands, and that the one closed-testing tester is told to expect a restart.
+All five are decided. Each is recorded in the master design and carried into the work item it changes.
+
+| Item | Decision | Carried into |
+| --- | --- | --- |
+| Player limits become per club (1.9, item 4) | Yes, per club: the limits are fields of the club's settings row, and a player may hold one slot at each club | B5, B7 |
+| Live slot topics stay global until phase C (1.9, item 1) | Yes, deferred to phase C, when both apps ship together | B4 (mode only), section 4.2 topic tests, master design 5.6 |
+| `PitchSettings.Name` versus `Clubs.Name` | The settings name stays the player-facing label through phase B and is dropped in phase C, when the club name becomes the marketplace label | B10, master design 4.5 |
+| The migration smoke test in CI (1.9, item 7) | In, as part of this phase, against a PostgreSQL service container | 4.1, 7 |
+| Production deploy timing | Only after phase A acceptance, and the closed-testing tester is told to expect a restart | 5, 6, 7 |
+
+No open item from this audit is left standing.
