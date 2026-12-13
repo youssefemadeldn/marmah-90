@@ -163,7 +163,7 @@ Rejected alternative: leave slots directly on the club and add pitches when a cl
 | `Slots` | `PitchId` | not null | `Pitches(Id)` restrict | Which pitch the slot belongs to. |
 | `Bookings` | `ClubId` | not null | `Clubs(Id)` restrict, plus composite FK to `Slots(Id, ClubId)` | Denormalised from the slot so admin lists, revenue and isolation do not need a join. The composite FK makes a booking whose club disagrees with its slot impossible at the database level. |
 | `PitchSettings` | `ClubId` | not null, unique | `Clubs(Id)` cascade | One settings row per club. |
-| `Announcements` | `ClubId` | not null | `Clubs(Id)` cascade | Audience is club-scoped, always. |
+| `Announcements` | `ClubId` | not null | `Clubs(Id)` cascade | Audience means the players with a booking at this club, always. |
 | `VenueBookingRecord` | `ClubId` | not null | `Clubs(Id)` restrict | Keeps its existing no-FK property to bookings and users, which is what lets it outlive a deleted account. Club rows are never deleted, so this FK does not undermine that. |
 | `AspNetUsers` | `ClubId` | null | `Clubs(Id)` restrict | Set for `CLUB_ADMIN`, null for `PLAYER` and `SUPER_ADMIN`. |
 | `UserNotifications` | none | | | The inbox is per user, and the user reads only their own. No tenant column is needed and adding one would duplicate `Announcements.ClubId`. |
@@ -202,6 +202,10 @@ Rejected alternative: a separate `ClubAdminMembership` table. It would allow one
 `PitchSettings` keeps its table and gains `ClubId` with a unique index. Its fields stay as they are: open and close time, slot length, default price, hold minutes, timezone, contact phone, reminder window, player cancel window, booking window, per-player limits.
 
 `IUnitOfWork.GetPitchSettingsAsync()` is replaced by a club-scoped lookup. The singleton accessor must not survive the change: leaving it in place is how a per-club settings table quietly behaves like a global one.
+
+**Player limits are per club, by decision.** The booking window, the active-hold limit and the upcoming-bookings limit are fields of the settings row, so making settings per club makes the limits per club: a player may hold one slot at each club rather than one in total. The counting queries carry the same club as the limit they enforce, so the limit and the count can never disagree. Rejected alternative: keeping the limits global per player, which would mean they live outside the settings row and are enforced across clubs, and would then surprise a club admin whose own settings screen shows the numbers.
+
+**Venue naming through the transition.** `PitchSettings.Name` and `NameAr` stay the player-facing venue label through phase B, because `/pitch` returns them and the installed player build displays them; changing them in B would be a client-visible change. `Clubs.Name` becomes the marketplace label in phase C, when the player app reads the club object, and the settings name is dropped in that same phase so one venue has one name.
 
 Rejected alternative: folding these fields into `Clubs`. It would mix a platform-owned profile (name, logo, status, commission) with operational configuration a club admin edits daily, and every settings save would touch the tenant row.
 
@@ -243,11 +247,15 @@ Every `[Authorize(Policy = Policies.Admin)]` in `backend/Marmah90.WebAPI/Control
 
 Implementation, all three layers together:
 
-1. **A scoped `IClubContext`** resolved per request from the authenticated principal: `ClubId` (nullable), `IsSuperAdmin`, `IsCrossTenant`. Services take it by constructor injection, exactly as they take `IClock` today.
+1. **A scoped `IClubContext`** carrying `ClubId` and `IsCrossTenant`. Services take it by constructor injection, exactly as they take `IClock` today. `IClubContext` and `ClubContext` live in `Marmah90.Data/Tenancy/`, not in Services or WebAPI, because `ArchitectureLayeringTests` forbids Data depending on Repository, Services or WebAPI and the DbContext needs the context to build its filters.
 2. **EF Core global query filters** in `Marmah90DbContext` on every tenant-scoped entity, keyed on the club context. A query written without a club predicate still cannot return another club's rows.
 3. **Explicit club predicates and ownership checks on writes.** A global filter protects reads; it does not stop an update whose id belongs to another club from being attempted. Every update, delete and state change loads the row through the club-scoped filter, so a foreign id resolves to nothing and returns 404, not 403, so the endpoint does not confirm that another club's row exists.
 
-The filter is disabled only for `IsCrossTenant`, which is set only for a request whose principal is `SUPER_ADMIN`. That bypass is one boolean, set in one place, and covered by tests that assert a `CLUB_ADMIN` request can never set it.
+The filter is disabled only for `IsCrossTenant`. That flag is one boolean, set in one place, and covered by tests that assert a `CLUB_ADMIN` request can never set it.
+
+**Who runs cross-tenant, and why one filter is not enough.** A filter keyed on club alone would be wrong. A `CLUB_ADMIN` request must never see another club's rows, but a player's bookings span clubs: the same player books at Kafr El Regalt and at the next club that onboards. A filter that hid everything outside one club would hide a player's own bookings at their other clubs the moment a second club exists.
+
+So the context has two fields and the filter reads both: `IsCrossTenant || e.ClubId == ClubId`. Club admin requests run club-scoped, and their queries carry an explicit club predicate on top of the filter, so the intent is visible in the query itself and not only in the context. Player requests and background jobs run cross-tenant: players are platform users with no club, and jobs must process every club's rows. `Booking` is the one entity where both modes matter, which is exactly why the filter takes the mode into account instead of the club alone.
 
 Rejected alternatives:
 
@@ -273,6 +281,12 @@ Player endpoints keep plain `[Authorize]` rather than a `PLAYER` role gate. Reas
 ```
 
 The admin app renders the club name and logo from this payload and refreshes it through `GET /admin/club` when the app resumes. The player app uses the club objects it gets from the club list, not from login.
+
+### 5.6 Live updates during the transition
+
+Slot changes reach clients two ways: a SignalR poke to the group named `slots-{date}` and a data-only FCM topic of the same name, both built in `SlotEvents.TopicFor`. Both shipped apps join and subscribe by date.
+
+That name stays global by date for the whole of phase B and becomes club-scoped, `slots-{clubId}-{date}`, in phase C. The reason is not laziness: the installed clients join by date, so scoping the group in phase B would silently stop live updates for the build already on phones. With one club there is nothing to leak, so the deferral costs nothing. In phase C both apps ship together and the topic moves with them.
 
 ---
 
@@ -516,6 +530,8 @@ There is no real data to preserve (section 1.1), so this is add the columns, see
 - The unique index on `(PitchId, StartsAt)` exists and the old global `IX_Slots_StartsAt` is gone.
 - Staging and production both run the migrated backend, and the closed-testing player build plus the installed admin app have been walked through their main flows against staging.
 - A database snapshot is taken immediately before the production deploy. That is the whole rollback plan, and it is enough because the data is test data.
+- The migration set is exercised in CI: a migration smoke test applies the real migrations to a throwaway PostgreSQL service on every pull request that touches the data layer, because the test host uses `EnsureCreated()` and would otherwise never run them.
+- The production deploy happens only after phase A acceptance, and the single Play closed-testing tester is told to expect a restart.
 
 ### Phase C: multi-tenant API, role rename, both clients, admin app submission
 
@@ -525,6 +541,8 @@ There is no real data to preserve (section 1.1), so this is add the columns, see
 - `club_id` in the token, the `ClubAdmin` and `SuperAdmin` policies, the isolation layer on by default, and the tests that prove a `CLUB_ADMIN` token cannot read or write another club's rows.
 - The `/super-admin` API and the `POST /club-requests` intake.
 - Player app 2.2 with the multi-club marketplace.
+- Live slot updates become club-scoped, `slots-{clubId}-{date}`, in the SignalR group and the FCM topic together, in the same release as both apps, since the shipped clients join by date (section 5.6).
+- `PitchSettings.Name` and `NameAr` are dropped and the club name becomes the single venue label, now that the player app reads the club object.
 - Admin app 1.1 with Register Your Club and header co-branding, submitted to the public App Store.
 
 **Must not break:** the 2.1 player build still in the field, which relies on the legacy endpoints and does not read the role at all; and the existing admin app installs, which do read `role == 'Admin'` and therefore must be updated to 1.1 before or with the backend change, not after.
@@ -669,7 +687,23 @@ Every question raised in the previous revision is answered. Each answer is appli
 | A second club for App Store review | Yes, a real club: `ACTIVE`, visible in the marketplace, zero published slots, described in the review notes as a newly onboarded partner not yet selling. Never a club named Demo Club | 11 |
 | Who reviews club requests | Emad, with a stated two business day response shown on the form | 6.1, 11 |
 
-### 13.1 Still open
+### 13.1 Decisions from the phase B audit
+
+Seven corrections the phase B audit raised, and the five questions it left open. All accepted, and all applied in the sections named.
+
+| Item | Decision | Applied in |
+| --- | --- | --- |
+| The club context | Carries `ClubId` and `IsCrossTenant`. Club admin requests run club-scoped with an explicit club predicate on top; player requests and background jobs run cross-tenant, so a player keeps seeing their own bookings at every club | 5.3 |
+| Where the context lives | `IClubContext` and `ClubContext` in `Marmah90.Data/Tenancy/`, because the architecture tests forbid Data depending on Repository, Services or WebAPI and the DbContext needs it for the filters | 5.3 |
+| Live slot updates | SignalR group and FCM topic stay global by date for all of phase B and become club-scoped in phase C, when both apps ship together | 5.6, 9 |
+| Player limits | Per club, because they are fields of the club's settings row. A player may hold one slot at each club | 4.5 |
+| Venue naming | `PitchSettings.Name` stays the player-facing label through phase B; the club name becomes the marketplace label in phase C and the settings name is dropped there | 4.5, 9 |
+| Migration verification | A migration smoke test against a throwaway PostgreSQL service in CI, as part of phase B, not a staging-only step | 9 |
+| Production deploy gate | Only after phase A acceptance, with the closed-testing tester told to expect a restart | 9 |
+| Announcement audience | Players with a booking at this club | 4.3, 6.3 |
+| `/admin/users` | Filters by a join through bookings, not by a column, because the table has no club dimension today | 6.3 |
+
+### 13.2 Still open
 
 Two things remain genuinely undecided, and neither blocks A to D:
 
@@ -709,6 +743,14 @@ Every design choice above, with the alternative that was rejected and why. One l
 | Commission rate snapshotted on the booking at creation | Read the club's current rate at report time | Otherwise historical revenue moves every time a rate changes |
 | No platform-wide announcements | A super-admin broadcast | Club-scoped keeps the sender and the audience accountable to each other |
 | A second real club for review, never a placeholder | A club named Demo Club | A reviewer can tell a placeholder from a partner, and that judgement is what the submission rests on |
+| Club context carries `ClubId` and `IsCrossTenant` | One filter keyed on club alone | A player's bookings span clubs; a club-only filter would hide their own bookings at other clubs |
+| Admin queries carry an explicit club predicate on top of the filter | Rely on the global filter alone | The intent is visible in the query, and a filter is easier to lose in review than a predicate |
+| `IClubContext` lives in the Data assembly | Put it in Services and pass it down | The DbContext builds the filters and the architecture tests forbid Data depending upwards |
+| Live topics stay global by date until phase C | Scope them in phase B | The shipped clients join by date; scoping in B is a client-visible break for no gain with one club |
+| Player limits are per club | Keep them global per player | They are fields of the settings row the club admin edits; a global limit would contradict the screen |
+| `PitchSettings.Name` survives phase B, dropped in phase C | Drop it in B | `/pitch` returns it and the installed player build displays it |
+| Migration smoke test in CI from phase B | Staging-only verification | The test host uses `EnsureCreated()`, so nothing else exercises the migrations |
+| Production deploy only after phase A acceptance, tester warned | Deploy on the code being ready | A rejection would leave the backend migrated while the store build is blocked |
 
 ---
 
