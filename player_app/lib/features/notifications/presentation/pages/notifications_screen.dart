@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,8 +89,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsetsDirectional.all(AppSpacing.s16),
                     children: [
-                      const _Diagnostics(),
-                      SizedBox(height: AppSpacing.v16),
+                      // Push is not configured on iOS in this build, so the card
+                      // would only offer a send-test button that fails and an
+                      // "unavailable" reading. Android keeps it: push works there.
+                      if (!Platform.isIOS) ...[
+                        const _Diagnostics(),
+                        SizedBox(height: AppSpacing.v16),
+                      ],
                       if (s != null) ...[
                         Text(l10n.notificationsSettings, style: AppTextStyles.labelLarge),
                         SwitchListTile(
