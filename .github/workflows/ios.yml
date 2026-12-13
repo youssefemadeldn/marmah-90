@@ -15,7 +15,8 @@ name: Build iOS
 #   APPSTORE_PROFILE_PLAYER_B64  our App Store profile for com.marmah90.player, base64
 #   APPSTORE_PROFILE_ADMIN_B64   our App Store profile for com.marmah90.admin, base64
 #
-# Uploading to TestFlight is deliberately not part of this workflow.
+# A signed run also uploads each app's build to App Store Connect for TestFlight,
+# with the same App Store Connect API key. Nothing here submits for review.
 
 on:
   workflow_dispatch:
@@ -53,12 +54,22 @@ jobs:
             profile_name: Marmah 90 Player App Store
             profile_uuid: 7c9a9e60-dd9d-4979-8c3e-4ce8157a7692
             profile_secret: APPSTORE_PROFILE_PLAYER_B64
+            # The App Store record for this app is a rejected 1.0.0, and a build
+            # only attaches to the record whose version it carries, so the iOS
+            # version is pinned here rather than in the shared pubspec. Android
+            # keeps building whatever the pubspec says. The same two values go to
+            # xcodebuild as build settings too, so the archived Info.plist does not
+            # rest on the generated xcconfig alone.
+            ios_build_args: '--build-name=1.0.0 --build-number=13'
+            ios_build_settings: 'FLUTTER_BUILD_NAME=1.0.0 FLUTTER_BUILD_NUMBER=13'
           - app: admin_app
             artifact: marmah90-admin-ios
             bundle_id: com.marmah90.admin
             profile_name: Marmah 90 Admin App Store
             profile_uuid: 8de677e0-d55e-49d0-a58c-a93d55f0fc4a
             profile_secret: APPSTORE_PROFILE_ADMIN_B64
+            ios_build_args: ''
+            ios_build_settings: ''
     defaults:
       run:
         working-directory: ${{ matrix.app }}
@@ -159,7 +170,7 @@ jobs:
         if: ${{ !inputs.sign }}
         run: |
           set -euo pipefail
-          flutter build ipa --release --no-codesign \
+          flutter build ipa --release --no-codesign ${{ matrix.ios_build_args }} \
             --dart-define=ENVIRONMENT=${{ inputs.environment }} \
             --dart-define=GIT_SHA=${{ github.sha }}
 
@@ -170,7 +181,7 @@ jobs:
           PROFILE_NAME: ${{ matrix.profile_name }}
         run: |
           set -euo pipefail
-          flutter build ios --release --no-codesign \
+          flutter build ios --release --no-codesign ${{ matrix.ios_build_args }} \
             --dart-define=ENVIRONMENT=${{ inputs.environment }} \
             --dart-define=GIT_SHA=${{ github.sha }}
           xcodebuild -workspace ios/Runner.xcworkspace \
@@ -179,6 +190,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            ${{ matrix.ios_build_settings }} \
             archive
 
       - name: Export the signed ipa
@@ -230,3 +242,51 @@ jobs:
             ${{ runner.temp }}/export/*.ipa
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Upload the build to App Store Connect
+        if: inputs.sign && matrix.app == 'player_app'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PROFILE_NAME: ${{ matrix.profile_name }}
+          BUNDLE_ID: ${{ matrix.bundle_id }}
+        run: |
+          set -euo pipefail
+          # Uploads the archive the export step just signed. destination upload
+          # hands the build to App Store Connect and writes no ipa, so the
+          # exported ipa stays the only copy on disk.
+          mkdir -p "$RUNNER_TEMP/upload"
+          cat > "$RUNNER_TEMP/UploadOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${APPLE_TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/UploadOptions.plist" \
+            -exportPath "$RUNNER_TEMP/upload" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$APPSTORE_KEY_PATH" \
+            -authenticationKeyID "$APPSTORE_KEY_ID" \
+            -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID"
