@@ -14,11 +14,12 @@ public class BookingWithSpecs : BaseSpecification<Booking>
         AddInclude(x => x.Slot);
     }
 
-    // Admin or system: one booking by id.
-    public BookingWithSpecs(Guid id) : base(x => x.Id == id)
-    {
-        AddInclude(x => x.Slot);
-    }
+    // Admin: one booking by id, inside the request club. A booking of another club resolves to
+    // nothing, which the caller turns into a 404 rather than a 403: the endpoint does not confirm
+    // that another club's row exists. A factory rather than a constructor, because the player form
+    // above already takes two ids.
+    public static BookingWithSpecs ForClub(Guid id, Guid clubId)
+        => new(x => x.Id == id && x.ClubId == clubId);
 
     // Player: own bookings, upcoming or past, paged.
     public BookingWithSpecs(Guid ownerUserId, bool upcoming, DateTime nowUtc, PaginationSpecification paging)
@@ -29,9 +30,11 @@ public class BookingWithSpecs : BaseSpecification<Booking>
         ApplyPaging(paging.Skip, paging.PageSize);
     }
 
-    // Admin: filtered, searchable list.
-    public BookingWithSpecs(DateOnly? businessDate, string? status, string? search, DateTime nowUtc, PaginationSpecification paging)
-        : base(BuildAdminPredicate(businessDate, status, search, nowUtc))
+    // Admin: filtered, searchable list, for one club. The club predicate is explicit as well as
+    // filtered by the context, so the intent is visible in the query and not only in the context.
+    public BookingWithSpecs(DateOnly? businessDate, string? status, string? search, DateTime nowUtc,
+        PaginationSpecification paging, Guid clubId)
+        : base(BuildAdminPredicate(businessDate, status, search, nowUtc, clubId))
     {
         AddInclude(x => x.Slot);
         ApplyOrderByDescending(x => x.Slot.StartsAt);
@@ -66,12 +69,15 @@ public class BookingWithSpecs : BaseSpecification<Booking>
     // SetNull, so a booking left behind would keep the player's name and phone.
     public static BookingWithSpecs AllOfUser(Guid userId) => new(x => x.UserId == userId);
 
-    // Player limit checks.
-    public static BookingWithSpecs ActiveHoldsOf(Guid userId, DateTime nowUtc)
-        => new(x => x.UserId == userId && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc);
+    // Player limit checks. The club argument is the same club whose settings carry the limit, so
+    // the limit and the count that enforces it can never disagree.
+    public static BookingWithSpecs ActiveHoldsOf(Guid userId, DateTime nowUtc, Guid clubId)
+        => new(x => x.UserId == userId && x.ClubId == clubId
+                    && x.Status == BookingStatus.Held && x.HoldExpiresAt > nowUtc);
 
-    public static BookingWithSpecs UpcomingConfirmedOf(Guid userId, DateTime nowUtc)
-        => new(x => x.UserId == userId && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt > nowUtc);
+    public static BookingWithSpecs UpcomingConfirmedOf(Guid userId, DateTime nowUtc, Guid clubId)
+        => new(x => x.UserId == userId && x.ClubId == clubId
+                    && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt > nowUtc);
 
     // Any booking on this slot that is Held or Confirmed.
     public static BookingWithSpecs ActiveForSlot(Guid slotId)
@@ -87,12 +93,13 @@ public class BookingWithSpecs : BaseSpecification<Booking>
                         && x.Slot.EndsAt > nowUtc);
 
     private static Expression<Func<Booking, bool>> BuildAdminPredicate(
-        DateOnly? businessDate, string? status, string? search, DateTime nowUtc)
+        DateOnly? businessDate, string? status, string? search, DateTime nowUtc, Guid clubId)
     {
         var trimmed = search?.Trim();
         var statusFilter = status?.Trim().ToLowerInvariant();
         return x =>
-            (businessDate == null || x.Slot.BusinessDate == businessDate)
+            x.ClubId == clubId
+            && (businessDate == null || x.Slot.BusinessDate == businessDate)
             && (string.IsNullOrEmpty(statusFilter)
                 || (statusFilter == "upcoming" && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt > nowUtc)
                 || (statusFilter == "past" && x.Status == BookingStatus.Confirmed && x.Slot.EndsAt <= nowUtc)

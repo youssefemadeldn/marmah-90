@@ -49,7 +49,8 @@ public class BookingService(
 
         // The player has no club of their own: the slot decides which club's settings, and
         // therefore which club's limits, this hold is judged against.
-        var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(slot));
+        var clubId = TenantClub.Of(slot);
+        var settings = await unitOfWork.GetPitchSettingsAsync(clubId);
         var bookings = unitOfWork.Repository<Booking, Guid>();
 
         // Limits apply to players only, each one switchable off by the admin (null = off).
@@ -61,13 +62,13 @@ public class BookingService(
         }
 
         if (settings.MaxActiveHoldsPerPlayer is { } maxHolds
-            && await bookings.CountWithSpecAsync(BookingWithSpecs.ActiveHoldsOf(userId, now)) >= maxHolds)
+            && await bookings.CountWithSpecAsync(BookingWithSpecs.ActiveHoldsOf(userId, now, clubId)) >= maxHolds)
             return Fail<BookingDetailsDto>(ErrorCodes.ActiveHoldExists, 409);
 
         if (settings.MaxUpcomingBookingsPerPlayer is { } maxUpcoming)
         {
-            var upcoming = await bookings.CountWithSpecAsync(BookingWithSpecs.UpcomingConfirmedOf(userId, now))
-                           + await bookings.CountWithSpecAsync(BookingWithSpecs.ActiveHoldsOf(userId, now));
+            var upcoming = await bookings.CountWithSpecAsync(BookingWithSpecs.UpcomingConfirmedOf(userId, now, clubId))
+                           + await bookings.CountWithSpecAsync(BookingWithSpecs.ActiveHoldsOf(userId, now, clubId));
             if (upcoming >= maxUpcoming)
                 return Fail<BookingDetailsDto>(ErrorCodes.BookingLimitReached, 409);
         }
@@ -79,6 +80,7 @@ public class BookingService(
             Id = Guid.NewGuid(),
             SlotId = slot.Id,
             Slot = slot,
+            ClubId = clubId,
             UserId = userId,
             CustomerName = user.FullName,
             CustomerPhone = user.PhoneNumber ?? string.Empty,
@@ -224,7 +226,7 @@ public class BookingService(
         var now = clock.UtcNow;
         var repo = unitOfWork.Repository<Booking, Guid>();
 
-        var spec = new BookingWithSpecs(date, status, search, now, paging);
+        var spec = new BookingWithSpecs(date, status, search, now, paging, clubContext.ClubId);
         var items = await repo.ListAllWithSpecAsync(spec);
         var total = await repo.CountWithSpecAsync(spec);
 
@@ -240,7 +242,8 @@ public class BookingService(
 
     public async Task<ServiceResult<AdminBookingDetailsDto>> GetAdminAsync(Guid bookingId)
     {
-        var booking = await unitOfWork.Repository<Booking, Guid>().GetByIdWithSpecAsync(new BookingWithSpecs(bookingId));
+        var booking = await unitOfWork.Repository<Booking, Guid>()
+            .GetByIdWithSpecAsync(BookingWithSpecs.ForClub(bookingId, clubContext.ClubId));
         return booking is null
             ? Fail<AdminBookingDetailsDto>(ErrorCodes.NotFound, 404)
             : ServiceResult<AdminBookingDetailsDto>.Ok(BookingMapper.ToAdminDetails(booking, clock.UtcNow));
@@ -266,6 +269,7 @@ public class BookingService(
             Id = Guid.NewGuid(),
             SlotId = slot.Id,
             Slot = slot,
+            ClubId = TenantClub.Of(slot),
             CustomerName = dto.CustomerName.Trim(),
             CustomerPhone = PhoneNormalizer.Normalize(dto.CustomerPhone),
             Status = BookingStatus.Confirmed,
@@ -295,7 +299,8 @@ public class BookingService(
         logger.LogInformation("Admin {AdminId} cancelling {Entity} {Id}", adminUserId, nameof(Booking), bookingId);
 
         var now = clock.UtcNow;
-        var booking = await unitOfWork.Repository<Booking, Guid>().GetByIdWithSpecAsync(new BookingWithSpecs(bookingId));
+        var booking = await unitOfWork.Repository<Booking, Guid>()
+            .GetByIdWithSpecAsync(BookingWithSpecs.ForClub(bookingId, clubContext.ClubId));
         if (booking is null)
             return Fail<AdminBookingDetailsDto>(ErrorCodes.NotFound, 404);
 
