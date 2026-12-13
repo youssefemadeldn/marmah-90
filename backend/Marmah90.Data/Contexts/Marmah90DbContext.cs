@@ -7,6 +7,8 @@ namespace Marmah90.Data.Contexts;
 public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options)
     : IdentityUserContext<AppUser, Guid>(options)
 {
+    public DbSet<Club> Clubs => Set<Club>();
+    public DbSet<Pitch> Pitches => Set<Pitch>();
     public DbSet<PitchSettings> PitchSettings => Set<PitchSettings>();
     public DbSet<Slot> Slots => Set<Slot>();
     public DbSet<Booking> Bookings => Set<Booking>();

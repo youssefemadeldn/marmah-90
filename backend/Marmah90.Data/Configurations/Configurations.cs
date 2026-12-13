@@ -16,6 +16,41 @@ public class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
     }
 }
 
+public class ClubConfiguration : IEntityTypeConfiguration<Club>
+{
+    public void Configure(EntityTypeBuilder<Club> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.NameAr).HasMaxLength(100);
+        builder.Property(x => x.LogoUrl).HasMaxLength(500);
+        builder.Property(x => x.Description).HasMaxLength(1000);
+        builder.Property(x => x.AddressLine).HasMaxLength(200);
+        builder.Property(x => x.City).HasMaxLength(100);
+        builder.Property(x => x.ContactPhone).HasMaxLength(20);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
+        builder.Property(x => x.CommissionRate).HasPrecision(5, 4);
+        builder.Property(x => x.SettingsJson).HasColumnType("jsonb");
+
+        // The marketplace list and the approval queue.
+        builder.HasIndex(x => x.Status);
+    }
+}
+
+public class PitchConfiguration : IEntityTypeConfiguration<Pitch>
+{
+    public void Configure(EntityTypeBuilder<Pitch> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.NameAr).HasMaxLength(100);
+
+        builder.HasOne(x => x.Club).WithMany()
+            .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.ClubId);
+    }
+}
+
 public class PitchSettingsConfiguration : IEntityTypeConfiguration<PitchSettings>
 {
     public void Configure(EntityTypeBuilder<PitchSettings> builder)
