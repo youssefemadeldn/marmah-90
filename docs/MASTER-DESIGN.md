@@ -162,6 +162,12 @@ Role and club must agree, enforced by a check constraint on `AspNetUsers`:
 OR ("Role" IN ('PLAYER','SUPER_ADMIN') AND "ClubId" IS NULL)
 ```
 
+**This constraint is phase C work, not phase B.** At the end of phase B the role values are still `Admin` and `Player`, and the admin rows carry a `ClubId`. Those rows violate the rule above, because the rule names role values that do not exist yet. Adding it in phase B would fail on the first admin row.
+
+So: phase B adds the nullable `ClubId` column and backfills it, and nothing else. Phase C adds this constraint in the same migration as the role rename, after the values are renamed, so the rule is evaluated against `CLUB_ADMIN` and `PLAYER` from its first moment.
+
+Rejected alternative: a transitional phase B constraint that also accepts `Admin` with a non-null `ClubId`, replaced in C. It is the same rule written twice, in two migrations, and the interim version has to be reviewed and dropped later for no benefit.
+
 Rejected alternative: a separate `ClubAdminMembership` table. It would allow one admin at several clubs, which is not a requirement today, and it would put the tenant key one join away from every authorization check.
 
 ### 4.3 Index changes
@@ -378,7 +384,7 @@ Phase order is fixed by decision. Build and test work for each phase happens on 
 
 ### Phase B: backend tenancy foundation, production cutover
 
-**Delivers:** `Clubs` table with the Kafr El Regalt row; `club_id` on every operational table with the foreign keys, check constraint and index changes in section 4; `PitchSettings` per club; the internal club context and the scoped settings lookup; every existing query made club-aware internally. The public API shape does not change: the legacy player endpoints behave exactly as before, and the admin app keeps working with its current login and role.
+**Delivers:** `Clubs` table with the Kafr El Regalt row; `club_id` on every operational table with the foreign keys and index changes in section 4; `PitchSettings` per club; the internal club context and the scoped settings lookup; every existing query made club-aware internally. The public API shape does not change: the legacy player endpoints behave exactly as before, and the admin app keeps working with its current login and role.
 
 **Must not break:** the live 2.1 player build in the store, and the admin app installed on club staff phones.
 
@@ -387,6 +393,7 @@ Phase order is fixed by decision. Build and test work for each phase happens on 
 **Exit criteria:**
 
 - Every row in `Slots`, `Bookings`, `PitchSettings`, `Announcements` and `VenueBookingRecord` has a non-null `club_id` pointing at the Kafr El Regalt club, proven by count queries returning zero nulls.
+- `AspNetUsers.ClubId` exists, is nullable, and is populated for every admin row. There is deliberately no role and club check constraint at the end of this phase: the roles are still `Admin` and `Player`, and that constraint is phase C (section 4.2).
 - Staging has run the migration from a production-shaped copy, and the 2.1 player build has been tested against the migrated staging backend end to end: browse, hold, confirm, cancel, notifications.
 - The new unique index `(ClubId, StartsAt)` exists and the old global index is gone.
 - Rollback is rehearsed: a database snapshot taken immediately before the window, and a documented restore.
@@ -396,7 +403,7 @@ Phase order is fixed by decision. Build and test work for each phase happens on 
 
 **Delivers:**
 
-- `PLAYER`, `CLUB_ADMIN`, `SUPER_ADMIN` as the role values in the database, the token, the policies and both apps, in one coordinated change with its own data migration (`Admin` to `CLUB_ADMIN`, `Player` to `PLAYER`).
+- `PLAYER`, `CLUB_ADMIN`, `SUPER_ADMIN` as the role values in the database, the token, the policies and both apps, in one coordinated change with its own data migration (`Admin` to `CLUB_ADMIN`, `Player` to `PLAYER`). That migration renames the values first and then adds the `AspNetUsers` role and club check constraint from section 4.2, in that order and in one migration, so the constraint is never evaluated against an `Admin` row.
 - `club_id` in the token, the `ClubAdmin` and `SuperAdmin` policies, the isolation layer on by default, and the tests that prove a `CLUB_ADMIN` token cannot read or write another club's rows.
 - The `/super-admin` API and the `POST /club-requests` intake.
 - Player app 2.2 with the multi-club marketplace.
@@ -436,7 +443,7 @@ Three migrations, in this order, never one combined migration:
 
 1. **Additive.** Create `Clubs`. Add `ClubId` to `Slots`, `Bookings`, `PitchSettings`, `Announcements`, `VenueBookingRecord`, `AspNetUsers`, all nullable, with foreign keys. Insert the Kafr El Regalt club row with a fixed, migration-owned id so the backfill is deterministic and repeatable.
 2. **Backfill.** `UPDATE` every row to that club id. `PitchSettings` keeps its single existing row, now pointed at the club. Then add the unique `IX_PitchSettings_ClubId`.
-3. **Enforce.** `ALTER COLUMN ... SET NOT NULL` on the operational tables, add the check constraint on `AspNetUsers`, create the new composite indexes, drop the old global `IX_Slots_StartsAt`.
+3. **Enforce.** `ALTER COLUMN ... SET NOT NULL` on the operational tables, create the new composite indexes, drop the old global `IX_Slots_StartsAt`. The `AspNetUsers` role and club check constraint is not part of this step: it belongs to phase C, with the role rename (section 4.2).
 
 Splitting them means each step can be verified and, if needed, stopped, without a half-applied schema. Rejected alternative: one migration that adds and enforces at once, which gives no point at which the data can be inspected before the constraint makes a mistake fatal.
 
