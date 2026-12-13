@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using Marmah90.Data.Contexts;
+using Marmah90.Data.Tenancy;
 using Marmah90.WebAPI.Extensions;
 using Marmah90.WebAPI.Filters;
 using Marmah90.WebAPI.Helpers;
@@ -38,6 +39,29 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 }));
 
 var connectionString = ConnectionStringResolver.Resolve(builder.Configuration);
+
+// Tenancy: the launch club the request pipeline answers for. Phase B has one club and no club
+// claim in the token, so the ids come from configuration. Outside Development a missing or
+// unparsable id is a startup failure, not a warning: a request served with an empty club
+// context reads nothing and writes rows that belong to no club.
+var tenancySection = builder.Configuration.GetSection(TenancyOptions.Section);
+var hasLaunchClub = Guid.TryParse(tenancySection[nameof(TenancyOptions.LaunchClubId)], out var launchClubId)
+                    && launchClubId != Guid.Empty;
+var hasLaunchPitch = Guid.TryParse(tenancySection[nameof(TenancyOptions.LaunchPitchId)], out var launchPitchId)
+                     && launchPitchId != Guid.Empty;
+if (!hasLaunchClub || !hasLaunchPitch)
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException(
+            "Tenancy:LaunchClubId and Tenancy:LaunchPitchId must both be set to the launch club and its pitch. " +
+            "Startup is refused because every request would run without a club.");
+    // Development falls back to the constants the seeder and the migrations use, so a fresh
+    // checkout runs with no configuration step.
+    builder.Configuration[$"{TenancyOptions.Section}:{nameof(TenancyOptions.LaunchClubId)}"] = LaunchTenant.ClubId.ToString();
+    builder.Configuration[$"{TenancyOptions.Section}:{nameof(TenancyOptions.LaunchPitchId)}"] = LaunchTenant.PitchId.ToString();
+}
+builder.Services.Configure<TenancyOptions>(builder.Configuration.GetSection(TenancyOptions.Section));
+
 builder.Services.AddDbContext<Marmah90DbContext>(options => options.UseNpgsql(connectionString));
 
 builder.Services.AddApplicationServices(builder.Configuration);
@@ -86,6 +110,8 @@ else
 // Behind a reverse proxy (Coolify/Traefik): trust X-Forwarded-* so client IPs and the https scheme are right.
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+// Sets the club context before anything queries. No-op for responses, so the API shape is unchanged.
+app.UseMiddleware<TenancyMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseExceptionHandler("/error");

@@ -1,4 +1,5 @@
 using FluentValidation;
+using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Repository.Repositories;
 using Marmah90.Services.Abstractions;
@@ -20,6 +21,10 @@ public static class ServiceRegistration
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services, IConfiguration configuration)
     {
+        // Tenancy: which club the work belongs to. Scoped, so it is resolved before the
+        // DbContext that builds its query filters from it.
+        services.AddScoped<IClubContext, ClubContext>();
+
         // Repository
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IGenericRepository<,>), typeof(GenericRepository<,>));
