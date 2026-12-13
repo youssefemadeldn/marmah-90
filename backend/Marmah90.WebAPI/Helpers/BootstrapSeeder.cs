@@ -39,6 +39,20 @@ public static class BootstrapSeeder
             logger.LogInformation("Seeded the launch club {ClubId}", LaunchTenant.ClubId);
         }
 
+        if (!await context.Pitches.AnyAsync(x => x.Id == LaunchTenant.PitchId))
+        {
+            context.Pitches.Add(new Pitch
+            {
+                Id = LaunchTenant.PitchId,
+                ClubId = LaunchTenant.ClubId,
+                Name = LaunchTenant.PitchName,
+                NameAr = LaunchTenant.PitchNameAr,
+                CreatedAt = DateTime.UtcNow,
+            });
+            await context.SaveChangesAsync();
+            logger.LogInformation("Seeded the launch pitch {PitchId}", LaunchTenant.PitchId);
+        }
+
         if (!await context.PitchSettings.AnyAsync(x => x.ClubId == LaunchTenant.ClubId))
         {
             // The venue name and phone are data now, not defaults compiled into the entity.
@@ -64,6 +78,14 @@ public static class BootstrapSeeder
 
             if (existing is not null)
             {
+                // Every admin belongs to the launch club. Set here as well as at creation, so an
+                // admin row that predates the club gets one on the next start.
+                if (existing.ClubId != LaunchTenant.ClubId)
+                {
+                    existing.ClubId = LaunchTenant.ClubId;
+                    await context.SaveChangesAsync();
+                }
+
                 // One-time initial password: only for an admin that has no password yet. Never overwrites a password.
                 // Set SeedAdmins__N__Password, start once, then remove the variable.
                 if (hasPassword && !await userManager.HasPasswordAsync(existing))
@@ -85,6 +107,7 @@ public static class BootstrapSeeder
                 FullName = admin.FullName,
                 PhoneNumber = PhoneNormalizer.Normalize(admin.Phone ?? string.Empty),
                 Role = UserRole.Admin,
+                ClubId = LaunchTenant.ClubId,
                 PreferredLanguage = AppLanguage.Ar,
             };
 

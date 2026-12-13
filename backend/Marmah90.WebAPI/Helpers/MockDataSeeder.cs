@@ -88,6 +88,7 @@ public static class MockDataSeeder
             {
                 Id = Guid.NewGuid(),
                 SlotId = slot.Id,
+                ClubId = slot.ClubId,
                 UserId = player.Id,
                 CustomerName = player.FullName,
                 CustomerPhone = player.PhoneNumber ?? string.Empty,
