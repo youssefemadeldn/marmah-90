@@ -23,7 +23,11 @@ Three clients sit on one backend:
 
 Scope of this document: the tenancy model, the data model, authentication and authorization, the API surface, the client changes, the four phases with exit criteria, the migration to `club_id`, the App Store path per phase, risks and open questions.
 
-### 1.1 Non-goals
+### 1.1 Pre-launch assumption
+
+Marmah 90 is pre-launch. There are no real users. Every row in staging and in production is fake test data, created for testing. No phase carries an obligation to preserve a customer's data, and the migration work in phase B is sized for a reseed, not for a careful production backfill (section 10). The only real install anywhere is the Play closed-testing build with a single opted-in tester (section 10.4).
+
+### 1.2 Non-goals
 
 These are explicitly out of scope and must not appear in design or code for phases A to D:
 
@@ -52,7 +56,7 @@ These are explicitly out of scope and must not appear in design or code for phas
 | `CLUB_ADMIN` | Exactly one club | Only that club's slots, bookings, users-facing data, settings and announcements | Admin app |
 | `SUPER_ADMIN` | The platform | All clubs, all data, club lifecycle, admin provisioning | API now, portal in phase D |
 
-Today the backend has two roles, `Player` and `Admin` (`backend/Marmah90.Data/Enums/Enums.cs:3`). `Admin` is renamed to `CLUB_ADMIN` and `SUPER_ADMIN` is added. The rename is a coordinated change across the database, the token, the policies and both front ends. It is phase C work with its own migration and rollout order (section 8).
+Today the backend has two roles, `Player` and `Admin` (`backend/Marmah90.Data/Enums/Enums.cs:3`). `Admin` is renamed to `CLUB_ADMIN` and `SUPER_ADMIN` is added. The rename is a coordinated change across the database, the token, the policies and both front ends. It is phase C work with its own migration and rollout order (section 9).
 
 ### 2.3 Flat tenancy, and why it does not block a group owner
 
@@ -91,7 +95,7 @@ The words `club`, `tenant` and `kafr` do not occur anywhere in the repository. N
 - `Slots` has a global unique index on `StartsAt` (`Configurations.cs:38`, migration `20261128182003_InitialCreate.cs:334-338`), so two venues could never share a start time. This single index is the clearest proof that the schema was built for one venue.
 - Every slot and booking query filters by date only. `SlotService.GetSlotsAsync(date)` loads `new SlotWithSpecs(date, date)`; the admin booking list filters on date, status, search text and paging.
 - The venue's identity is compiled in: `PitchSettings.Name` defaults to `"Marmah 90"` (`PitchSettings.cs:6`) and `ContactPhone` to a real number (`PitchSettings.cs:14`). Both are editable from the admin settings screen, whose labels are "Pitch name" and "Pitch name (Arabic)".
-- Existing production data is not attached to anything. It is the only data in the database, under a settings row named Marmah 90. Nothing in it says Kafr El Regalt.
+- Existing production data is not attached to anything. It is the only data in the database, under a settings row named Marmah 90. Nothing in it says Kafr El Regalt. All of it is test data: the platform is pre-launch (section 1.1).
 
 ### 3.3 Authentication and authorization today
 
@@ -130,7 +134,7 @@ New table `Clubs`, new entity `Club` in `backend/Marmah90.Data/Entities/`.
 | `Latitude`, `Longitude` | double precision, null | Nullable: a club can exist before coordinates are entered. |
 | `ContactPhone` | varchar(20), null | Replaces the compiled-in venue phone. |
 | `Status` | varchar(20), not null | `PENDING`, `ACTIVE`, `INACTIVE`. Stored as string, like every other enum in this codebase. |
-| `CommissionRate` | numeric(5,4), null | Nullable by decision. No code reads it in A to D. |
+| `CommissionRate` | numeric(5,4), null | Nullable by decision. No code reads it in A to D and nothing charges it. When commission is adopted, the rate in force is snapshotted onto each booking at creation, so historical revenue cannot move later. |
 | `SettingsJson` | jsonb, null | Extension point for per-club metadata without a migration each time. |
 | `CreatedAt`, `UpdatedAt` | timestamptz, not null | |
 
@@ -138,18 +142,28 @@ Rules:
 
 - Only `ACTIVE` clubs are visible to players and bookable.
 - `PENDING` clubs are created by the Register Your Club flow and by nothing else. They are visible to `SUPER_ADMIN` only.
-- `INACTIVE` clubs keep their data and their existing bookings. What players see is an open question (section 12, Q5).
+- `INACTIVE` clubs are hidden from the marketplace and take no new bookings. Existing bookings stay valid and are never auto-cancelled: the player keeps the booking in their list with a contact-the-club note, and the club admin keeps read access to that club's data.
 - `Status` and `CommissionRate` are platform-owned. A `CLUB_ADMIN` can never change them.
 - No `OrganizationId`. See 2.3.
 
-### 4.2 club_id on the operational tables
+### 4.2 The Pitch entity
+
+New table `Pitches`, new entity `Pitch`: `Id`, `ClubId` (not null, FK to `Clubs`, restrict), `Name`, `NameAr` (null), `IsActive` (default true), `CreatedAt`. One pitch per club is seeded in phase B, so every club starts with exactly one.
+
+Kafr El Regalt has exactly one pitch today. The entity is modelled in phase B anyway because the cost of adding it later is the API and both clients, not the database: every slot endpoint would change shape, both apps would need a pitch dimension added to screens that already ship, and the booking flow would need a second selector retrofitted. Adding the table while the schema is already changing is nearly free. The UI consequence is small and deliberate: no pitch selector appears until a club has more than one active pitch (section 8).
+
+Rejected alternative: leave slots directly on the club and add pitches when a club asks. It saves one table now and costs an API break plus two client releases later.
+
+### 4.3 club_id on the operational tables
 
 | Table | Column | Nullable | Foreign key | Notes |
 | --- | --- | --- | --- | --- |
-| `Slots` | `ClubId` | not null | `Clubs(Id)`, restrict | The tenant key of the schedule. |
+| `Pitches` | `ClubId` | not null | `Clubs(Id)` restrict | The venue's bookable units. |
+| `Slots` | `ClubId` | not null | `Clubs(Id)` restrict | The tenant key of the schedule. |
+| `Slots` | `PitchId` | not null | `Pitches(Id)` restrict | Which pitch the slot belongs to. |
 | `Bookings` | `ClubId` | not null | `Clubs(Id)` restrict, plus composite FK to `Slots(Id, ClubId)` | Denormalised from the slot so admin lists, revenue and isolation do not need a join. The composite FK makes a booking whose club disagrees with its slot impossible at the database level. |
 | `PitchSettings` | `ClubId` | not null, unique | `Clubs(Id)` cascade | One settings row per club. |
-| `Announcements` | `ClubId` | not null | `Clubs(Id)` cascade | Audience becomes club-scoped. |
+| `Announcements` | `ClubId` | not null | `Clubs(Id)` cascade | Audience is club-scoped, always. |
 | `VenueBookingRecord` | `ClubId` | not null | `Clubs(Id)` restrict | Keeps its existing no-FK property to bookings and users, which is what lets it outlive a deleted account. Club rows are never deleted, so this FK does not undermine that. |
 | `AspNetUsers` | `ClubId` | null | `Clubs(Id)` restrict | Set for `CLUB_ADMIN`, null for `PLAYER` and `SUPER_ADMIN`. |
 | `UserNotifications` | none | | | The inbox is per user, and the user reads only their own. No tenant column is needed and adding one would duplicate `Announcements.ClubId`. |
@@ -164,24 +178,26 @@ OR ("Role" IN ('PLAYER','SUPER_ADMIN') AND "ClubId" IS NULL)
 
 **This constraint is phase C work, not phase B.** At the end of phase B the role values are still `Admin` and `Player`, and the admin rows carry a `ClubId`. Those rows violate the rule above, because the rule names role values that do not exist yet. Adding it in phase B would fail on the first admin row.
 
-So: phase B adds the nullable `ClubId` column and backfills it, and nothing else. Phase C adds this constraint in the same migration as the role rename, after the values are renamed, so the rule is evaluated against `CLUB_ADMIN` and `PLAYER` from its first moment.
+So: phase B adds the nullable `ClubId` column and fills it, and nothing else. Phase C adds this constraint in the same migration as the role rename, after the values are renamed, so the rule is evaluated against `CLUB_ADMIN` and `PLAYER` from its first moment.
 
 Rejected alternative: a transitional phase B constraint that also accepts `Admin` with a non-null `ClubId`, replaced in C. It is the same rule written twice, in two migrations, and the interim version has to be reviewed and dropped later for no benefit.
 
-Rejected alternative: a separate `ClubAdminMembership` table. It would allow one admin at several clubs, which is not a requirement today, and it would put the tenant key one join away from every authorization check.
+Rejected alternative: a separate `ClubAdminMembership` table. It would allow one admin at several clubs, which is decided against (section 14), and it would put the tenant key one join away from every authorization check.
 
-### 4.3 Index changes
+### 4.4 Index changes
 
-- Drop the global `IX_Slots_StartsAt` unique index. Create `IX_Slots_ClubId_StartsAt` unique on `(ClubId, StartsAt)`. Without this change a second club can never have a slot at a time the first club uses.
-- Add `IX_Slots_ClubId_BusinessDate` for the schedule and day-availability queries, replacing `IX_Slots_BusinessDate` as the useful index.
+- Drop the global `IX_Slots_StartsAt` unique index. Create `IX_Slots_PitchId_StartsAt` unique on `(PitchId, StartsAt)`. Uniqueness belongs to the pitch, not the club: a club with two pitches needs two slots at 7 PM. Without this change a second club can never have a slot at a time the first club uses.
+- Add `IX_Slots_ClubId_BusinessDate` for club-wide schedule and availability queries.
+- Add `IX_Slots_PitchId_BusinessDate` for the per-pitch day view.
 - Add unique `IX_Slots_Id_ClubId` on `(Id, ClubId)` so `Bookings` can carry the composite foreign key.
-- Add `IX_Bookings_ClubId_Slot_Status` style coverage for the admin booking list: `(ClubId, Status)`, plus keep the existing filtered unique `UX_Bookings_ActivePerSlot` on `SlotId` where status is Held or Confirmed, which remains correct because it is already per slot.
+- Add `IX_Bookings_ClubId_Status` for the admin booking list, and keep the existing filtered unique `UX_Bookings_ActivePerSlot` on `SlotId` where status is Held or Confirmed, which stays correct because it is already per slot.
+- Add `IX_Pitches_ClubId`.
 - Add unique `IX_PitchSettings_ClubId`.
 - Add `IX_Announcements_ClubId_Status_ScheduledFor` alongside the existing status and scheduled indexes.
 - Add `IX_AspNetUsers_ClubId`.
 - Add `IX_Clubs_Status` for the marketplace list and the approval queue.
 
-### 4.4 PitchSettings becomes per club
+### 4.5 PitchSettings becomes per club
 
 `PitchSettings` keeps its table and gains `ClubId` with a unique index. Its fields stay as they are: open and close time, slot length, default price, hold minutes, timezone, contact phone, reminder window, player cancel window, booking window, per-player limits.
 
@@ -189,7 +205,7 @@ Rejected alternative: a separate `ClubAdminMembership` table. It would allow one
 
 Rejected alternative: folding these fields into `Clubs`. It would mix a platform-owned profile (name, logo, status, commission) with operational configuration a club admin edits daily, and every settings save would touch the tenant row.
 
-### 4.5 What does not change
+### 4.6 What does not change
 
 Booking lifecycle, hold and confirm timers, the one-active-booking-per-slot index, the venue history record, account deletion semantics, notification inbox shape, and the push pipeline. The tenancy change adds a dimension; it does not redesign booking.
 
@@ -275,7 +291,13 @@ Base path stays `api/v{version}` with API versioning already in place. Existing 
 
 `POST /club-requests` creates the `Club` row with `Status = PENDING`. Rejected alternative: a separate `ClubRequest` table, which would duplicate every club field and need a state machine to copy it on approval. A pending club is a club that is not visible yet.
 
-Applicant details kept with a pending club: contact name, contact phone, contact email, requested club name, city, optional note. These live on the club row (`ContactName`, `ContactEmail` nullable columns) so the approval queue is one query.
+The form asks for the club name, a phone that rings, a location, and a free-text note. Those land on the club row itself (name, contact phone, address, note), with `ContactName` and `ContactEmail` as nullable columns for whatever the reviewer records, so the approval queue is one query and nothing has to be copied at approval.
+
+The form asks for four things and nothing more: club name, a phone that rings, a location, and a free-text line for anything the applicant wants to say. The response commitment shown on the form and on the confirmation state is two business days. Emad reviews the queue himself (section 14).
+
+Approval criteria are deliberately simple: the club name, a phone that rings, a location, and a line recording who agreed to what. One checkbox for the agreement and one text field for the note, stored on the club row. No document upload in phase C.
+
+Rejected alternative: a document upload step at registration. It adds storage, moderation and a failure path to the one flow that exists to prove the platform is open, before anyone has asked for it.
 
 ### 6.2 Player
 
@@ -301,7 +323,7 @@ All under `/admin`, all `ClubAdmin` policy, all scoped by the token's `club_id`.
 | `GET /admin/schedule`, `GET /admin/slots`, `POST /admin/slots`, `PUT /admin/slots/{id}`, `DELETE /admin/slots/{id}`, `POST /admin/slots/generate`, `PUT /admin/slots/prices` | unchanged shape, club taken from the token | B |
 | `GET /admin/bookings`, `GET /admin/bookings/{id}`, `POST /admin/bookings`, `DELETE /admin/bookings/{id}` | club scoped | B |
 | `GET /admin/settings`, `PUT /admin/settings` | operate on this club's settings row | B |
-| `GET /admin/users`, `PUT /admin/users/{id}/block` | only players with a booking at this club, or all players? See Q8 | B |
+| `GET /admin/users`, `PUT /admin/users/{id}/block` | only players who have booked at this club | B |
 | `GET /admin/announcements`, `POST /admin/announcements`, `POST /admin/announcements/preview`, `DELETE /admin/announcements/{id}` | audience scoped to this club | B |
 | `GET /admin/venue-history` | club scoped | B |
 | `GET /admin/club` | new: own club profile for the header | C |
@@ -330,9 +352,11 @@ Every `SUPER_ADMIN` write is audit logged with actor, club and change, because t
 
 ### 6.5 Legacy player endpoints during the transition
 
-The build in the store today calls `GET /pitch`, `GET /slots?date=` and `GET /slots/days`. Those keep working unchanged after the club migration and after phase C, resolving to a configured `LegacyClubId` (the Kafr El Regalt club) so the live 2.1 build keeps working through the cutover and until it is retired. They are marked deprecated in the OpenAPI description with a sunset date recorded in section 12 (Q7).
+The 2.1 build calls `GET /pitch`, `GET /slots?date=` and `GET /slots/days`. Those keep working unchanged after the club migration and after phase C, resolving to a configured `LegacyClubId` (the Kafr El Regalt club), so the build that is already on Play closed testing keeps working while it is replaced.
 
-Rejected alternative: deleting them at cutover and forcing an app update. The 2.1 build is live in the store and cannot be forced to update; removing the endpoints would break every installed copy on the day of the migration.
+Nothing is published, so this is a technical compatibility note, not a live-user dependency: the only real install of the old build anywhere is the closed-testing build on one opted-in tester's phone. There is no calendar sunset. The endpoints can go once the store build is replaced by 2.2 and that tester is on it.
+
+Rejected alternative: removing them at cutover. It would break the one install that exists and the review build Apple may still be holding, for no gain.
 
 ---
 
@@ -345,7 +369,7 @@ Phase A ships as it is: one venue, date-based slots, hold, confirm, cancel. No t
 Phase C turns it into the marketplace:
 
 - **Clubs tab or home feed**: active clubs from `GET /clubs`, each card showing club logo, name, city and short description, on the Marmah 90 theme. Rejected alternative: a club picker at launch, because a marketplace that starts with a modal is a worse first run than a browsable list.
-- **Club detail**: logo and name at the top, description, address, contact, day strip and slots for that club.
+- **Club detail**: logo and name at the top, description, address, contact, day strip and slots for that club, with a pitch selector only when the club has more than one active pitch.
 - **Booking flow**: slot selection and confirmation unchanged in mechanics, but the confirmation screen names the club and shows its logo, because today the app cannot tell the player which venue they booked.
 - **Booking history**: each booking shows its club name and logo.
 - **Theme**: unchanged. Marmah 90 colours, components and navigation everywhere. The club contributes logo and name only.
@@ -356,7 +380,7 @@ Phase C turns it into the marketplace:
 
 Phase C changes:
 
-- **Login screen**: keep the Marmah 90 brand, the "Admin" subtitle, email and password, and add a visible **Register Your Club** action that opens an in-app form (club name, contact name, phone, email, city, optional note) posting to `POST /club-requests`, with a confirmation state that says the request is under review. This is the App Store Guideline 3.2 requirement, and it must be a working path, not a link to nowhere.
+- **Login screen**: keep the Marmah 90 brand, the "Admin" subtitle, email and password, and add a visible **Register Your Club** action that opens an in-app form (club name, a phone that rings, a location, a note) posting to `POST /club-requests`, with a confirmation state that says the request is under review. This is the App Store Guideline 3.2 requirement, and it must be a working path, not a link to nowhere.
 - **Header co-branding**: after login, the dashboard header (and the account tab) show the club name and logo from the login payload or `GET /admin/club`. Marmah 90 brand otherwise. If `LogoUrl` is null, show the Marmah 90 mark, not an empty box.
 - **Role gate**: `isAdmin` becomes `role == 'CLUB_ADMIN'` in `auth_response.dart:20` and the login repository check at `auth_repository_impl.dart:21` follows. A `PLAYER` or `SUPER_ADMIN` login to this app is refused with a clear message.
 - **Settings screen**: the venue name and Arabic name fields become club display fields, and the hardcoded fallbacks ("Marmah 90", the phone number) are removed from the backend defaults.
@@ -368,36 +392,130 @@ Phase D. A new application, no existing web code to extend. Minimum surface: log
 
 ---
 
-## 8. Phases
+## 8. UI and screen design
+
+There are no design files for Marmah 90, and there will not be a design team. This section exists so that the UI cannot go wrong quietly: it fixes the rules that never change, names every screen and the phase that touches it, and makes a sign-off step mandatory before any screen is built.
+
+### 8.1 Rules that hold in every phase
+
+- **Marmah 90 brand is fixed.** Colours, typography, spacing, components and navigation are the platform's, in every app, in every phase. No per-club colour palettes, fonts, logos-as-theme or white-label skins.
+- **The only club-specific thing injected is the club name and logo**, from the login payload in the admin app and from the club object in the player app. If a club has no logo, the Marmah 90 mark is shown, never an empty frame.
+- **A club is a venue inside the Marmah 90 marketplace**, not its own branded app. Inside a club's screens, the club's name and logo sit at the top so the user knows where they are, and everything around them is Marmah 90.
+- **Both languages, always.** Every screen works in Arabic and English, RTL and LTR. The existing apps already do this and new screens must not be the exception.
+- **No internals on screen.** No club id, no internal status enum, no raw URL, no database-ish identifiers.
+- **Every screen ships its states:** loading, empty, error, and where relevant "not allowed for your role". A screen without an empty state is not finished.
+
+### 8.2 Player app screens
+
+| Screen | Today | Phase that changes it |
+| --- | --- | --- |
+| Splash (brand tile, pitch draw-on) | exists | none |
+| Login | exists | none |
+| Register | exists | none |
+| Forgot password | exists | none |
+| Home: date strip, slot cards, hold banner, slot details sheet | exists, one implicit venue | C: becomes club-scoped, with the club's name and logo in the header |
+| **Club list** | does not exist | C: new |
+| **Club detail** | does not exist | C: new. Logo, name, description, address, contact, day strip, slots, and a pitch selector only when the club has more than one active pitch |
+| Hold and confirm | exists | C: the confirmation names the club and shows its logo |
+| My bookings | exists | C: each booking shows the club it belongs to |
+| Booking details | exists | C: same |
+| Notifications | exists | none |
+| Profile | exists | none |
+| Privacy | exists | C: copy updated for the marketplace, no layout change |
+
+### 8.3 Club admin app screens
+
+| Screen | Today | Phase that changes it |
+| --- | --- | --- |
+| Splash | exists | none |
+| Login: logo, "Admin", email, password, Sign in | exists | C: adds **Register Your Club** |
+| **Register Your Club form** | does not exist | C: new. Club name, a phone that rings, a location, a note, the two business day response, submit |
+| **Request submitted confirmation** | does not exist | C: new. States what happens next and when |
+| Main shell (five tabs) | exists | C: club-branded header |
+| Schedule | exists | C: club header, pitch selector when the club has more than one active pitch |
+| Slot editor | exists | C: pitch field, shown only when there is more than one pitch |
+| Generate and prices | exists | none |
+| Bookings list, filters | exists | none |
+| Add booking | exists | C: pitch selection when there is more than one pitch |
+| Cancel booking | exists | none |
+| Users | exists | C: only players who have booked at this club |
+| Settings | exists | C: club display fields, pitch settings per club, the hardcoded venue name and phone removed |
+| Account | exists | C: club card with logo, name and contact |
+| Announcements | exists | C: copy makes the audience explicitly this club's players |
+| Announcement compose | exists | C: same |
+| Login refusal for a non-club-admin role | does not exist | C: new. A player or super admin signing in here gets a clear message, not a silent failure |
+
+Phase B changes no screens in either app.
+
+### 8.4 Super-admin portal (phase D, entirely new)
+
+Login, club list with status and totals, club detail and edit (name, logo URL, status, commission, contact), the pending request queue with approve and reject, club admin provisioning, and cross-club metrics. Marmah 90 design system, not a generic admin template. Every screen in it is new and goes through the gate in 8.5.
+
+### 8.5 The approval gate
+
+**Rule: for any phase that changes a screen, a written screen spec and rendered screenshots of the real app, taken from a branch, are produced and Emad signs off before anything merges. The same screenshots become the App Store assets. No screen is built without a spec he has seen.**
+
+What a spec contains, in one short page:
+
+- Purpose and the entry point that leads to the screen.
+- Every state: loading, empty, error, success, and role-restricted where it applies.
+- The copy in Arabic and English.
+- What on the screen is club-specific and what is Marmah 90, named explicitly.
+- The failure path: what the user sees when the network or the API says no.
+
+What the screenshots must be:
+
+- The real app built from the branch, not a mockup and not a Figma frame.
+- Real data from staging, in both languages.
+- At least one empty state and one error state per new screen.
+- The same shots, at App Store sizes, become the listing assets, so the store never shows a screen that was not approved.
+
+Where the sign-off lives: in the pull request that carries the work, linking the spec and the screenshots. A PR that changes a screen without them is not ready for review.
+
+Phase B is exempt because it changes no screens. That exemption is deliberate: the phase is invisible to users by design, and a screenshot gate on it would be theatre.
+
+### 8.6 One line per phase
+
+- **Phase A:** no screen changes.
+- **Phase B:** no screen changes.
+- **Phase C:** the player marketplace screens, the admin registration flow and club branding, the role surfaces.
+- **Phase D:** the portal, all new.
+---
+
+## 9. Phases
 
 Phase order is fixed by decision. Build and test work for each phase happens on staging while the previous phase is still in front of Apple, so nothing waits idle on a review.
 
-### Phase A: player app, public, single venue
+### Phase A: player app, submitted and held at manual release
 
-**Delivers:** the player app live on the public App Store as a single-venue booking app. No tenancy code. The App Store 2.1 reply is rewritten to describe this build accurately: a booking app for one club's pitches, with no claim of a multi-club marketplace. The current draft reply describes a marketplace, and that is false for the build shipping now; shipping it as written would misdescribe the app to review.
+**Delivers:** the player app submitted to the public App Store and accepted, then held at manual release and **not published**. The App Store 2.1 reply is rewritten to describe this build accurately: a booking app for one club's pitches, with no claim of a multi-club marketplace. The current draft reply describes a marketplace, which is false for the build shipping now; shipping it as written would misdescribe the app to review.
+
+The purpose of this phase is to retire the 2.1 risk and prove the submission pipeline, not to launch. Manual release is already configured in App Store Connect, so acceptance and publication are separate events and only the first one is needed here.
 
 **Must not break:** nothing in production; this is the existing build.
 
-**Deferred:** all tenancy, all roles, both other phases.
+**Deferred:** all tenancy, all roles, both other phases. Publication itself.
 
-**Exit criteria:** Apple accepts the build and the player app is publicly available. That acceptance is the gate that allows the production maintenance window in phase B to be scheduled.
+**Exit criteria:** Apple accepts the build, the app sits approved and unpublished at manual release, and the 2.1 thread is closed. That acceptance, not a publication, is what releases the phase B cutover.
 
 ### Phase B: backend tenancy foundation, production cutover
 
-**Delivers:** `Clubs` table with the Kafr El Regalt row; `club_id` on every operational table with the foreign keys and index changes in section 4; `PitchSettings` per club; the internal club context and the scoped settings lookup; every existing query made club-aware internally. The public API shape does not change: the legacy player endpoints behave exactly as before, and the admin app keeps working with its current login and role.
+**Delivers:** `Clubs` table with the Kafr El Regalt row; `Pitches` table with one default pitch per club; `club_id` on every operational table with the foreign keys and index changes in section 4; `PitchSettings` per club; the internal club context and the scoped settings lookup; every existing query made club-aware internally. Existing rows are pointed at the Kafr El Regalt club in the same migration. The public API shape does not change: the legacy player endpoints behave exactly as before, and the admin app keeps working with its current login and role.
 
-**Must not break:** the live 2.1 player build in the store, and the admin app installed on club staff phones.
+There is no real data to preserve (section 1.1), so this is add the columns, seed the club and the pitch, point the existing test rows at them, and enforce. No phased backfill over a production-shaped copy, no long cutover checklist (section 10).
 
-**Deferred:** the token claim, the policies, the new endpoints, all client work. `CLUB_ADMIN` and `SUPER_ADMIN` do not exist yet at the end of this phase; `Admin` still works, now with a `ClubId` on the row.
+**Must not break:** the closed-testing player build on the one opted-in tester's phone, and the admin app installed on club staff phones.
+
+**Deferred:** the token claim, the policies, the new endpoints, all client work, the `AspNetUsers` role and club constraint. `CLUB_ADMIN` and `SUPER_ADMIN` do not exist yet at the end of this phase; `Admin` still works, now with a `ClubId` on the row. No screen changes in this phase.
 
 **Exit criteria:**
 
-- Every row in `Slots`, `Bookings`, `PitchSettings`, `Announcements` and `VenueBookingRecord` has a non-null `club_id` pointing at the Kafr El Regalt club, proven by count queries returning zero nulls.
-- `AspNetUsers.ClubId` exists, is nullable, and is populated for every admin row. There is deliberately no role and club check constraint at the end of this phase: the roles are still `Admin` and `Player`, and that constraint is phase C (section 4.2).
-- Staging has run the migration from a production-shaped copy, and the 2.1 player build has been tested against the migrated staging backend end to end: browse, hold, confirm, cancel, notifications.
-- The new unique index `(ClubId, StartsAt)` exists and the old global index is gone.
-- Rollback is rehearsed: a database snapshot taken immediately before the window, and a documented restore.
-- Production cutover completes inside the maintenance window with zero data loss and the app verified afterwards.
+- `Clubs` has exactly the Kafr El Regalt row and every club has at least one pitch.
+- Every row in `Slots`, `Bookings`, `PitchSettings`, `Announcements` and `VenueBookingRecord` has a non-null `club_id` pointing at that club, and every slot has a `PitchId`, proven by count queries returning zero nulls.
+- `AspNetUsers.ClubId` exists, is nullable, and is populated for every admin row. There is deliberately no role and club check constraint at the end of this phase: the roles are still `Admin` and `Player`, and that constraint is phase C (section 4.3).
+- The unique index on `(PitchId, StartsAt)` exists and the old global `IX_Slots_StartsAt` is gone.
+- Staging and production both run the migrated backend, and the closed-testing player build plus the installed admin app have been walked through their main flows against staging.
+- A database snapshot is taken immediately before the production deploy. That is the whole rollback plan, and it is enough because the data is test data.
 
 ### Phase C: multi-tenant API, role rename, both clients, admin app submission
 
@@ -421,7 +539,7 @@ Phase order is fixed by decision. Build and test work for each phase happens on 
 - A `PLAYER` token cannot reach any `/admin` or `/super-admin` endpoint.
 - The first `SUPER_ADMIN` can create a club, approve a pending request, and provision a club admin through the API alone.
 - The admin app is accepted on the public App Store.
-- Player app 2.2 lists at least two clubs (Kafr El Regalt plus a test club) on staging.
+- Player app 2.2 lists at least two clubs on staging: Kafr El Regalt and the second onboarded club.
 
 ### Phase D: Angular portal and onboarding at scale
 
@@ -435,60 +553,55 @@ Phase order is fixed by decision. Build and test work for each phase happens on 
 
 ---
 
-## 9. Migration strategy
+## 10. Migration strategy
 
-### 9.1 Shape: add nullable, backfill, enforce
+### 10.1 Shape: add, seed, point, enforce
 
-Three migrations, in this order, never one combined migration:
+Marmah 90 is pre-launch and every row in staging and production is test data (section 1.1). There is no customer data to preserve and no window in which real bookings could be lost. The migration is therefore short and direct, in one migration per step so each step is reviewable:
 
-1. **Additive.** Create `Clubs`. Add `ClubId` to `Slots`, `Bookings`, `PitchSettings`, `Announcements`, `VenueBookingRecord`, `AspNetUsers`, all nullable, with foreign keys. Insert the Kafr El Regalt club row with a fixed, migration-owned id so the backfill is deterministic and repeatable.
-2. **Backfill.** `UPDATE` every row to that club id. `PitchSettings` keeps its single existing row, now pointed at the club. Then add the unique `IX_PitchSettings_ClubId`.
-3. **Enforce.** `ALTER COLUMN ... SET NOT NULL` on the operational tables, create the new composite indexes, drop the old global `IX_Slots_StartsAt`. The `AspNetUsers` role and club check constraint is not part of this step: it belongs to phase C, with the role rename (section 4.2).
+1. **Add.** Create `Clubs` and `Pitches`. Add `ClubId` to `Slots`, `Bookings`, `PitchSettings`, `Announcements`, `VenueBookingRecord` and `AspNetUsers`, nullable, with foreign keys. Add `PitchId` to `Slots`, nullable.
+2. **Seed and point.** Insert the Kafr El Regalt club and its default pitch. Point every existing row at them: one `UPDATE` per table. The old single `PitchSettings` row becomes that club's row.
+3. **Enforce.** `SET NOT NULL` on the operational columns, create the new indexes, drop the old global `IX_Slots_StartsAt`. The `AspNetUsers` role and club constraint is not part of this step: it belongs to phase C with the role rename (section 4.3).
 
-Splitting them means each step can be verified and, if needed, stopped, without a half-applied schema. Rejected alternative: one migration that adds and enforces at once, which gives no point at which the data can be inspected before the constraint makes a mistake fatal.
+Rejected alternative: the careful add, backfill and verify sequence written for a live system with real data. It is the right shape once real clubs are booking, and it is unnecessary ceremony now.
 
-### 9.2 Index creation without a long lock
+### 10.2 No concurrent index dance yet
 
-On a table with real bookings, create the new indexes with `CREATE UNIQUE INDEX CONCURRENTLY` in a raw SQL migration step, then drop the old index concurrently in a following step. The `SET NOT NULL` steps take a brief lock and are the only exclusive operations, which is why they belong inside the maintenance window.
+The tables hold test rows, so the new indexes are created as ordinary `CREATE INDEX` statements inside the migration. `CREATE INDEX CONCURRENTLY` becomes the rule for index changes once real bookings exist, and the first such change will not be this one.
 
-### 9.3 Staging first, always with production-shaped data
+### 10.3 Staging first, then production
 
-The rehearsal is a restore of the current production database into staging, then the full migration, then the 2.1 player build pointed at staging and walked through browse, hold, confirm, cancel and notifications. A migration that has only run against seeded development data has not been tested.
+Both environments are test data, so staging is a rehearsal of the same migrations against the same shape, not a restore of a production copy. Run the full set on staging, smoke test both apps, then run the identical migrations on production. If something is wrong on staging, fix the migration and re-run; there is no data to lose.
 
-### 9.4 The old player build keeps working
+### 10.4 The closed-testing build keeps working
 
-The 2.1 build is live in the store and cannot be updated by us. After the production cutover it must still be able to:
+The 2.1 build is on Play closed testing with a single opted-in tester and is not published. After the migration it must still be able to:
 
 - log in and refresh tokens (claims unchanged in phase B),
 - list slots for a date through `GET /slots?date=`,
 - hold and confirm a booking through `POST /bookings {slotId}`,
 - see its own bookings and notifications.
 
-That is why phase B changes no API shape and why the legacy endpoints survive phase C, resolving to `LegacyClubId`. The `LegacyClubId` setting is the single place where "the app in the store has no club" is expressed, and it is deleted when the 2.1 build is retired.
+That is why phase B changes no API shape and why the legacy endpoints survive phase C, resolving to `LegacyClubId`. The `LegacyClubId` setting is the single place where "the app in the store has no club" is expressed, and it is deleted when the 2.1 build is retired. There is no calendar sunset (section 13).
 
-### 9.5 Cutover checklist
+### 10.5 Deploy
 
-1. Announce the window. Nothing else writes during it.
-2. Take a database snapshot and record its identifier.
-3. Deploy the phase B backend with the new schema, migrations applied by the deploy step (production does not migrate on startup by default; the `Database__MigrateOnStartup` flag is opt-in and should not be the mechanism used for this).
-4. Run the verification queries: zero nulls in each tenant column, `Clubs` has exactly the launch row, `PitchSettings` has one row with the club id, `Slots` unique index exists on `(ClubId, StartsAt)`.
-5. Install the 2.1 player build and walk the booking flow against production.
-6. Log in with the existing admin account on the installed admin app and confirm schedule, bookings and settings still load.
-7. Close the window. If any step fails, restore the snapshot and re-plan; do not patch forward inside the window.
+1. Deploy the phase B backend with the new schema and the migrations applied by the deploy step. Production does not migrate on startup by default; the `Database__MigrateOnStartup` flag stays off.
+2. Run the verification queries: zero nulls in each tenant column, one club row, one pitch per club, `PitchSettings` pointed at the club, the `(PitchId, StartsAt)` unique index present and the old one gone.
+3. Smoke test: the closed-testing player build books a slot, and the installed admin app loads schedule, bookings and settings.
+4. Done. No maintenance window is needed for the schema itself; if one is scheduled anyway, it is for the deploy, not for the data.
 
-### 9.6 What stays reversible
+### 10.6 Reversibility
 
-Phases B and C are reversible at the database level while the nullable columns still exist (drop them). Once `SET NOT NULL` and the composite foreign keys are in place, going back means restoring the snapshot. That asymmetry is the reason for the rehearsal and the snapshot, not for a softer migration.
+Drop the new columns and tables, or restore the snapshot taken before the deploy. Both are trivial because the data is test data. Nothing here needs a rehearsed rollback beyond that snapshot.
 
----
+## 11. App Store strategy per phase
 
-## 10. App Store strategy per phase
+### Phase A: player app, submitted and held
 
-### Phase A: player app
+The player app is submitted on its own and held at manual release. It is not published in this phase. The Guideline 2.1 reply is rewritten to describe the single-venue build accurately: a booking app for one club's pitches. The earlier draft describes a multi-club marketplace, which is not what this build does. Shipping a reply that describes features the binary does not have is the kind of mismatch that turns a 2.1 question into a rejection.
 
-The player app is submitted and shipped on its own. The Guideline 2.1 reply is being rewritten to describe the single-venue build accurately: a booking app for one club's pitches. The earlier draft describes a multi-club marketplace, which is not what this build does. Shipping a reply that describes features the binary does not have is the kind of mismatch that turns a 2.1 question into a rejection.
-
-**Gate:** Apple accepts the player app. No production maintenance window is scheduled before that acceptance, so a rejection cannot leave the backend half migrated while the store app is blocked.
+**Gate:** Apple accepts the player app. Acceptance, not publication, releases the phase B deploy. Publishing is a separate switch that can be flipped whenever the product is ready, and nothing after phase A depends on it being flipped.
 
 ### Phase B: no store action
 
@@ -498,15 +611,15 @@ Backend only. The apps in the store and on TestFlight keep working by design. If
 
 The admin app submission is what Guideline 3.2 turns on. It needs all of the following in the build and in App Store Connect:
 
-1. **Register Your Club on the login screen.** A visible, working path from an unauthenticated install to a submitted club request. Not a mailto link, not a dead button: a form that reaches `POST /club-requests` and gives the applicant a confirmation state.
+1. **Register Your Club on the login screen.** A visible, working path from an unauthenticated install to a submitted club request. Not a mailto link, not a dead button: a form that reaches `POST /club-requests`, states the two business day response, and gives the applicant a confirmation state.
 2. **Co-branding from the backend.** Marmah 90 brand globally, club name and logo loaded from the login payload or `/admin/club`, nothing about any single club hardcoded.
 3. **Metadata that reads as SaaS.** Name and subtitle positioning it as club and venue management software for sports clubs, not one club's internal tool. Screenshots that show the club header and the registration path.
-4. **A demo account for review.** A working `CLUB_ADMIN` login for the launch club, with credentials supplied in App Review notes, plus the explanation that Marmah 90 is a multi-tenant platform for clubs with isolated administrative access per club and a companion player app.
-5. **A real approval path behind the form.** A `SUPER_ADMIN` who actually reviews submissions. A registration flow that nobody reads is the thing a reviewer tests by submitting a request.
+4. **A demo account for review.** A working `CLUB_ADMIN` login for the launch club, with credentials supplied in App Review notes, plus the explanation that Marmah 90 is a multi-tenant platform for clubs with isolated administrative access per club and a companion player app. Alongside it, a second club: a real club, `ACTIVE`, visible in the player app's marketplace with zero published slots, described in the review notes as a newly onboarded partner that is not selling yet. Never a club named Demo Club or similar; a reviewer who opens a placeholder sees exactly the theatre this submission is trying to avoid.
+5. **A real approval path behind the form.** Emad reviews submissions himself within the stated two business days (section 13). A registration flow that nobody reads is the thing a reviewer tests by submitting a request.
 
 The player app 2.2 ships alongside with the marketplace.
 
-**Gate for the submission:** the isolation tests and the role rename are green, `POST /club-requests` is live in production, and someone is on the other end of it (Q12).
+**Gate for the submission:** the isolation tests and the role rename are green, `POST /club-requests` is live in production, the second real club is onboarded, and the two business day response is being met.
 
 ### Phase D: no store action
 
@@ -520,7 +633,7 @@ Portal only. Player and admin apps may take a maintenance release, but nothing i
 
 ---
 
-## 11. Risks
+## 12. Risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
@@ -537,26 +650,35 @@ Portal only. Player and admin apps may take a maintenance release, but nothing i
 
 ---
 
-## 12. Open questions
+## 13. Decisions on the open questions
 
-These are undecided. Nothing in the phases above chooses them silently, and each one needs a decision from Emad before the phase that depends on it.
+Every question raised in the previous revision is answered. Each answer is applied in the section named.
 
-1. **The email address for the first `SUPER_ADMIN` account.** It is seeded as his own account, and the seed needs the address. Until it exists, the only way to create the first super admin is a seed run.
-2. **Multi-pitch clubs.** The architecture note lists Pitches and Courts as operational entities, but the code has no Pitch entity: a club today is one calendar of slots. If a club can have several pitches with separate schedules and prices, that is a new entity plus a change to slot uniqueness and to every client screen. Is it in scope for C or D, or later?
-3. **Logo handling at the admin app submission.** This document has the logo set by `SUPER_ADMIN` as a URL in C, with upload in D. If a club must be able to upload its own logo before the public submission, object storage moves into C.
-4. **Approval criteria.** What must be true before a `PENDING` club becomes `ACTIVE`: a phone call, documents, payment terms? Any `SUPER_ADMIN` may approve by decision; the checklist they follow is undecided.
-5. **Inactive clubs.** What players see for an `INACTIVE` club, and what happens to bookings already made at it. Hidden from the marketplace is clear; what happens to a confirmed booking on a Saturday is not.
-6. **One admin, several clubs.** A group owner with two clubs is expected to arrive later. Does a single `CLUB_ADMIN` ever need access to more than one club at once? If yes, `club_id` in the token becomes a list and the isolation rule changes shape. Today the answer is no.
-7. **Sunset date for the legacy player endpoints.** They must outlive the 2.1 build. How long after 2.2 ships, and what is the minimum supported app version?
-8. **Scope of `/admin/users`.** Today it lists every player in the system. Should a club admin see only players who have booked at their club, or the whole player base? The first is better for privacy, the second is what a reception desk may expect.
-9. **Commission basis.** The field exists and nothing reads it. If commission is adopted later, is it a percentage of each booking, a monthly figure, or something else? No billing code is written in A to D either way.
-10. **Platform-wide announcements.** Should a `SUPER_ADMIN` be able to message every player on the platform, or are announcements always club-scoped?
-11. **A second club for review.** Should the App Store build point at a second, clearly labelled demo club so a reviewer can see two tenants, or is the launch club plus the registration flow enough? A fake-looking second club is its own review risk.
-12. **Who reviews club requests.** The Register Your Club flow needs a person on the other end from the day it ships, with a response expectation. Who is it?
+| Question | Decision | Applied in |
+| --- | --- | --- |
+| The first `SUPER_ADMIN` account | `youssefemad63.ye@gmail.com`, seeded as his own account through the existing seed configuration | 4.3, 8 |
+| Multi-pitch clubs | Kafr El Regalt has exactly one pitch today. The `Pitch` entity is modelled in phase B with one default pitch seeded per club, because the later cost is the API and both clients, not the database. No pitch selector in the UI until a club has more than one active pitch | 4.2, 4.4, 8 |
+| Logo at the admin submission | No club logo upload before the submission. The logo is a URL set by `SUPER_ADMIN` in phase C; upload stays in phase D | 6.3, 8, 11 |
+| Approval criteria | Deliberately simple: club name, a phone that rings, a location, and a line recording who agreed to what. One checkbox, one text field, no document upload in C | 6.1 |
+| Inactive clubs | Hidden from the marketplace, no new bookings, existing bookings stay valid and are never auto-cancelled, the player sees a contact-the-club note, the club admin keeps read access | 4.1 |
+| One admin, several clubs | No. One `CLUB_ADMIN` belongs to exactly one club and there is no cross-club admin. A group owner arrives later as a level above Club, not as a multi-club login | 2.3, 4.3 |
+| Sunset for the legacy endpoints | No calendar sunset. They stay until the store build is replaced by 2.2, then they go | 6.5, 10.4 |
+| Scope of `/admin/users` | Only players who have booked at that club | 6.3 |
+| Commission | Nothing decided about charging. When it is adopted, the rate in force is snapshotted onto each booking at creation so historical revenue cannot move | 4.1, 14 |
+| Platform-wide announcements | No. Announcements are club-scoped only | 4.3, 6.3 |
+| A second club for App Store review | Yes, a real club: `ACTIVE`, visible in the marketplace, zero published slots, described in the review notes as a newly onboarded partner not yet selling. Never a club named Demo Club | 11 |
+| Who reviews club requests | Emad, with a stated two business day response shown on the form | 6.1, 11 |
 
----
+### 13.1 Still open
 
-## 13. Decision log
+Two things remain genuinely undecided, and neither blocks A to D:
+
+1. **Whether commission is charged at all, and on what basis.** The field, its nullability and the snapshot rule are settled; the commercial decision is not, and no billing code exists in any phase.
+2. **The exact content of the phase D portal beyond the scope in section 7.3.** It is a new application, so its screens go through the approval gate (section 8.5) before anything is built.
+
+Anything else that turns out to be undecided surfaces as a screen spec at that gate and is answered there, rather than being chosen silently in code.
+
+## 14. Decision log
 
 Every design choice above, with the alternative that was rejected and why. One line each.
 
@@ -575,12 +697,24 @@ Every design choice above, with the alternative that was rejected and why. One l
 | Legacy endpoints resolve to `LegacyClubId` | Remove them at cutover | The 2.1 build is live and cannot be forced to update |
 | Three migrations, add and backfill and enforce | One combined migration | Gives a point to inspect the data before a constraint makes a mistake fatal |
 | Concurrent index builds, `SET NOT NULL` in the window | Rebuild indexes inside the window | Keeps the exclusive lock to the few statements that need it |
+| Pre-launch, test data only: one migration per step, no phased backfill | A production-shaped rehearsal and a long cutover checklist | There is no real data to lose; that ceremony belongs to the first change after real clubs are booking |
+| Plain `CREATE INDEX` in the phase B migration | `CREATE INDEX CONCURRENTLY` now | The tables hold test rows; concurrent builds become the rule once real bookings exist |
+| Phase A submits and holds at manual release | Publish on acceptance | The point is to retire the 2.1 risk and prove the pipeline; publishing is a separate switch nothing depends on |
+| `Pitch` entity in phase B, one pitch seeded per club | Add pitches when a club asks | The later cost is the API and both clients, not the database |
+| Pitch selector only when a club has more than one active pitch | Always show a selector | A one-option selector is a question the user cannot answer differently |
+| First `SUPER_ADMIN` seeded as `youssefemad63.ye@gmail.com` | A bootstrap endpoint or a first-run wizard | The seed mechanism already exists and adds no new attack surface |
+| Approval criteria are name, a working phone, a location and a recorded agreement | Documents and verification checks | The first version of the queue should be openable by one person in two days, not a compliance process |
+| No document upload in phase C | Upload at registration | Storage and moderation on the one flow that has to prove the platform is open |
+| `/admin/users` limited to players who booked at that club | The whole player base | A club admin has no business reading the platform's user list |
+| Commission rate snapshotted on the booking at creation | Read the club's current rate at report time | Otherwise historical revenue moves every time a rate changes |
+| No platform-wide announcements | A super-admin broadcast | Club-scoped keeps the sender and the audience accountable to each other |
+| A second real club for review, never a placeholder | A club named Demo Club | A reviewer can tell a placeholder from a partner, and that judgement is what the submission rests on |
 
 ---
 
-## 14. What this document does not cover
+## 15. What this document does not cover
 
 - Pricing strategy, commission policy, or any commercial terms.
 - Server sizing, hosting changes, or the deploy pipeline beyond what exists.
-- Store listing copy and screenshots, beyond the requirements in section 10.
+- Store listing copy and screenshots, beyond the requirements in section 11.
 - Any account ownership question. It is out of scope by decision.
