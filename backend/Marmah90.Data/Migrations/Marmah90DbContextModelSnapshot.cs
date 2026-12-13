@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213142710_AddClubsAndPitches";
+    public override string LastMigrationId => "20261213143500_EnforceTenantColumns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -48,7 +48,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
 
-                b.Property<Guid?>("ClubId")
+                b.Property<Guid>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime>("CreatedAt")
@@ -230,7 +230,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid?>("CancelledByUserId")
                     .HasColumnType("uuid");
 
-                b.Property<Guid?>("ClubId")
+                b.Property<Guid>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime?>("ConfirmedAt")
@@ -287,6 +287,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasFilter("\"Status\" IN ('Held', 'Confirmed')");
 
                 b.HasIndex("ClubId", "Status");
+
+                b.HasIndex("SlotId", "ClubId");
 
                 b.HasIndex("UserId", "Status");
 
@@ -470,7 +472,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<TimeOnly>("CloseTime")
                     .HasColumnType("time without time zone");
 
-                b.Property<Guid?>("ClubId")
+                b.Property<Guid>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<string>("ContactPhone")
@@ -567,7 +569,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("BusinessDate")
                     .HasColumnType("date");
 
-                b.Property<Guid?>("ClubId")
+                b.Property<Guid>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<DateTime>("CreatedAt")
@@ -579,7 +581,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsClosed")
                     .HasColumnType("boolean");
 
-                b.Property<Guid?>("PitchId")
+                b.Property<Guid>("PitchId")
                     .HasColumnType("uuid");
 
                 b.Property<decimal>("Price")
@@ -592,9 +594,6 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("BusinessDate");
-
-                b.HasIndex("StartsAt")
-                    .IsUnique();
 
                 b.HasIndex("ClubId", "BusinessDate");
 
@@ -658,7 +657,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<DateOnly>("BusinessDate")
                     .HasColumnType("date");
 
-                b.Property<Guid?>("ClubId")
+                b.Property<Guid>("ClubId")
                     .HasColumnType("uuid");
 
                 b.Property<bool>("CreatedByAdmin")
@@ -777,11 +776,6 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Marmah90.Data.Entities.Club", "Club")
                     .WithMany()
                     .HasForeignKey("ClubId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
-                b.HasOne("Marmah90.Data.Entities.Slot", "Slot")
-                    .WithMany("Bookings")
-                    .HasForeignKey("SlotId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
@@ -789,6 +783,13 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .WithMany("Bookings")
                     .HasForeignKey("UserId")
                     .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("Marmah90.Data.Entities.Slot", "Slot")
+                    .WithMany("Bookings")
+                    .HasForeignKey("SlotId", "ClubId")
+                    .HasPrincipalKey("Id", "ClubId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.Navigation("Club");
 
@@ -835,7 +836,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Marmah90.Data.Entities.Club", null)
                     .WithMany()
                     .HasForeignKey("ClubId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Marmah90.Data.Entities.RefreshToken", b =>
@@ -854,12 +856,14 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Marmah90.Data.Entities.Club", null)
                     .WithMany()
                     .HasForeignKey("ClubId")
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.HasOne("Marmah90.Data.Entities.Pitch", "Pitch")
                     .WithMany()
                     .HasForeignKey("PitchId")
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
 
                 b.Navigation("Pitch");
             });
@@ -878,7 +882,8 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Marmah90.Data.Entities.Club", null)
                     .WithMany()
                     .HasForeignKey("ClubId")
-                    .OnDelete(DeleteBehavior.Restrict);
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
             });
 
         modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>

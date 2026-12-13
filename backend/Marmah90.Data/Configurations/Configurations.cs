@@ -90,11 +90,8 @@ public class SlotConfiguration : IEntityTypeConfiguration<Slot>
         builder.HasOne(x => x.Pitch).WithMany()
             .HasForeignKey(x => x.PitchId).OnDelete(DeleteBehavior.Restrict);
 
-        // The global uniqueness this schema was built with. Dropped in M3, when uniqueness moves
-        // to the pitch: a club with two pitches needs two slots at 7 PM.
-        builder.HasIndex(x => x.StartsAt).IsUnique();
-
-        // Uniqueness belongs to the pitch, not the club.
+        // Uniqueness belongs to the pitch, not the club: a club with two pitches needs two slots
+        // at 7 PM. The old global unique index on StartsAt was dropped in M3.
         builder.HasIndex(x => new { x.PitchId, x.StartsAt }).IsUnique();
 
         // Club-wide schedule and availability, and the per-pitch day view. The plain
@@ -103,9 +100,9 @@ public class SlotConfiguration : IEntityTypeConfiguration<Slot>
         builder.HasIndex(x => new { x.ClubId, x.BusinessDate });
         builder.HasIndex(x => new { x.PitchId, x.BusinessDate });
 
-        // The alternate key on (Id, ClubId) that the booking's composite foreign key points at
-        // is added with that foreign key in M3: an alternate key makes its columns required, and
-        // Slots.ClubId has to stay nullable until M3. See the plan's B3/M3 split.
+        // The unique alternate key on (Id, ClubId) is declared by the booking relationship below
+        // (HasPrincipalKey), because that is what needs it. It arrived in M3 with the enforcement:
+        // an alternate key makes its columns required, and Slots.ClubId stayed nullable until then.
     }
 }
 
@@ -118,10 +115,13 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(x => x.CancelledBy).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.PriceAtBooking).HasPrecision(10, 2);
 
+        // The composite foreign key to Slots(Id, ClubId), added in M3 after M2 set both sides from
+        // the same source. It makes a booking whose club disagrees with its slot impossible at the
+        // database level, and creating it validated the rows M2 had just written.
         builder.HasOne(x => x.Slot).WithMany(x => x.Bookings)
-            .HasForeignKey(x => x.SlotId).OnDelete(DeleteBehavior.Restrict);
-        // Nullable until M3; the composite foreign key to Slots(Id, ClubId) replaces this one in
-        // M3, after M2 has set both sides from the same source.
+            .HasForeignKey(x => new { x.SlotId, x.ClubId })
+            .HasPrincipalKey(s => new { s.Id, s.ClubId })
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(x => x.Club).WithMany()
             .HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.ClubId, x.Status });

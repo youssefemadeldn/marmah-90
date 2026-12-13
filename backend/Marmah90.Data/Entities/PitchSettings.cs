@@ -4,8 +4,8 @@ public class PitchSettings
 {
     public Guid Id { get; set; }
 
-    /// <summary>One settings row per club. Nullable until M3, as every tenant column is.</summary>
-    public Guid? ClubId { get; set; }
+    /// <summary>One settings row per club.</summary>
+    public Guid ClubId { get; set; }
 
     // No compiled-in venue name: the name is data, supplied by the seed and editable by the
     // club admin. It stays the player-facing label through phase B and is dropped in phase C,

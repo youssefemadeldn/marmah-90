@@ -54,8 +54,7 @@ public class BookingMaintenanceService(
         // job runs cross-tenant, so it reads every settings row once, asks for the widest window,
         // and then lets each booking's own club decide whether that booking is due.
         var settingsByClub = (await unitOfWork.Repository<PitchSettings, Guid>().ListAllAsync())
-            .Where(s => s.ClubId is not null)
-            .ToDictionary(s => s.ClubId!.Value);
+            .ToDictionary(s => s.ClubId);
         if (settingsByClub.Count == 0) return 0;
 
         var widestWindow = settingsByClub.Values.Max(s => s.ReminderMinutesBefore);

@@ -13,7 +13,7 @@ public class Booking
     /// join, and the composite foreign key to Slots(Id, ClubId) makes a booking whose club
     /// disagrees with its slot impossible at the database level.
     /// </summary>
-    public Guid? ClubId { get; set; }
+    public Guid ClubId { get; set; }
 
     public Guid? UserId { get; set; }
 
