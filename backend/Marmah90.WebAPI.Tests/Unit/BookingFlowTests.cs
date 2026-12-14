@@ -26,7 +26,7 @@ public class BookingFlowTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _player = await _host.AddUserAsync("Player One");
-        _admin = await _host.AddUserAsync("Mostafa", UserRole.Admin);
+        _admin = await _host.AddUserAsync("Mostafa", UserRole.CLUB_ADMIN);
         _slots = await _host.GenerateTodayAsync(days: 16);
     }
 

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using Marmah90.Data.Contexts;
+using Marmah90.Data.Enums;
 using Marmah90.Data.Entities;
 using Marmah90.Services.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -64,7 +65,7 @@ public static class IdentityServiceExtension
             });
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Admin, p => p.RequireRole("Admin"));
+            .AddPolicy(Policies.Admin, p => p.RequireRole(nameof(UserRole.CLUB_ADMIN)));
 
         return services;
     }

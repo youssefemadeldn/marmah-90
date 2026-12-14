@@ -50,7 +50,7 @@ public class VenueHistoryTests : IAsyncLifetime
     [Fact]
     public async Task A_booking_that_is_confirmed_and_then_cancelled_is_one_record_that_ends_cancelled()
     {
-        var admin = await _host.AddUserAsync(name: "Admin", role: UserRole.Admin);
+        var admin = await _host.AddUserAsync(name: "Admin", role: UserRole.CLUB_ADMIN);
         var player = await _host.AddUserAsync(name: "Player One");
         var slots = await _host.GenerateTodayAsync();
 

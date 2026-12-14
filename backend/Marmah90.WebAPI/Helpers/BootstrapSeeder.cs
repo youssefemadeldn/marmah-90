@@ -106,7 +106,7 @@ public static class BootstrapSeeder
                 EmailConfirmed = true,
                 FullName = admin.FullName,
                 PhoneNumber = PhoneNormalizer.Normalize(admin.Phone ?? string.Empty),
-                Role = UserRole.Admin,
+                Role = UserRole.CLUB_ADMIN,
                 ClubId = LaunchTenant.ClubId,
                 PreferredLanguage = AppLanguage.Ar,
             };

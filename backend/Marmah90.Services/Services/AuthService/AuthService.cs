@@ -45,7 +45,7 @@ public class AuthService(
             FullName = dto.FullName.Trim(),
             Nickname = dto.Nickname.Trim(),
             PhoneNumber = PhoneNormalizer.Normalize(dto.Phone),
-            Role = UserRole.Player,
+            Role = UserRole.PLAYER,
             PreferredLanguage = language,
             CreatedAt = clock.UtcNow,
         };

@@ -11,7 +11,7 @@ public class AppUser : IdentityUser<Guid>
     // Display-only name shown on slots the player books. Never unique, 3-20 chars, nullable for existing users.
     [MaxLength(20)]
     public string? Nickname { get; set; }
-    public UserRole Role { get; set; } = UserRole.Player;
+    public UserRole Role { get; set; } = UserRole.PLAYER;
 
     /// <summary>
     /// The club an admin belongs to. Null for players and for a super admin. The role and club

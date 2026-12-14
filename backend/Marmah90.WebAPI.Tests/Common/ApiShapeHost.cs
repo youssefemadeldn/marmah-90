@@ -126,14 +126,14 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
         {
             Id = PlayerId, UserName = "player@example.test", NormalizedUserName = "PLAYER@EXAMPLE.TEST",
             Email = "player@example.test", NormalizedEmail = "PLAYER@EXAMPLE.TEST", EmailConfirmed = true,
-            FullName = "Shape Player", PhoneNumber = "+201001234567", Role = UserRole.Player,
+            FullName = "Shape Player", PhoneNumber = "+201001234567", Role = UserRole.PLAYER,
             PreferredLanguage = AppLanguage.Ar, SecurityStamp = "shape", ConcurrencyStamp = "shape",
         };
         var admin = new AppUser
         {
             Id = AdminId, UserName = "admin@example.test", NormalizedUserName = "ADMIN@EXAMPLE.TEST",
             Email = "admin@example.test", NormalizedEmail = "ADMIN@EXAMPLE.TEST", EmailConfirmed = true,
-            FullName = "Shape Admin", PhoneNumber = "+201007654321", Role = UserRole.Admin,
+            FullName = "Shape Admin", PhoneNumber = "+201007654321", Role = UserRole.CLUB_ADMIN,
             ClubId = LaunchTenant.ClubId, PreferredLanguage = AppLanguage.Ar,
             SecurityStamp = "shape", ConcurrencyStamp = "shape",
         };

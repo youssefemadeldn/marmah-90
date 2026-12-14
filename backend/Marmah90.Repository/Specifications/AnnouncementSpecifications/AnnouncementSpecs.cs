@@ -69,9 +69,9 @@ public class AudienceWithSpecs : BaseSpecification<AppUser>
     {
         var to = nowUtc.AddDays(7);
         return audience == AnnouncementAudience.AllPlayers
-            ? new(x => x.Role == UserRole.Player && !x.IsBlocked
+            ? new(x => x.Role == UserRole.PLAYER && !x.IsBlocked
                        && x.Bookings.Any(b => b.ClubId == clubId), withDevices)
-            : new(x => x.Role == UserRole.Player && !x.IsBlocked
+            : new(x => x.Role == UserRole.PLAYER && !x.IsBlocked
                        && x.Bookings.Any(b => b.ClubId == clubId
                                               && b.Status == BookingStatus.Confirmed
                                               && b.Slot.StartsAt >= nowUtc && b.Slot.StartsAt < to), withDevices);
