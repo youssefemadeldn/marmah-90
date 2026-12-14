@@ -17,10 +17,12 @@ class SlotsRepositoryImpl implements SlotsRepository {
   Future<Either<Failure, PitchCalendar>> getCalendar() => _remote.getCalendar();
 
   @override
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) => _remote.getDays(from, to);
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) =>
+      _remote.getDays(from, to, clubId: clubId);
 
   @override
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) => _remote.getSlots(date);
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) =>
+      _remote.getSlots(date, clubId: clubId);
 
   @override
   Future<Either<Failure, HeldBooking>> hold(String slotId) => _remote.hold(slotId);

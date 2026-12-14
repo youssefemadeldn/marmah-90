@@ -19,11 +19,11 @@ class FakeSlotsRepository implements SlotsRepository {
   Future<Either<Failure, PitchCalendar>> getCalendar() async => Right(PitchCalendar(today: today, windowDays: 1));
 
   @override
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) async =>
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) async =>
       Right([DayAvailability(from, 7)]);
 
   @override
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) async => slotsResults[slotsCalls++];
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) async => slotsResults[slotsCalls++];
 
   @override
   Future<Either<Failure, HeldBooking>> hold(String slotId) => throw UnimplementedError();

@@ -204,11 +204,11 @@ class _FakeSlots implements SlotsRepository {
   Future<Either<Failure, PitchCalendar>> getCalendar() async => Right(PitchCalendar(today: _today, windowDays: 3));
 
   @override
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) async =>
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) async =>
       Right([for (var i = 0; i < 3; i++) DayAvailability(DateTime(from.year, from.month, from.day + i), i == 0 ? 1 : 0)]);
 
   @override
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) async => Right([_slot]);
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) async => Right([_slot]);
 
   @override
   Future<Either<Failure, HeldBooking>> hold(String slotId) async =>

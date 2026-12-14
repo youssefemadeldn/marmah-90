@@ -7,6 +7,8 @@ class AppStrings {
 
   String get appName => 'appName'.tr();
   String get adminSubtitle => 'adminSubtitle'.tr();
+  String get clubsTitle => 'clubsTitle'.tr();
+  String get clubsEmpty => 'clubsEmpty'.tr();
   String get retry => 'retry'.tr();
   String get cancel => 'cancel'.tr();
   String get delete => 'delete'.tr();

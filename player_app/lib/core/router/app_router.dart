@@ -20,6 +20,8 @@ import '../../features/profile/presentation/pages/profile_screen.dart';
 import '../../features/profile/presentation/pages/privacy_screen.dart';
 import '../../features/slots/presentation/cubit/hold_cubit/hold_cubit.dart';
 import '../../features/slots/presentation/cubit/slots_cubit/slots_cubit.dart';
+import '../../features/clubs/presentation/cubit/clubs_list_cubit/clubs_list_cubit.dart';
+import '../../features/clubs/presentation/pages/clubs_list_screen.dart';
 import '../../features/slots/presentation/pages/home_screen/home_screen.dart';
 import '../di/injection_container.dart';
 import '../monitoring/monitoring_service.dart';
@@ -64,13 +66,22 @@ class AppRouter {
                 GoRoute(
                   path: AppRoutes.home,
                   name: AppRoutes.home,
-                  builder: (_, _) => MultiBlocProvider(
-                    providers: [
-                      BlocProvider(create: (_) => getIt<SlotsCubit>()),
-                      BlocProvider(create: (_) => getIt<HoldCubit>()),
-                    ],
-                    child: const HomeScreen(),
+                  builder: (_, _) => BlocProvider(
+                    create: (_) => getIt<ClubsListCubit>(),
+                    child: const ClubsListScreen(),
                   ),
+                  routes: [
+                    GoRoute(
+                      path: 'club/:id',
+                      builder: (_, state) => MultiBlocProvider(
+                        providers: [
+                          BlocProvider(create: (_) => getIt<SlotsCubit>()),
+                          BlocProvider(create: (_) => getIt<HoldCubit>()),
+                        ],
+                        child: HomeScreen(clubId: state.pathParameters['id']),
+                      ),
+                    ),
+                  ],
                 ),
               ]),
               StatefulShellBranch(routes: [

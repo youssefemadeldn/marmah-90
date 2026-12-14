@@ -7,7 +7,7 @@ import '../entities/slot.dart';
 
 abstract class SlotsRepository {
   Future<Either<Failure, PitchCalendar>> getCalendar();
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to);
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date);
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId});
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId});
   Future<Either<Failure, HeldBooking>> hold(String slotId);
 }

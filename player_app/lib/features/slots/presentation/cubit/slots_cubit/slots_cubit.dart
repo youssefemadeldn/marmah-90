@@ -12,7 +12,12 @@ class SlotsCubit extends Cubit<SlotsState> {
   final SlotsRepository _repository;
   SlotsCubit(this._repository) : super(const SlotsInitial());
 
-  Future<void> load({DateTime? keepSelected}) async {
+  /// The club this board belongs to. Null keeps the legacy single-club path, which the app still
+  /// uses until the marketplace is the entry point.
+  String? _clubId;
+
+  Future<void> load({String? clubId, DateTime? keepSelected}) async {
+    _clubId = clubId;
     emit(const SlotsLoading());
     final calendar = await _repository.getCalendar();
     await calendar.fold(
@@ -20,12 +25,12 @@ class SlotsCubit extends Cubit<SlotsState> {
       (pitch) async {
         final from = pitch.today;
         final to = from.add(Duration(days: pitch.dayCount - 1));
-        final days = await _repository.getDays(from, to);
+        final days = await _repository.getDays(from, to, clubId: _clubId);
         await days.fold(
           (failure) async => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
           (list) async {
             final selected = keepSelected != null && !keepSelected.isBefore(from) && !keepSelected.isAfter(to) ? keepSelected : from;
-            final slots = await _repository.getSlots(selected);
+            final slots = await _repository.getSlots(selected, clubId: _clubId);
             slots.fold(
               (failure) => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
               (s) => emit(SlotsLoaded(days: list, selected: selected, slots: s)),
@@ -41,7 +46,7 @@ class SlotsCubit extends Cubit<SlotsState> {
     if (current is! SlotsLoaded) return;
     AppAnalytics.event('date_selected', {'date_offset': date.difference(DateTime.now()).inDays});
     emit(SlotsLoaded(days: current.days, selected: date, slots: current.slots, refreshingSlots: true));
-    final result = await _repository.getSlots(date);
+    final result = await _repository.getSlots(date, clubId: _clubId);
     result.fold(
       (failure) => emit(SlotsError(core.failureToMessage(failure), errorCode: failure.errorCode)),
       (slots) => emit(SlotsLoaded(days: current.days, selected: date, slots: slots)),
@@ -59,7 +64,7 @@ class SlotsCubit extends Cubit<SlotsState> {
   Future<void> silentRefresh() async {
     final current = state;
     if (current is! SlotsLoaded) return;
-    final result = await _repository.getSlots(current.selected);
+    final result = await _repository.getSlots(current.selected, clubId: _clubId);
     final latest = state;
     if (latest is! SlotsLoaded || latest.selected != current.selected) return;
     result.fold(
