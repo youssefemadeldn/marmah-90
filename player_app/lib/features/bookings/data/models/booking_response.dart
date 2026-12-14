@@ -19,6 +19,7 @@ class BookingResponse {
       cancelledBy: json['cancelledBy'] as String?,
       cancelReason: json['cancelReason'] as String?,
       clubName: json['clubName'] as String?,
+      clubNameAr: json['clubNameAr'] as String?,
       clubLogoUrl: json['clubLogoUrl'] as String?,
     );
   }

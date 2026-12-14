@@ -37,6 +37,37 @@ marketplace and the club the admin walk signs into, so one fixture covers both a
 
 **10. Cleanup.** The test club is `INACTIVE`, and the three verification accounts (`portal.screens`, `portal.superadmin`, `nour.phased`) are deleted, checked by counting them: zero rows. Counted again after the screenshot pass, `portal.%` is still zero, so the screens left no account behind.
 
+## The walks that prove it
+
+**Admin app, run 49302063276 on `0a1c857` and again in 49306446749 on `4a41d9f`: ten of ten goals
+green both times.** G-ADMIN-01, 02, 05, 06, 07, 09, 10, 28, 30 and the smoke test. The second run is
+the one that carries the logo fix, so nothing in phase D broke the admin app. The header screenshot
+from G-ADMIN-05 in that run shows the uploaded logo beside the club's Arabic name.
+
+**Player app, run 49306446749 on `4a41d9f`: seventeen walked, fifteen passed.** The two that did not
+are named here with what they actually read, because a green number on its own hides the point of the
+exercise.
+
+- **G-PLAYER-08, step 4.** Steps 1 to 3 passed: signed in, held a slot, tapped Release slot and landed
+  back. Step 4 then looked for the slot card and the screen was the marketplace, not the board: the
+  release pops the board back to the club list. The walk assumed the board would still be under it.
+  Fixed by opening the club again before reading the card.
+- **G-PLAYER-34, step 4.** The booking card named the club, in English, on an Arabic screen. The walk
+  compares it against the Arabic name on the club tile, so the two never matched. The card now shows
+  the club's own Arabic name when the screen is Arabic, which is the same rule as the dates and the
+  money: the payload carries `clubNameAr` for it.
+
+**The push goal fails on the emulator, for the environment.** G-PLAYER-20 passes its own first three
+steps and then finds no notification on the device; logcat shows `AUTHENTICATION_FAILED` at Firebase
+token retrieval. That is the emulator image and the staging Firebase project, not the app. A run on a
+real device, or a Firebase project that accepts the emulator, is what would close it.
+
+**One thing in the admin screenshots that is not a wrong date.** G-ADMIN-05 shows a board on Friday 5
+March while the real date is 14 December. That goal needs a day with no slots at all, and its helper
+opens today plus 80 days to find one: 14 December plus 80 days is 5 March 2027, and that date is a
+Friday. The emulator's own clock reads 14 December in UTC, and the player board shows Monday 14
+December selected. Nothing is wrong with the date arithmetic.
+
 ## What this pass did not close
 
 - The logo criterion's device half (step 6). The fix is in and the walk that carries it is named here.

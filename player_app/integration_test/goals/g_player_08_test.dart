@@ -82,6 +82,11 @@ void main() {
       'available-again',
       'The slot the hold was on reads Available again',
       () async {
+        // Releasing the hold lands the player back on the marketplace, not on the board: the board
+        // was pushed from the club list and the release pops it. Run 49306446749 read this step on
+        // the club list and found no card at all, so the club is opened again first. enterFirstClub
+        // returns immediately when a board is already up.
+        await enterFirstClub(tester);
         // The board comes back at the top of the day and the card may be below the fold, so the
         // walk scrolls to it before it reads a status the tree cannot see.
         await scrollBoardToSlot(tester, slotId);
