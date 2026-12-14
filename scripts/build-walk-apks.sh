@@ -41,6 +41,15 @@ EXPECTED=$(wc -l <"$LIST")
 BUILT=0
 
 echo "== prebuild: $ROLE walks, APKs in $APK_DIR"
+# Code generation runs once per app before any of its walks build. The dependency-injection file and
+# the localisations are generated, and an APK built from a stale one fails at runtime with
+# "Object/factory with type X is not registered inside GetIt", which reads as a bug in the app rather
+# than in the build. The release builds already generate first; the walks did not, and the first
+# phase C walk run paid for it.
+for app in $(awk '{print $1}' "$LIST" | sort -u); do
+  echo "== prebuild: generating code for $app"
+  ( cd "$REPO_ROOT/$app" && dart run build_runner build --delete-conflicting-outputs </dev/null )
+done
 # The list is read on fd 3, not stdin: flutter is another command that reads
 # stdin, and a build that eats the list would leave the emulator step with fewer
 # APKs than walks. Same bug as the walk loop had; fixed in both places.
