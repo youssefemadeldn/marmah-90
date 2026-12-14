@@ -103,7 +103,7 @@ public class BookingService(
         }
 
         await slotEvents.ChangedAsync(slot.BusinessDate);
-        return ServiceResult<BookingDetailsDto>.Created(BookingMapper.ToDetails(booking, settings, now));
+        return ServiceResult<BookingDetailsDto>.Created(await DetailsAsync(booking, settings, now));
     }
 
     public async Task<ServiceResult<BookingDetailsDto>> ConfirmAsync(Guid userId, Guid bookingId)
@@ -119,7 +119,7 @@ public class BookingService(
         var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(booking));
 
         if (booking.Status == BookingStatus.Confirmed)
-            return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
+            return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
 
         // The server is the clock: the app's countdown is only a display.
         if (booking.Status != BookingStatus.Held || booking.HoldExpiresAt <= now)
@@ -140,7 +140,7 @@ public class BookingService(
         await unitOfWork.SaveChangesAsync();
 
         await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
-        return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
+        return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
     }
 
     public async Task<ServiceResult<BookingDetailsDto>> CancelAsync(Guid userId, Guid bookingId)
@@ -179,7 +179,7 @@ public class BookingService(
         await unitOfWork.SaveChangesAsync();
 
         await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
-        return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
+        return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
     }
 
     public async Task<ServiceResult<BookingDetailsDto>> GetAsync(Guid userId, Guid bookingId)
@@ -191,7 +191,7 @@ public class BookingService(
             return Fail<BookingDetailsDto>(ErrorCodes.NotFound, 404);
 
         var settings = await unitOfWork.GetPitchSettingsAsync(TenantClub.Of(booking));
-        return ServiceResult<BookingDetailsDto>.Ok(BookingMapper.ToDetails(booking, settings, now));
+        return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
     }
 
     public async Task<ServiceResult<PaginatedResultDto<BookingProfileDto>>> GetMineAsync(
@@ -381,4 +381,13 @@ public class BookingService(
 
     private ServiceResult<T> Fail<T>(string code, int status)
         => ServiceResult<T>.Fail(localizer[code], code, status);
+
+    // The confirmation names the club, because a player can book at more than one.
+    private async Task<BookingDetailsDto> DetailsAsync(Booking booking, PitchSettings settings, DateTime now)
+    {
+        var club = booking.ClubId == Guid.Empty
+            ? null
+            : await unitOfWork.Repository<Club, Guid>().GetByIdAsync(booking.ClubId);
+        return BookingMapper.ToDetails(booking, settings, now, club);
+    }
 }

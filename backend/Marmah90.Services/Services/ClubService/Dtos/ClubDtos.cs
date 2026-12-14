@@ -47,3 +47,14 @@ public class ClubRequestResultDto
     public required Guid ClubId { get; init; }
     public required int ResponseDays { get; init; }
 }
+
+/// <summary>A club as a player sees it in the marketplace.</summary>
+public class ClubCardDto
+{
+    public required Guid Id { get; init; }
+    public required string Name { get; init; }
+    public string? NameAr { get; init; }
+    public string? LogoUrl { get; init; }
+    public string? Description { get; init; }
+    public string? City { get; init; }
+}

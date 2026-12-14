@@ -31,7 +31,7 @@ public static class BookingMapper
         EndsAt = PitchClock.Utc(b.Slot.EndsAt),
     };
 
-    public static BookingDetailsDto ToDetails(Booking b, PitchSettings s, DateTime nowUtc) => new()
+    public static BookingDetailsDto ToDetails(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null) => new()
     {
         Id = b.Id,
         Slot = SlotOf(b),
@@ -44,6 +44,8 @@ public static class BookingMapper
         CancelledAt = b.CancelledAt is null ? null : PitchClock.Utc(b.CancelledAt.Value),
         CancelReason = b.CancelReason,
         CreatedAt = PitchClock.Utc(b.CreatedAt),
+        ClubName = club?.Name,
+        ClubLogoUrl = club?.LogoUrl,
     };
 
     public static BookingProfileDto ToProfile(Booking b, PitchSettings s, DateTime nowUtc) => new()
