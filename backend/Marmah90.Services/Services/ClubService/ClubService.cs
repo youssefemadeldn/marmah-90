@@ -1,4 +1,5 @@
 using Marmah90.Data.Entities;
+using Marmah90.Data.Enums;
 using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Abstractions;
@@ -13,6 +14,9 @@ public interface IClubService
 {
     Task<ServiceResult<ClubProfileDto>> GetOwnAsync();
     Task<ServiceResult<ClubProfileDto>> UpdateOwnAsync(UpdateClubDto dto);
+
+    /// <summary>Register Your Club: an anonymous application, stored as a PENDING club.</summary>
+    Task<ServiceResult<ClubRequestResultDto>> SubmitRequestAsync(CreateClubRequestDto dto);
 }
 
 /// <summary>
@@ -22,6 +26,7 @@ public interface IClubService
 public class ClubService(
     IUnitOfWork unitOfWork,
     IClubContext clubContext,
+    IClock clock,
     ILogger<ClubService> logger,
     IStringLocalizer<ClubService> localizer) : IClubService
 {
@@ -56,11 +61,59 @@ public class ClubService(
         if (dto.City is { } city) club.City = city.Trim();
         if (dto.ContactPhone is { } phone) club.ContactPhone = PhoneNormalizer.Normalize(phone);
 
-        club.UpdatedAt = DateTime.UtcNow;
+        club.UpdatedAt = clock.UtcNow;
         repo.Update(club);
         await unitOfWork.SaveChangesAsync();
 
         return ServiceResult<ClubProfileDto>.Ok(ToProfile(club));
+    }
+
+    public async Task<ServiceResult<ClubRequestResultDto>> SubmitRequestAsync(CreateClubRequestDto dto)
+    {
+        var name = dto.ClubName.Trim();
+        if (name.Length is < 2 or > 100)
+            return ServiceResult<ClubRequestResultDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        var email = dto.ContactEmail.Trim();
+        if (!email.Contains('@') || email.Length > 200)
+            return ServiceResult<ClubRequestResultDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        var now = clock.UtcNow;
+        var club = new Club
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            AddressLine = dto.AddressLine.Trim(),
+            City = dto.City.Trim(),
+            ContactPhone = PhoneNormalizer.Normalize(dto.ContactPhone),
+            ContactName = dto.ContactName.Trim(),
+            ContactEmail = email,
+            Note = dto.Note?.Trim(),
+            // A pending club is a club that is not visible yet: no separate request table, and
+            // nothing has to be copied when it is approved.
+            Status = ClubStatus.PENDING,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        await unitOfWork.Repository<Club, Guid>().AddAsync(club);
+        await unitOfWork.Repository<Pitch, Guid>().AddAsync(
+            new Pitch { Id = Guid.NewGuid(), ClubId = club.Id, Name = "Main pitch", IsActive = true, CreatedAt = now });
+        await unitOfWork.Repository<PitchSettings, Guid>().AddAsync(new PitchSettings
+        {
+            Id = Guid.NewGuid(),
+            ClubId = club.Id,
+            Name = club.Name,
+            ContactPhone = club.ContactPhone ?? string.Empty,
+            OpenTime = new TimeOnly(15, 0),
+            CloseTime = new TimeOnly(2, 0),
+            SlotMinutes = 90,
+            TimeZoneId = "Africa/Cairo",
+        });
+        await unitOfWork.SaveChangesAsync();
+
+        logger.LogInformation("Club request received for {ClubId}", club.Id);
+        return ServiceResult<ClubRequestResultDto>.Created(new ClubRequestResultDto { ClubId = club.Id, ResponseDays = 2 });
     }
 
     private static ClubProfileDto ToProfile(Club club) => new()

@@ -28,3 +28,22 @@ public class UpdateClubDto
     public string? City { get; init; }
     public string? ContactPhone { get; init; }
 }
+
+/// <summary>What Register Your Club collects. Nothing else is asked for in phase C.</summary>
+public class CreateClubRequestDto
+{
+    public required string ClubName { get; init; }
+    public required string ContactPhone { get; init; }
+    public required string AddressLine { get; init; }
+    public required string City { get; init; }
+    public required string ContactName { get; init; }
+    public required string ContactEmail { get; init; }
+    public string? Note { get; init; }
+}
+
+/// <summary>The receipt the form shows, with the two-business-day commitment.</summary>
+public class ClubRequestResultDto
+{
+    public required Guid ClubId { get; init; }
+    public required int ResponseDays { get; init; }
+}
