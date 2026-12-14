@@ -22,6 +22,10 @@ public class SuperAdminClubsController(ISuperAdminService service) : ApiControll
     public async Task<IActionResult> Get(Guid id)
         => new ResultActionResult<SuperAdminClubDto>(await service.GetClubAsync(id));
 
+    [HttpGet("/api/v{version:apiVersion}/super-admin/metrics")]
+    public async Task<IActionResult> Metrics()
+        => new ResultActionResult<SuperAdminMetricsDto>(await service.GetMetricsAsync());
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateClubDto dto)
         => new ResultActionResult<SuperAdminClubDto>(await service.CreateClubAsync(dto, User.GetUserId()));

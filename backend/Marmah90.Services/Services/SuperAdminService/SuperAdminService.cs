@@ -24,6 +24,7 @@ public interface ISuperAdminService
     Task<ServiceResult<SuperAdminClubDto>> RejectRequestAsync(Guid id, RejectClubRequestDto dto, Guid actorId);
     Task<ServiceResult<ClubAdminDto>> CreateAdminAsync(CreateClubAdminDto dto, Guid actorId);
     Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId);
+    Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync();
 }
 
 /// <summary>
@@ -225,6 +226,54 @@ public class SuperAdminService(
         var admins = await unitOfWork.Repository<AppUser, Guid>().ListAllWithSpecAsync(
             Marmah90.Repository.Specifications.UserSpecifications.UserWithSpecs.StaffOfClub(clubId));
         return ServiceResult<IReadOnlyList<ClubAdminDto>>.Ok(admins.Select(ToAdminDto).ToList());
+    }
+
+    public async Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync()
+    {
+        var now = clock.UtcNow;
+        var since = now.AddDays(-30);
+
+        var clubs = (await unitOfWork.Repository<Club, Guid>().ListAllAsync()).OrderBy(c => c.Name).ToList();
+        var bookings = await unitOfWork.Repository<Booking, Guid>().ListAllAsync();
+        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllAsync();
+
+        var upcoming = slots.Where(s => s.StartsAt > now).ToList();
+        var recent = bookings.Where(b => b.CreatedAt >= since).ToList();
+
+        ClubMetricsDto For(Club club)
+        {
+            var mine = bookings.Where(b => b.ClubId == club.Id).ToList();
+            return new ClubMetricsDto
+            {
+                ClubId = club.Id,
+                ClubName = club.Name,
+                Status = club.Status.ToString(),
+                BookingsConfirmed = mine.Count(b => b.Status == BookingStatus.Confirmed),
+                BookingsCancelled = mine.Count(b => b.Status == BookingStatus.Cancelled),
+                BookingsInLast30Days = recent.Count(b => b.ClubId == club.Id),
+                PlayersWhoBooked = mine.Where(b => b.UserId != null).Select(b => b.UserId!.Value).Distinct().Count(),
+                SlotsAhead = upcoming.Count(s => s.ClubId == club.Id),
+                LastBookingAt = mine.Count == 0 ? null : mine.Max(b => b.CreatedAt),
+            };
+        }
+
+        var totals = new PlatformTotalsDto
+        {
+            ClubsActive = clubs.Count(c => c.Status == ClubStatus.ACTIVE),
+            ClubsPending = clubs.Count(c => c.Status == ClubStatus.PENDING),
+            ClubsInactive = clubs.Count(c => c.Status == ClubStatus.INACTIVE),
+            BookingsConfirmed = bookings.Count(b => b.Status == BookingStatus.Confirmed),
+            BookingsCancelled = bookings.Count(b => b.Status == BookingStatus.Cancelled),
+            BookingsInLast30Days = recent.Count,
+            PlayersWhoBooked = bookings.Where(b => b.UserId != null).Select(b => b.UserId!.Value).Distinct().Count(),
+            SlotsAhead = upcoming.Count,
+        };
+
+        return ServiceResult<SuperAdminMetricsDto>.Ok(new SuperAdminMetricsDto
+        {
+            Totals = totals,
+            Clubs = clubs.Select(For).ToList(),
+        });
     }
 
     private async Task AuditAsync(Guid actorId, Guid? clubId, string action, object payload)
