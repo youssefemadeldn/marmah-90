@@ -95,6 +95,7 @@ void main() {
       'Player is signed in on staging',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         await signInPlayer(tester, email: email, password: password);
       },
     );

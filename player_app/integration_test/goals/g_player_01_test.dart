@@ -52,6 +52,7 @@ void main() {
       'Player opens the app',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         await tester.pump();
       },
       shoot: false,

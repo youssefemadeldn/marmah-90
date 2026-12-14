@@ -41,7 +41,8 @@ case "$ROLE" in
       "player_app integration_test/goals/g_player_19_test.dart player-G-PLAYER-19 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_24_test.dart player-G-PLAYER-24 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_14_test.dart player-G-PLAYER-14 $PLAYER_PKG" \
-      "player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 $PLAYER_PKG"
+      "player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 $PLAYER_PKG" \
+      "player_app integration_test/goals/g_player_34_test.dart player-G-PLAYER-34 $PLAYER_PKG"
     ;;
   player-push)
     # Its own job: the notification needs an image that can deliver a push.
@@ -58,7 +59,8 @@ case "$ROLE" in
       "admin_app integration_test/goals/g_admin_07_test.dart admin-G-ADMIN-07 $ADMIN_PKG" \
       "admin_app integration_test/goals/g_admin_09_test.dart admin-G-ADMIN-09 $ADMIN_PKG" \
       "admin_app integration_test/goals/g_admin_10_test.dart admin-G-ADMIN-10 $ADMIN_PKG" \
-      "admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 $ADMIN_PKG"
+      "admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 $ADMIN_PKG" \
+      "admin_app integration_test/goals/g_admin_30_test.dart admin-G-ADMIN-30 $ADMIN_PKG"
     ;;
   *)
     echo "unknown role '$ROLE': expected player, player-push or admin" >&2

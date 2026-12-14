@@ -109,6 +109,10 @@ void main() {
           reason: 'the sign-in screen is still on screen next to the shell',
         );
 
+        // Phase C makes the marketplace the front door: sign-in lands on the club list, and the
+        // board is one tap in.
+        await enterFirstClub(tester);
+
         // The end state the goals file asks for: the home board, for today.
         final board = await pumpUntil(
           tester,
