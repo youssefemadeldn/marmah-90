@@ -27,6 +27,9 @@ public class BookingDetailsDto
     // Which club the booking is with. The marketplace shows several, so the confirmation has to
     // say which one.
     public string? ClubName { get; init; }
+
+    /// The club's own Arabic name, so an Arabic screen shows the club the way the club writes it.
+    public string? ClubNameAr { get; init; }
     public string? ClubLogoUrl { get; init; }
 }
 
@@ -43,6 +46,9 @@ public class BookingProfileDto
 
     /// A player can book at more than one club, so a booking card has to name the club it is at.
     public string? ClubName { get; init; }
+
+    /// The club's own Arabic name, so an Arabic screen shows the club the way the club writes it.
+    public string? ClubNameAr { get; init; }
     public string? ClubLogoUrl { get; init; }
 }
 

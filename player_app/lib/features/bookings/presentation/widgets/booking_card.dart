@@ -19,6 +19,9 @@ class BookingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    // The club writes its own name in both languages; an Arabic screen shows the Arabic one.
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final clubName = (arabic ? booking.clubNameAr : booking.clubName)?.trim();
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -34,7 +37,7 @@ class BookingCard extends StatelessWidget {
                   BookingStatusChip(status: booking.status),
                 ],
               ),
-              if (booking.clubName != null && booking.clubName!.trim().isNotEmpty) ...[
+              if (clubName != null && clubName.isNotEmpty) ...[
                 SizedBox(height: AppSpacing.v4),
                 Row(
                   children: [
@@ -48,7 +51,7 @@ class BookingCard extends StatelessWidget {
                             width: 16.r,
                             height: 16.r,
                             fit: BoxFit.cover,
-                            semanticLabel: booking.clubName,
+                            semanticLabel: clubName,
                             errorBuilder: (_, _, _) => Icon(
                               LucideIcons.building2,
                               size: 14.r,
@@ -62,7 +65,7 @@ class BookingCard extends StatelessWidget {
                     SizedBox(width: AppSpacing.s4),
                     Expanded(
                       child: Text(
-                        booking.clubName!,
+                        clubName,
                         style: AppTextStyles.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

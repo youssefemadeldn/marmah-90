@@ -24,6 +24,7 @@ class Booking extends Equatable {
 
   /// Which club the booking is with. The marketplace has more than one, so a booking has to say.
   final String? clubName;
+  final String? clubNameAr;
   final String? clubLogoUrl;
 
   const Booking({
@@ -38,6 +39,7 @@ class Booking extends Equatable {
     this.cancelledBy,
     this.cancelReason,
     this.clubName,
+    this.clubNameAr,
     this.clubLogoUrl,
   });
 

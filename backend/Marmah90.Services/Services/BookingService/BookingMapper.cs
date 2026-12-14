@@ -45,6 +45,7 @@ public static class BookingMapper
         CancelReason = b.CancelReason,
         CreatedAt = PitchClock.Utc(b.CreatedAt),
         ClubName = club?.Name,
+        ClubNameAr = club?.NameAr,
         ClubLogoUrl = club?.LogoUrl,
     };
 
@@ -58,6 +59,7 @@ public static class BookingMapper
         CanCancelUntil = CanCancelUntil(b, s, nowUtc),
         CancelledBy = b.CancelledBy?.ToString(),
         ClubName = club?.Name,
+        ClubNameAr = club?.NameAr,
         ClubLogoUrl = club?.LogoUrl,
     };
 
