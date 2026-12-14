@@ -40,6 +40,10 @@ public class BookingProfileDto
     public DateTime? HoldExpiresAt { get; init; }
     public DateTime? CanCancelUntil { get; init; }
     public string? CancelledBy { get; init; }
+
+    /// A player can book at more than one club, so a booking card has to name the club it is at.
+    public string? ClubName { get; init; }
+    public string? ClubLogoUrl { get; init; }
 }
 
 public class AdminBookingDetailsDto
