@@ -37,7 +37,7 @@ The order is fixed: A, then B, then C, then D. Build work for a phase happens on
 | A | Player app submitted to the public App Store, accepted, held at manual release and not published | Open. Rejected once under 2.1, corrected, resubmitted 14 December 8:22 AM, now Waiting for Review |
 | B | Backend tenancy foundation: clubs, pitches, club on every operational row, per-club settings, public API unchanged | Built, tested and running on staging. Not on main. Production not migrated. Cannot close without his go |
 | C | Multi-tenant API, role rename, club claim and isolation, super-admin API, Register Your Club, player app 2.2, admin app 1.1 | Backend and admin app built on their branches, tests and CI green. Player app 2.2 and the staging verification are left. The five design questions were settled and the design corrected before code started |
-| D | Angular super-admin portal, logo upload, approval queue, cross-club metrics | Design intent only. No plan, nothing built |
+| D | Angular super-admin portal, logo upload, approval queue, cross-club metrics | Built and running on staging, with its plan and its screen spec. Nine work items, portal CI green, the portal live on its own host. Not on main, and production untouched |
 
 ### Phase A: player app submitted and held at manual release
 
@@ -202,3 +202,19 @@ Recorded so nobody reopens a question that was settled and then moved.
 9. **Commission:** whether it is charged at all, and on what basis. No billing code exists in any phase.
 10. **The phase D portal content**, beyond the scope already written.
 11. **The admin app's App Store position:** reply to the existing rejection now, or let the phase C multi-tenant build answer it, and whether the app belongs on the public store or should be distributed unlisted.
+
+---
+
+## 8. Phase D, in its own words
+
+**Where it stands.** Phase D is built and running on staging. The super-admin portal is a separate web application with its own container and its own host on staging, and it is the only way the platform's own screens exist: sign-in, the club list with each club's figures, one club with its logo and its admins, the queue of clubs waiting for a decision, and the platform's totals. Nothing of it is on main, and production is untouched.
+
+**What was built.** A metrics endpoint that counts the platform and every club on demand rather than storing a copy; club logos uploaded as bytes, checked by their signature rather than their file name, stored on a volume and served under a static route; and the portal itself, in the Marmah 90 design system, Arabic by default and right to left, with every string in both languages. Nine work items, one commit each, with the portal's own CI running its build and its tests on every push.
+
+**The storage deviation, and why.** The design allows a club logo to be a URL. The plan uploads the file instead, and stores it on a disk-backed store behind an interface rather than in an object bucket, because a bucket is a spending decision and spending is his. If he wants real object storage later, the interface is the seam: one implementation changes and nothing else does.
+
+**The screen gate.** The design puts the sign-off in a pull request. His standing rule is no pull request unless he asks, so the spec and the screenshots are delivered as files: `docs/phases/PHASE-D-SCREENS.md` for the spec, `docs/phases/PHASE-D-SCREENS-SHOTS.md` for the screenshots taken from the portal on staging, in both languages, with an empty state and an error state among them.
+
+**What it cost, and what it caught.** Three defects the phase found that the tests had not: the booking list never named the club a booking was at, so a player with bookings at two clubs could not tell the cards apart; the API could not create its media directory as the user it runs as, so the first deploy died in a restart loop; and the bootstrap seeder forced a club onto every account it matched, which a platform admin cannot have, so the second restart loop came from a platform admin existing at all. All three are fixed, each with the check that proves it.
+
+**What is still open.** The portal's own production host, which is a deploy decision and therefore his; and the two formatting and copy points he raised from the screenshots, which are fixed in the portal and remain to be checked in the admin app.
