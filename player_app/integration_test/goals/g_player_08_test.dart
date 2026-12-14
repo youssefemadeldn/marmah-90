@@ -82,6 +82,9 @@ void main() {
       'available-again',
       'The slot the hold was on reads Available again',
       () async {
+        // The board comes back at the top of the day and the card may be below the fold, so the
+        // walk scrolls to it before it reads a status the tree cannot see.
+        await scrollBoardToSlot(tester, slotId);
         final free = await pumpUntil(tester, () {
           return slotStatusOnBoard(tester, slotId) == SlotStatus.available;
         }, timeout: const Duration(seconds: 45));

@@ -590,6 +590,24 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
 
 /// The status a slot card is showing right now, or null when that card is not on
 /// the board.
+/// Scrolls the board until the card for [slotId] is built, the way a person scrolls to find their
+/// own slot again.
+///
+/// The board is a lazy list, so a card below the fold is not in the tree at all, and reading the
+/// tree alone reports a slot that is not there: on run 49284336243 G-PLAYER-08 read null for the
+/// slot it had just released, because the board came back at the top of the day.
+Future<void> scrollBoardToSlot(WidgetTester tester, String slotId) async {
+  final card = find.byKey(HomeKeys.slotCard(slotId));
+  if (card.evaluate().isNotEmpty) return;
+  for (var scrolls = 0; scrolls < 12 && card.evaluate().isEmpty; scrolls++) {
+    final list = find.byKey(HomeKeys.slotList);
+    if (list.evaluate().isEmpty) break;
+    await tester.drag(list, const Offset(0, -420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
 SlotStatus? slotStatusOnBoard(WidgetTester tester, String slotId) {
   final finder = find.byKey(HomeKeys.slotCard(slotId));
   if (finder.evaluate().isEmpty) return null;
