@@ -21,6 +21,22 @@ export interface ClubSummary {
   createdAt: string;
 }
 
+export interface ClubAdmin {
+  id: string;
+  clubId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isBlocked: boolean;
+}
+
+export interface NewClubAdmin {
+  clubId: string;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+}
+
 export interface PlatformTotals {
   clubsActive: number;
   clubsPending: number;
@@ -112,6 +128,20 @@ export class SuperAdminApi {
   reject(id: string, reason: string): Observable<ClubSummary> {
     return this.http
       .post<ApiEnvelope<ClubSummary>>(`${this.base}/club-requests/${id}/reject`, { reason })
+      .pipe(map((b) => b.data));
+  }
+
+  admins(clubId: string): Observable<ClubAdmin[]> {
+    return this.http
+      .get<ApiEnvelope<ClubAdmin[]>>(`${this.base}/club-admins`, { params: { clubId } })
+      .pipe(map((b) => b.data));
+  }
+
+  /// The temporary password is never in this answer: it travels by email, so no screen can read an
+  /// admin's credential back out of the platform.
+  createAdmin(admin: NewClubAdmin): Observable<ClubAdmin> {
+    return this.http
+      .post<ApiEnvelope<ClubAdmin>>(`${this.base}/club-admins`, admin)
       .pipe(map((b) => b.data));
   }
 

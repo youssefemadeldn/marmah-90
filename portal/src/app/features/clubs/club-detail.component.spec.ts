@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { ClubSummary, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
+import { ClubAdmin, ClubSummary, NewClubAdmin, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { ClubDetailComponent } from './club-detail.component';
 
@@ -29,6 +29,22 @@ class FakeApi {
   updateReply: ClubSummary | 'error' = club();
   logoCalls: Array<{ id: string; name: string }> = [];
   logoReply: ClubSummary | 'error' = club({ logoUrl: '/media/clubs/c1.png' });
+  adminsReply: ClubAdmin[] = [
+    { id: 'a1', clubId: 'c1', fullName: 'Ashraf', email: 'ashraf@example.com', phone: '01000000000', isBlocked: false },
+  ];
+  createAdminCalls: NewClubAdmin[] = [];
+  createAdminReply: ClubAdmin | 'error' = {
+    id: 'a2', clubId: 'c1', fullName: 'Mona', email: 'mona@example.com', phone: null, isBlocked: false,
+  };
+
+  admins(): Observable<ClubAdmin[]> {
+    return of(this.adminsReply);
+  }
+
+  createAdmin(admin: NewClubAdmin): Observable<ClubAdmin> {
+    this.createAdminCalls.push(admin);
+    return this.createAdminReply === 'error' ? throwError(() => new Error('boom')) : of(this.createAdminReply);
+  }
 
   club(id: string): Observable<ClubSummary> {
     return this.clubReply === 'error' ? throwError(() => new Error('boom')) : of({ ...this.clubReply, id });
@@ -123,6 +139,35 @@ describe('ClubDetailComponent', () => {
     expect(component.logoError()).toBe(true);
     expect(component.club()?.logoUrl).toBeNull();
     expect(component.preview()).toBeNull();
+  });
+
+  it('lists who administers the club', () => {
+    expect(component.admins().map((a) => a.email)).toEqual(['ashraf@example.com']);
+  });
+
+  it('adds an admin and says where the temporary password went', () => {
+    component.editAdmin('fullName', { target: { value: 'Mona' } } as unknown as Event);
+    component.editAdmin('email', { target: { value: 'mona@example.com' } } as unknown as Event);
+    component.addAdmin(new Event('submit'));
+
+    expect(api.createAdminCalls).toEqual([
+      { clubId: 'c1', fullName: 'Mona', email: 'mona@example.com', phone: null },
+    ]);
+    expect(component.adminCreated()).toBe('mona@example.com');
+    expect(component.admins().length).toBe(2);
+    // The form is cleared so the same person cannot be created twice by a second click.
+    expect(component.adminForm().email).toBe('');
+  });
+
+  it('keeps the details and says so when the account is not created', () => {
+    api.createAdminReply = 'error';
+    component.editAdmin('fullName', { target: { value: 'Mona' } } as unknown as Event);
+    component.editAdmin('email', { target: { value: 'taken@example.com' } } as unknown as Event);
+    component.addAdmin(new Event('submit'));
+
+    expect(component.adminError()).toBe(true);
+    expect(component.adminForm().email).toBe('taken@example.com');
+    expect(component.admins().length).toBe(1);
   });
 
   it('asks before leaving unsaved work, and does not when there is none', () => {

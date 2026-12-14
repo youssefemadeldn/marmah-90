@@ -1,6 +1,6 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ClubSummary, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
+import { ClubAdmin, ClubSummary, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 
@@ -117,6 +117,50 @@ const toForm = (club: Partial<ClubSummary>): ClubForm => ({
         </div>
       </form>
 
+      <section class="m90-card detail__admins">
+        <h2>{{ 'admins' | t }}</h2>
+        @if (adminsLoading()) {
+          <p class="m90-hint">{{ 'loading' | t }}</p>
+        } @else if (admins().length === 0) {
+          <p class="m90-hint">{{ 'adminsEmpty' | t }}</p>
+        } @else {
+          <ul class="detail__admin-list">
+            @for (admin of admins(); track admin.id) {
+              <li>
+                <span class="detail__admin-name">{{ admin.fullName }}</span>
+                <span class="m90-hint">{{ admin.email }}</span>
+                @if (admin.phone) { <span class="m90-hint">{{ admin.phone }}</span> }
+                @if (admin.isBlocked) { <span class="detail__status" data-status="INACTIVE">{{ 'blocked' | t }}</span> }
+              </li>
+            }
+          </ul>
+        }
+
+        <form class="detail__admin-form" (submit)="addAdmin($event)">
+          <label class="detail__field">
+            <span>{{ 'adminFullName' | t }}</span>
+            <input class="m90-field" name="adminFullName" [value]="adminForm().fullName" (input)="editAdmin('fullName', $event)" />
+          </label>
+          <label class="detail__field">
+            <span>{{ 'email' | t }}</span>
+            <input class="m90-field" name="adminEmail" type="email" inputmode="email" [value]="adminForm().email" (input)="editAdmin('email', $event)" />
+          </label>
+          <label class="detail__field">
+            <span>{{ 'adminPhone' | t }} ({{ 'optional' | t }})</span>
+            <input class="m90-field" name="adminPhone" inputmode="tel" [value]="adminForm().phone" (input)="editAdmin('phone', $event)" />
+          </label>
+          <div class="detail__actions detail__field--wide">
+            @if (adminError()) { <p class="m90-error" role="alert">{{ 'errorAdmin' | t }}</p> }
+            @if (adminCreated(); as created) {
+              <p class="detail__saved" role="status">{{ 'adminCreated' | t }} {{ created }}</p>
+            }
+            <button class="m90-button" type="submit" [disabled]="creatingAdmin()">
+              {{ creatingAdmin() ? ('saving' | t) : ('addAdmin' | t) }}
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section class="m90-card detail__applicant">
         <h2>{{ 'applicantContact' | t }}</h2>
         <dl>
@@ -152,6 +196,11 @@ const toForm = (club: Partial<ClubSummary>): ClubForm => ({
       .detail__file { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
       .detail__actions { display: flex; align-items: center; gap: var(--m90-space-3); }
       .detail__saved { color: var(--m90-primary); margin: 0; }
+      .detail__admins { margin-bottom: var(--m90-space-4); }
+      .detail__admin-list { list-style: none; padding: 0; margin: 0 0 var(--m90-space-4); display: grid; gap: var(--m90-space-2); }
+      .detail__admin-list li { display: flex; align-items: center; gap: var(--m90-space-3); flex-wrap: wrap; }
+      .detail__admin-name { font-weight: 600; }
+      .detail__admin-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--m90-space-3); border-top: 1px solid var(--m90-divider); padding-top: var(--m90-space-4); }
       .detail__applicant dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px var(--m90-space-4); margin: 0 0 var(--m90-space-3); }
       .detail__applicant dt { color: var(--m90-text-hint); }
       .detail__applicant dd { margin: 0; }
@@ -175,12 +224,68 @@ export class ClubDetailComponent {
   readonly uploading = signal(false);
   readonly logoError = signal(false);
 
+  readonly admins = signal<ClubAdmin[]>([]);
+  readonly adminsLoading = signal(true);
+  readonly adminForm = signal({ fullName: '', email: '', phone: '' });
+  readonly creatingAdmin = signal(false);
+  readonly adminError = signal(false);
+  readonly adminCreated = signal<string | null>(null);
+
   readonly dirty = computed(() => this.snapshot() !== '' && JSON.stringify(this.form()) !== this.snapshot());
 
   private readonly id = this.route.snapshot.paramMap.get('id') ?? '';
 
   constructor() {
     this.load();
+    this.loadAdmins();
+  }
+
+  loadAdmins(): void {
+    this.adminsLoading.set(true);
+    this.api.admins(this.id).subscribe({
+      next: (admins) => {
+        this.admins.set(admins);
+        this.adminsLoading.set(false);
+      },
+      error: () => this.adminsLoading.set(false),
+    });
+  }
+
+  editAdmin(field: 'fullName' | 'email' | 'phone', event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    this.adminForm.update((form) => ({ ...form, [field]: value }));
+    this.adminError.set(false);
+    this.adminCreated.set(null);
+  }
+
+  /// A new admin is a new person's account: the password is generated here, mailed to them, and
+  /// never shown on this screen or returned by the API.
+  addAdmin(event: Event): void {
+    event.preventDefault();
+    if (this.creatingAdmin()) return;
+    const form = this.adminForm();
+    if (!form.fullName.trim() || !form.email.trim()) return;
+    this.creatingAdmin.set(true);
+    this.adminError.set(false);
+    this.api
+      .createAdmin({
+        clubId: this.id,
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim() || null,
+      })
+      .subscribe({
+        next: (admin) => {
+          this.admins.update((admins) => [...admins, admin]);
+          this.adminForm.set({ fullName: '', email: '', phone: '' });
+          this.creatingAdmin.set(false);
+          this.adminCreated.set(admin.email);
+        },
+        error: () => {
+          this.creatingAdmin.set(false);
+          this.adminError.set(true);
+        },
+      });
   }
 
   load(): void {

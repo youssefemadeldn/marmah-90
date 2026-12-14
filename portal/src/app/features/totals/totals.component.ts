@@ -11,6 +11,9 @@ import { TPipe } from '../../core/i18n/t.pipe';
     <h1>{{ 'totals' | t }}</h1>
     @if (loading()) {
       <p class="m90-hint">{{ 'loading' | t }}</p>
+    } @else if (error()) {
+      <p class="m90-error" role="alert">{{ 'errorGeneric' | t }}</p>
+      <button class="m90-button" type="button" (click)="load()">{{ 'retry' | t }}</button>
     } @else if (metrics(); as m) {
       <section class="totals">
         <div class="m90-card"><span class="totals__value">{{ m.totals.clubsActive }}</span><span class="m90-hint">{{ 'clubsActive' | t }}</span></div>
@@ -35,14 +38,24 @@ export class TotalsComponent {
   private readonly api = inject(SuperAdminApi);
   readonly metrics = signal<Metrics | null>(null);
   readonly loading = signal(true);
+  readonly error = signal(false);
 
   constructor() {
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(false);
     this.api.metrics().subscribe({
       next: (metrics) => {
         this.metrics.set(metrics);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false),
+      error: () => {
+        this.error.set(true);
+        this.loading.set(false);
+      },
     });
   }
 }
