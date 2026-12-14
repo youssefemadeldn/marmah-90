@@ -67,8 +67,11 @@ while : ; do
     exit 0
   fi
 
-  if grep -qE 'Received status code 429|Too Many Requests|Gradle threw an error while downloading artifacts from the network|Could not GET .https://' "$LOG"; then
-    echo "== build: attempt $attempt failed while downloading build dependencies (Maven Central answered 429 or the download did not complete); that is the network, not the app" >&2
+  # The SDK's own downloads belong in this list: on run 49354255097 the NDK zip arrived truncated
+  # ("Error reading Zip content from a SeekableByteChannel"), sdkmanager exited 1, and the build was
+  # called a compile error and not retried, so a day of walks ended on a half-downloaded package.
+  if grep -qE 'Received status code 429|Too Many Requests|Gradle threw an error while downloading artifacts from the network|Could not GET .https://|while preparing SDK package|Error reading Zip content|sdkmanager.*non-zero exit value 1' "$LOG"; then
+    echo "== build: attempt $attempt failed while downloading build dependencies or the Android SDK (a 429, a truncated SDK package, or an incomplete download); that is the network, not the app" >&2
   else
     echo "== build: attempt $attempt failed to compile, and a compile error reads the same on every attempt" >&2
     exit "$status"
