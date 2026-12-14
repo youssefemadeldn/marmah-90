@@ -102,7 +102,7 @@ public class BookingService(
             return Fail<BookingDetailsDto>(ErrorCodes.SlotNotAvailable, 409);
         }
 
-        await slotEvents.ChangedAsync(slot.BusinessDate);
+        await slotEvents.ChangedAsync(slot.ClubId, slot.BusinessDate);
         return ServiceResult<BookingDetailsDto>.Created(await DetailsAsync(booking, settings, now));
     }
 
@@ -128,7 +128,7 @@ public class BookingService(
             {
                 MarkExpired(booking, now);
                 await unitOfWork.SaveChangesAsync();
-                await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
+                await slotEvents.ChangedAsync(booking.ClubId, booking.Slot.BusinessDate);
             }
 
             return Fail<BookingDetailsDto>(ErrorCodes.HoldExpired, 409);
@@ -139,7 +139,7 @@ public class BookingService(
         booking.HoldExpiresAt = null;
         await unitOfWork.SaveChangesAsync();
 
-        await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
+        await slotEvents.ChangedAsync(booking.ClubId, booking.Slot.BusinessDate);
         return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
     }
 
@@ -178,7 +178,7 @@ public class BookingService(
         Cancel(booking, Data.Enums.CancelledBy.Player, null, null, now);
         await unitOfWork.SaveChangesAsync();
 
-        await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
+        await slotEvents.ChangedAsync(booking.ClubId, booking.Slot.BusinessDate);
         return ServiceResult<BookingDetailsDto>.Ok(await DetailsAsync(booking, settings, now));
     }
 
@@ -289,7 +289,7 @@ public class BookingService(
             return Fail<AdminBookingDetailsDto>(ErrorCodes.SlotNotAvailable, 409);
         }
 
-        await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
+        await slotEvents.ChangedAsync(booking.ClubId, booking.Slot.BusinessDate);
         return ServiceResult<AdminBookingDetailsDto>.Created(BookingMapper.ToAdminDetails(booking, now));
     }
 
@@ -311,7 +311,7 @@ public class BookingService(
         Cancel(booking, Data.Enums.CancelledBy.Admin, adminUserId, reason, now);
         await unitOfWork.SaveChangesAsync();
 
-        await slotEvents.ChangedAsync(booking.Slot.BusinessDate);
+        await slotEvents.ChangedAsync(booking.ClubId, booking.Slot.BusinessDate);
         await NotifyPlayerOfAdminCancelAsync(booking);
         return ServiceResult<AdminBookingDetailsDto>.Ok(BookingMapper.ToAdminDetails(booking, now));
     }

@@ -20,9 +20,9 @@ public class SlotsHub : Hub
 
     private static readonly ConcurrentDictionary<string, HashSet<string>> GroupsByConnection = new();
 
-    public async Task JoinDay(string date)
+    public async Task JoinDay(string clubId, string date)
     {
-        var group = SlotEvents.TopicFor(ParseDay(date));
+        var group = SlotEvents.TopicFor(ParseClub(clubId), ParseDay(date));
         var groups = GroupsByConnection.GetOrAdd(Context.ConnectionId, _ => new HashSet<string>());
         lock (groups)
         {
@@ -34,9 +34,9 @@ public class SlotsHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, group);
     }
 
-    public async Task LeaveDay(string date)
+    public async Task LeaveDay(string clubId, string date)
     {
-        var group = SlotEvents.TopicFor(ParseDay(date));
+        var group = SlotEvents.TopicFor(ParseClub(clubId), ParseDay(date));
         if (GroupsByConnection.TryGetValue(Context.ConnectionId, out var groups))
             lock (groups) groups.Remove(group);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
@@ -47,6 +47,11 @@ public class SlotsHub : Hub
         GroupsByConnection.TryRemove(Context.ConnectionId, out _);
         return base.OnDisconnectedAsync(exception);
     }
+
+    private static Guid ParseClub(string clubId)
+        => Guid.TryParse(clubId, out var club)
+            ? club
+            : throw new HubException("clubId must be a club id");
 
     private static DateOnly ParseDay(string date)
         => DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day)
@@ -59,7 +64,10 @@ public class SignalRSlotLiveBroadcaster(IHubContext<SlotsHub> hubContext) : ISlo
 {
     public const string EventName = "slotsChanged";
 
-    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
-        => hubContext.Clients.Group(SlotEvents.TopicFor(businessDate))
-            .SendCoreAsync(EventName, new object?[] { new { date = businessDate.ToString("yyyy-MM-dd") } }, ct);
+    public Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default)
+        => hubContext.Clients.Group(SlotEvents.TopicFor(clubId, businessDate))
+            .SendCoreAsync(EventName, new object?[]
+            {
+                new { clubId = clubId.ToString(), date = businessDate.ToString("yyyy-MM-dd") },
+            }, ct);
 }

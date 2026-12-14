@@ -65,11 +65,11 @@ public class FakePushSender : IPushSender
 
 public class FakeLiveBroadcaster : ISlotLiveBroadcaster
 {
-    public List<DateOnly> Broadcasts { get; } = [];
+    public List<(Guid ClubId, DateOnly Date)> Broadcasts { get; } = [];
 
-    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
+    public Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default)
     {
-        Broadcasts.Add(businessDate);
+        Broadcasts.Add((clubId, businessDate));
         return Task.CompletedTask;
     }
 }
