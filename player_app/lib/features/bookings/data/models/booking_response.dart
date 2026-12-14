@@ -18,6 +18,8 @@ class BookingResponse {
       canCancelUntil: _date(json['canCancelUntil']),
       cancelledBy: json['cancelledBy'] as String?,
       cancelReason: json['cancelReason'] as String?,
+      clubName: json['clubName'] as String?,
+      clubLogoUrl: json['clubLogoUrl'] as String?,
     );
   }
 }
