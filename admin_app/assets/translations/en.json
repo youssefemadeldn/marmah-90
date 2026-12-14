@@ -167,7 +167,10 @@
   "clubNoteOptional": "Note (optional)",
   "registerClubSubmit": "Submit the application",
   "registerClubDoneTitle": "Application received",
-  "registerClubDoneBody": "We answer within {days} business days. We call the phone number you gave us.",
   "registerClubFailed": "The application did not go through. Check your connection and try again.",
-  "backToSignIn": "Back to sign in"
+  "backToSignIn": "Back to sign in",
+  "registerClubDoneBodyOne": "We answer within 1 business day. We call the phone number you gave us.",
+  "registerClubDoneBodyTwo": "We answer within 2 business days. We call the phone number you gave us.",
+  "registerClubDoneBodyFew": "We answer within {days} business days. We call the phone number you gave us.",
+  "registerClubDoneBodyMany": "We answer within {days} business days. We call the phone number you gave us."
 }
