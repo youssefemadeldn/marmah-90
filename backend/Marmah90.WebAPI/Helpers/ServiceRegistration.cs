@@ -58,6 +58,11 @@ public static class ServiceRegistration
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddHttpClient<IEmailSender, ResendEmailSender>();
+        // Club logos on disk behind the interface; a bucket becomes a second implementation.
+        // The configuration goes into the container too, because the store reads its path from it
+        // and a host that builds its own container (the test host) has no ambient one.
+        services.AddSingleton(configuration);
+        services.AddSingleton<IClubLogoStore, DiskClubLogoStore>();
 
         var firebasePath = configuration[$"{FirebaseOptions.Section}:CredentialsPath"];
         var firebaseJson = configuration[$"{FirebaseOptions.Section}:CredentialsJson"];

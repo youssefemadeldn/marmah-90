@@ -25,6 +25,7 @@ public interface ISuperAdminService
     Task<ServiceResult<ClubAdminDto>> CreateAdminAsync(CreateClubAdminDto dto, Guid actorId);
     Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId);
     Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync();
+    Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -35,6 +36,7 @@ public class SuperAdminService(
     IUnitOfWork unitOfWork,
     UserManager<AppUser> userManager,
     IEmailSender emailSender,
+    IClubLogoStore logoStore,
     IClock clock,
     ILogger<SuperAdminService> logger,
     IStringLocalizer<SuperAdminService> localizer) : ISuperAdminService
@@ -274,6 +276,48 @@ public class SuperAdminService(
             Totals = totals,
             Clubs = clubs.Select(For).ToList(),
         });
+    }
+
+    /// <summary>The extensions a logo may have, decided by the bytes and never by the file name.</summary>
+    private static readonly (string Extension, string ContentType, byte[] Magic)[] LogoSignatures =
+    [
+        (".png", "image/png", [0x89, 0x50, 0x4E, 0x47]),
+        (".jpg", "image/jpeg", [0xFF, 0xD8, 0xFF]),
+        (".webp", "image/webp", "RIFF"u8.ToArray()),
+    ];
+
+    public const int MaxLogoBytes = 2 * 1024 * 1024;
+
+    public async Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(
+        Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(id);
+        if (club is null) return NotFound();
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        if (bytes.Length == 0)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+        if (bytes.Length > MaxLogoBytes)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        // The file name and the browser's content type are claims; the first bytes are not.
+        var signature = LogoSignatures.FirstOrDefault(s => bytes.AsSpan().StartsWith(s.Magic));
+        if (signature.ContentType is null)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        using var stream = new MemoryStream(bytes);
+        var url = await logoStore.SaveAsync(club.Id, stream, signature.Extension, ct);
+
+        club.LogoUrl = url;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, club.Id, "club.logo.changed", new { Url = url });
+        await unitOfWork.SaveChangesAsync();
+
+        logger.LogInformation("Club {ClubId} logo set by {ActorId}", club.Id, actorId);
+        return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
     }
 
     private async Task AuditAsync(Guid actorId, Guid? clubId, string action, object payload)

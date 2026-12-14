@@ -45,3 +45,14 @@ public interface ISlotLiveBroadcaster
 {
     Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default);
 }
+
+/// <summary>Where a club's logo lives. The disk implementation is the one this phase ships; a
+/// bucket becomes a second implementation, and nothing that calls this changes.</summary>
+public interface IClubLogoStore
+{
+    /// <summary>Stores the bytes and answers the public path the apps load, e.g. /media/clubs/x.png.</summary>
+    Task<string> SaveAsync(Guid clubId, Stream content, string extension, CancellationToken ct = default);
+
+    /// <summary>The directory the store writes to, so the host can serve it.</summary>
+    string Root();
+}
