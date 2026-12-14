@@ -205,12 +205,16 @@ public class BookingService(
         var total = await repo.CountWithSpecAsync(spec);
 
         // A player's bookings span clubs, so each one is displayed with the settings of the
-        // club it was made at: the cancel window is that club's, not a global one.
+        // club it was made at: the cancel window is that club's, not a global one. The club itself
+        // comes with it, because a player with bookings at two clubs cannot tell the cards apart
+        // without its name.
         var settingsByClub = await SettingsByClubAsync(items.Select(TenantClub.Of));
+        var clubsById = await ClubsByIdAsync(items.Select(TenantClub.Of));
 
         var page = new PaginatedResultDto<BookingProfileDto>
         {
-            Items = items.Select(b => BookingMapper.ToProfile(b, settingsByClub[TenantClub.Of(b)], now)).ToList(),
+            Items = items.Select(b => BookingMapper.ToProfile(
+                b, settingsByClub[TenantClub.Of(b)], now, clubsById.GetValueOrDefault(TenantClub.Of(b)))).ToList(),
             Page = paging.PageIndex,
             PageSize = paging.PageSize,
             Total = total,
@@ -369,6 +373,18 @@ public class BookingService(
             // A push failure never blocks the cancellation that already happened.
             logger.LogWarning(ex, "Cancel push failed for booking {BookingId}", booking.Id);
         }
+    }
+
+    private async Task<Dictionary<Guid, Club>> ClubsByIdAsync(IEnumerable<Guid> clubIds)
+    {
+        var clubs = new Dictionary<Guid, Club>();
+        foreach (var clubId in clubIds.Distinct())
+        {
+            if (clubId == Guid.Empty) continue;
+            if (await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId) is { } club)
+                clubs[clubId] = club;
+        }
+        return clubs;
     }
 
     private async Task<Dictionary<Guid, PitchSettings>> SettingsByClubAsync(IEnumerable<Guid> clubIds)

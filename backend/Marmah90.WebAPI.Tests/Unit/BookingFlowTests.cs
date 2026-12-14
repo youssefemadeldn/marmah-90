@@ -93,6 +93,27 @@ public class BookingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_players_booking_names_the_club_it_is_with()
+    {
+        // A player can book at more than one club, so a card that does not name its club is a card
+        // they cannot place. The list the app reads is the one that has to carry it.
+        var slot = _slots[3];
+        var held = await Hold(_player.Id, slot);
+        await Confirm(_player.Id, held.Data!.Id);
+
+        var mine = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
+            .GetMineAsync(_player.Id, true, new PaginationSpecification()));
+
+        mine.Success.Should().BeTrue();
+        var booking = mine.Data!.Items.Single(b => b.Id == held.Data.Id);
+        booking.ClubName.Should().NotBeNullOrWhiteSpace();
+        using var scope = _host.Scope();
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var club = await db.Clubs.FirstAsync(c => c.Id == slot.ClubId);
+        booking.ClubName.Should().Be(club.Name);
+    }
+
+    [Fact]
     public async Task Confirm_after_the_timer_returns_HOLD_EXPIRED_and_frees_the_slot()
     {
         var held = await Hold(_player.Id, _slots[2]);
