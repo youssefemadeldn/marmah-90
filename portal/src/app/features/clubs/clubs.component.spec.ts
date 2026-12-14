@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { ClubSummary, Metrics, SuperAdminApi } from '../../core/api/super-admin.api';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -68,7 +69,7 @@ describe('ClubsComponent', () => {
     localStorage.clear();
     api = new FakeApi();
     TestBed.configureTestingModule({
-      providers: [{ provide: SuperAdminApi, useValue: api }],
+      providers: [{ provide: SuperAdminApi, useValue: api }, provideRouter([])],
     });
     TestBed.inject(LanguageService).set('en');
   });

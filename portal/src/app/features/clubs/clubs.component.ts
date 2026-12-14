@@ -1,5 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ClubMetrics, ClubSummary, Metrics, SuperAdminApi } from '../../core/api/super-admin.api';
 import { TPipe } from '../../core/i18n/t.pipe';
 
@@ -8,7 +9,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
 /// come from the same endpoint as the totals screen, read per club.
 @Component({
   selector: 'm90-clubs',
-  imports: [TPipe, DecimalPipe],
+  imports: [TPipe, DecimalPipe, RouterLink],
   template: `
     <div class="clubs__head">
       <h1>{{ 'clubs' | t }}</h1>
@@ -66,7 +67,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
             @for (row of rows(); track row.club.id) {
               <tr>
                 <td>
-                  <span class="clubs__name">{{ row.club.name }}</span>
+                  <a class="clubs__name" [routerLink]="['/clubs', row.club.id]">{{ row.club.name }}</a>
                   @if (row.club.nameAr) { <span class="m90-hint">{{ row.club.nameAr }}</span> }
                 </td>
                 <td>{{ row.club.city || '—' }}</td>
@@ -105,7 +106,8 @@ import { TPipe } from '../../core/i18n/t.pipe';
       .clubs__table td { padding: var(--m90-space-3) var(--m90-space-4); border-bottom: 1px solid var(--m90-divider); vertical-align: middle; }
       .clubs__table tbody tr:last-child td { border-bottom: 0; }
       .clubs__num { text-align: end; font-variant-numeric: tabular-nums; }
-      .clubs__name { color: var(--m90-text); font-weight: 600; display: block; }
+      .clubs__name { color: var(--m90-text); font-weight: 600; display: block; text-decoration: none; }
+      .clubs__name:hover { color: var(--m90-primary); }
       .clubs__status { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--m90-primary-container); color: var(--m90-on-primary-container); white-space: nowrap; }
       .clubs__status[data-status='PENDING'] { background: #3a2f12; color: var(--m90-warning); }
       .clubs__status[data-status='INACTIVE'] { background: #1b2620; color: var(--m90-text-hint); }
