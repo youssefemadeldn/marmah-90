@@ -145,8 +145,10 @@ public class MigrationSmokeTests
         }
     }
 
-    // Inserts the minimum an Identity row needs, then removes it again. Returns the exception the
-    // database raised, or null when the row was accepted.
+    // Inserts the minimum an Identity row needs, then removes it again. Every column the entity
+    // declares NOT NULL is named here: a column left out raises a not-null violation, which would
+    // mask the check constraint this test is about. Returns the exception the database raised, or
+    // null when the row was accepted.
     private static async Task<Exception?> TryInsertUserAsync(NpgsqlConnection connection, string role, Guid? clubId)
     {
         var id = Guid.NewGuid();
@@ -155,9 +157,11 @@ public class MigrationSmokeTests
             "INSERT INTO \"AspNetUsers\" (\"Id\",\"FullName\",\"Role\",\"ClubId\",\"UserName\"," +
             "\"NormalizedUserName\",\"Email\",\"NormalizedEmail\",\"EmailConfirmed\",\"PasswordHash\"," +
             "\"SecurityStamp\",\"ConcurrencyStamp\",\"PhoneNumberConfirmed\",\"TwoFactorEnabled\"," +
-            "\"LockoutEnabled\",\"AccessFailedCount\") VALUES " +
+            "\"LockoutEnabled\",\"AccessFailedCount\",\"IsBlocked\",\"PreferredLanguage\",\"CreatedAt\"," +
+            "\"NotifyAnnouncements\",\"NotifyOffers\",\"NotifyScheduleChanges\") VALUES " +
             $"('{id}','Smoke {role}','{role}',{club},'smoke{id:N}@example.test','SMOKE{id:N}@EXAMPLE.TEST'," +
-            $"'smoke{id:N}@example.test','SMOKE{id:N}@EXAMPLE.TEST',true,'x','x','x',false,false,true,0)";
+            $"'smoke{id:N}@example.test','SMOKE{id:N}@EXAMPLE.TEST',true,'x','x','x',false,false,true,0," +
+            "false,0,now(),true,true,true)";
         try
         {
             await using var insert = new NpgsqlCommand(sql, connection);
