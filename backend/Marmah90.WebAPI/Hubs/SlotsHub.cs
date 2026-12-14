@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Marmah90.Services.Abstractions;
+using Marmah90.WebAPI.Helpers;
 using Marmah90.Services.Services.SlotService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -22,7 +23,11 @@ public class SlotsHub : Hub
 
     public async Task JoinDay(string clubId, string date)
     {
-        var group = SlotEvents.TopicFor(ParseClub(clubId), ParseDay(date));
+        var club = ParseClub(clubId);
+        // A player may watch any club they can book at; a club admin only its own.
+        if (Context.User?.GetRole() == Data.Enums.UserRole.CLUB_ADMIN && Context.User.GetClubId() != club)
+            throw new HubException("You can only watch your own club's days.");
+        var group = SlotEvents.TopicFor(club, ParseDay(date));
         var groups = GroupsByConnection.GetOrAdd(Context.ConnectionId, _ => new HashSet<string>());
         lock (groups)
         {
