@@ -101,6 +101,20 @@ export class SuperAdminApi {
       .pipe(map((b) => b.data));
   }
 
+  approve(id: string): Observable<ClubSummary> {
+    return this.http
+      .post<ApiEnvelope<ClubSummary>>(`${this.base}/club-requests/${id}/approve`, {})
+      .pipe(map((b) => b.data));
+  }
+
+  /// A refusal without a reason is refused by the API too; the box here exists so the admin has to
+  /// think about the words the applicant will read.
+  reject(id: string, reason: string): Observable<ClubSummary> {
+    return this.http
+      .post<ApiEnvelope<ClubSummary>>(`${this.base}/club-requests/${id}/reject`, { reason })
+      .pipe(map((b) => b.data));
+  }
+
   metrics(): Observable<Metrics> {
     return this.http.get<ApiEnvelope<Metrics>>(`${this.base}/metrics`).pipe(map((b) => b.data));
   }

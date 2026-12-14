@@ -129,6 +129,46 @@ public class SuperAdminTests : IClassFixture<ApiShapeHost>
     }
 
     [Fact]
+    public async Task Rejecting_a_request_keeps_the_applicants_words_and_records_the_reason()
+    {
+        var clubId = AddPendingClub("Refused Club");
+        using (var scope = _host.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+            var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+            var club = await db.Clubs.SingleAsync(c => c.Id == clubId);
+            club.Note = "We open at six and have two courts";
+            await db.SaveChangesAsync();
+        }
+
+        using var client = ClientWith(SuperAdminToken());
+        using var rejected = await client.PostAsJsonAsync(
+            $"/api/v1/super-admin/club-requests/{clubId}/reject",
+            new { reason = "The address is outside the city we cover" });
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK, await rejected.Content.ReadAsStringAsync());
+
+        using var check = _host.Services.CreateScope();
+        check.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var after = check.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var refused = await after.Clubs.SingleAsync(c => c.Id == clubId);
+        refused.Status.Should().Be(ClubStatus.INACTIVE);
+        refused.Note.Should().Be("We open at six and have two courts");
+
+        var audit = await after.AuditLogs.SingleAsync(a => a.ClubId == clubId && a.Action == "club-request.reject");
+        audit.Payload.Should().Contain("The address is outside the city we cover");
+    }
+
+    [Fact]
+    public async Task A_request_cannot_be_refused_without_a_reason()
+    {
+        var clubId = AddPendingClub("No Reason Club");
+        using var client = ClientWith(SuperAdminToken());
+        using var rejected = await client.PostAsJsonAsync(
+            $"/api/v1/super-admin/club-requests/{clubId}/reject", new { reason = "   " });
+        rejected.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await rejected.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task A_club_admin_cannot_reach_the_super_admin_surface()
     {
         using var client = ClientWith(_host.AdminToken);

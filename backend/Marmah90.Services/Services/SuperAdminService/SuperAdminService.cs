@@ -175,12 +175,15 @@ public class SuperAdminService(
         var club = await repo.GetByIdAsync(id);
         if (club is null) return NotFound();
         if (club.Status != ClubStatus.PENDING) return Invalid();
+        if (string.IsNullOrWhiteSpace(dto.Reason)) return Invalid();
 
         club.Status = ClubStatus.INACTIVE;
-        club.Note = dto.Reason.Trim();
         club.UpdatedAt = clock.UtcNow;
         repo.Update(club);
-        await AuditAsync(actorId, club.Id, "club-request.reject", new { club.Name, Reason = club.Note });
+        // The note is what the applicant wrote when they registered; the reason a request was
+        // refused is the platform's record of the decision, and it goes in the audit log rather
+        // than over their words.
+        await AuditAsync(actorId, club.Id, "club-request.reject", new { club.Name, Reason = dto.Reason.Trim() });
         await unitOfWork.SaveChangesAsync();
 
         return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
