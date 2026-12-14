@@ -75,9 +75,12 @@ public static class BootstrapSeeder
 
             if (existing is not null)
             {
-                // Every admin belongs to the launch club. Set here as well as at creation, so an
-                // admin row that predates the club gets one on the next start.
-                if (existing.ClubId != LaunchTenant.ClubId)
+                // Every club admin belongs to the launch club. Set here as well as at creation, so
+                // an admin row that predates the club gets one on the next start. A platform admin
+                // is not a club admin and must keep no club: giving one a club breaks the role and
+                // club constraint, which took staging down on 2026-12-14 with the API in a restart
+                // loop over a seed entry for a super admin.
+                if (existing.Role == UserRole.CLUB_ADMIN && existing.ClubId != LaunchTenant.ClubId)
                 {
                     existing.ClubId = LaunchTenant.ClubId;
                     await context.SaveChangesAsync();
