@@ -124,8 +124,15 @@ void main() {
       'card-names-the-club',
       'The booking card says which club the booking is with',
       () async {
+        // The tile shows the club's name in the screen's language and the card shows the same name,
+        // which on an Arabic screen is the Arabic one. Run 49345907024 compared only the canonical
+        // English field against the Arabic tile and called the card nameless while the Arabic name
+        // was on it.
         final named = find.byWidgetPredicate(
-          (widget) => widget is BookingCard && widget.booking.clubName == secondClubName,
+          (widget) =>
+              widget is BookingCard &&
+              (widget.booking.clubName == secondClubName ||
+                  widget.booking.clubNameAr == secondClubName),
         );
         final found = await pumpUntil(tester, () => named.evaluate().isNotEmpty);
         expect(
