@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
 using Marmah90.Data.Tenancy;
@@ -108,6 +109,23 @@ public class ClubService(
             CloseTime = new TimeOnly(2, 0),
             SlotMinutes = 90,
             TimeZoneId = "Africa/Cairo",
+        });
+        // An applicant has no account, so the actor is null; the club id is the row the request
+        // created, which is what a super admin approves later.
+        await unitOfWork.Repository<AuditLog, Guid>().AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = null,
+            ClubId = club.Id,
+            Action = "club.requested",
+            Payload = JsonSerializer.Serialize(new
+            {
+                club.Name,
+                club.City,
+                club.ContactName,
+                club.ContactEmail,
+            }),
+            CreatedAt = now,
         });
         await unitOfWork.SaveChangesAsync();
 
