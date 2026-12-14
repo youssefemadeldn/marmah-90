@@ -74,11 +74,39 @@ public class MigrationSmokeTests
                     .Should().Be("NO", $"{table}.{column} is a tenant key and must be required");
             }
 
-            // AspNetUsers.ClubId stays nullable in phase B: the role and club constraint is phase C.
+            // AspNetUsers.ClubId stays nullable for the whole design: a player and a super admin
+            // belong to no single club. What changed in phase C is that the row's role decides
+            // whether it is required.
             (await ScalarAsync(connection,
                     "SELECT is_nullable FROM information_schema.columns " +
                     "WHERE table_name = 'AspNetUsers' AND column_name = 'ClubId'"))
                 .Should().Be("YES");
+
+            // The role and club constraint, added after the rename in the same migration.
+            (await ScalarAsync(connection,
+                    "SELECT count(*) FROM pg_constraint WHERE conname = 'CK_AspNetUsers_Role_Club'"))
+                .Should().Be(1);
+
+            // The three columns Register Your Club writes onto the club row.
+            foreach (var column in new[] { "ContactName", "ContactEmail", "Note" })
+            {
+                (await ScalarAsync(connection,
+                        "SELECT count(*) FROM information_schema.columns " +
+                        $"WHERE table_name = 'Clubs' AND column_name = '{column}'"))
+                    .Should().Be(1, $"Clubs.{column} carries what the applicant typed");
+            }
+
+            // A club admin belongs to exactly one club; a player and a super admin belong to none.
+            // The two illegal shapes are refused by the database, not only by the application.
+            (await TryInsertUserAsync(connection, "CLUB_ADMIN", null)).Should().NotBeNull()
+                .And.Subject.As<PostgresException>().SqlState.Should().Be(PostgresErrorCodes.CheckViolation);
+            (await TryInsertUserAsync(connection, "PLAYER", LaunchTenant.ClubId)).Should().NotBeNull()
+                .And.Subject.As<PostgresException>().SqlState.Should().Be(PostgresErrorCodes.CheckViolation);
+            (await TryInsertUserAsync(connection, "SUPER_ADMIN", LaunchTenant.ClubId)).Should().NotBeNull()
+                .And.Subject.As<PostgresException>().SqlState.Should().Be(PostgresErrorCodes.CheckViolation);
+            (await TryInsertUserAsync(connection, "CLUB_ADMIN", LaunchTenant.ClubId)).Should().BeNull();
+            (await TryInsertUserAsync(connection, "PLAYER", null)).Should().BeNull();
+            (await TryInsertUserAsync(connection, "SUPER_ADMIN", null)).Should().BeNull();
 
             // Uniqueness moved to the pitch, and the global index is gone.
             (await ScalarAsync(connection,
@@ -105,6 +133,33 @@ public class MigrationSmokeTests
             await maintenance.OpenAsync();
             await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{databaseName}\" WITH (FORCE)", maintenance);
             await drop.ExecuteNonQueryAsync();
+        }
+    }
+
+    // Inserts the minimum an Identity row needs, then removes it again. Returns the exception the
+    // database raised, or null when the row was accepted.
+    private static async Task<Exception?> TryInsertUserAsync(NpgsqlConnection connection, string role, Guid? clubId)
+    {
+        var id = Guid.NewGuid();
+        var club = clubId is { } value ? $"'{value}'" : "NULL";
+        var sql =
+            "INSERT INTO \"AspNetUsers\" (\"Id\",\"FullName\",\"Role\",\"ClubId\",\"UserName\"," +
+            "\"NormalizedUserName\",\"Email\",\"NormalizedEmail\",\"EmailConfirmed\",\"PasswordHash\"," +
+            "\"SecurityStamp\",\"ConcurrencyStamp\",\"PhoneNumberConfirmed\",\"TwoFactorEnabled\"," +
+            "\"LockoutEnabled\",\"AccessFailedCount\") VALUES " +
+            $"('{id}','Smoke {role}','{role}',{club},'smoke{id:N}@example.test','SMOKE{id:N}@EXAMPLE.TEST'," +
+            $"'smoke{id:N}@example.test','SMOKE{id:N}@EXAMPLE.TEST',true,'x','x','x',false,false,true,0)";
+        try
+        {
+            await using var insert = new NpgsqlCommand(sql, connection);
+            await insert.ExecuteNonQueryAsync();
+            await using var delete = new NpgsqlCommand($"DELETE FROM \"AspNetUsers\" WHERE \"Id\" = '{id}'", connection);
+            await delete.ExecuteNonQueryAsync();
+            return null;
+        }
+        catch (PostgresException ex)
+        {
+            return ex;
         }
     }
 

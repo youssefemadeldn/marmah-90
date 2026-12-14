@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213143500_EnforceTenantColumns";
+    public override string LastMigrationId => "20261214065326_RenameRolesAndConstrainUsers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -313,6 +313,14 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(5, 4)
                     .HasColumnType("numeric(5,4)");
 
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("ContactName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<string>("ContactPhone")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
@@ -342,6 +350,10 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("NameAr")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
 
                 b.Property<string>("SettingsJson")
                     .HasColumnType("jsonb");

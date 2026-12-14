@@ -34,6 +34,9 @@ public class ClubConfiguration : IEntityTypeConfiguration<Club>
         builder.Property(x => x.AddressLine).HasMaxLength(200);
         builder.Property(x => x.City).HasMaxLength(100);
         builder.Property(x => x.ContactPhone).HasMaxLength(20);
+        builder.Property(x => x.ContactName).HasMaxLength(100);
+        builder.Property(x => x.ContactEmail).HasMaxLength(200);
+        builder.Property(x => x.Note).HasMaxLength(1000);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.CommissionRate).HasPrecision(5, 4);
         builder.Property(x => x.SettingsJson).HasColumnType("jsonb");

@@ -33,6 +33,15 @@ public class Club
     /// <summary>Replaces the venue phone that used to be compiled into the settings row.</summary>
     public string? ContactPhone { get; set; }
 
+    /// <summary>Who applied through Register Your Club. Null on a club a super admin created.</summary>
+    public string? ContactName { get; set; }
+
+    /// <summary>The applicant's address, for the approval queue and the reply.</summary>
+    public string? ContactEmail { get; set; }
+
+    /// <summary>Free text from the applicant, and the reason recorded on a rejection.</summary>
+    public string? Note { get; set; }
+
     /// <summary>Platform-owned. A club admin can never change it.</summary>
     public ClubStatus Status { get; set; } = ClubStatus.PENDING;
 
