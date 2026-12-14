@@ -39,6 +39,19 @@ public class AuthResultDto
     public required string AccessToken { get; init; }
     public required string RefreshToken { get; init; }
     public required UserDetailsDto User { get; init; }
+
+    // The club a club admin answers for, so the admin app can render its own name and
+    // logo without a second call. Null for a player and for a super admin.
+    public ClubSummaryDto? Club { get; init; }
+}
+
+public class ClubSummaryDto
+{
+    public required Guid Id { get; init; }
+    public required string Name { get; init; }
+    public string? NameAr { get; init; }
+    public string? LogoUrl { get; init; }
+    public required string Status { get; init; }
 }
 
 public class TokenPairDto

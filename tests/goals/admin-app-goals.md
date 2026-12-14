@@ -2,7 +2,7 @@
 
 Where it runs: staging flavor only. `flutter build apk --release --flavor staging --dart-define=ENVIRONMENT=staging` (CI job in `.github/workflows/build-apks.yml`, artifact `marmah90-admin-staging`, package `com.marmah90.admin.staging`); API `https://marmah-staging-api.169.58.64.110.sslip.io/api/v1` (`admin_app/lib/core/constants/api_constants.dart:7,10-14`). Never production (`com.marmah90.admin`, `marmah-api...`).
 Devices: Android emulator, admin profile: 411x891 dp, 420 dpi, Android 14 (record the real profile on the first walk). The admin app has five bottom tabs and a dense settings form, so also run once at the smallest supported width.
-Roles: Admin (this app); Player (player_app) as the other actor in cross-role goals.
+Roles: Club admin (this app, the stored role is `CLUB_ADMIN` since phase C); Player (player_app) as the other actor in cross-role goals. A player or super admin signing in here is refused with a message pointing at the player app, which G-ADMIN-30 covers.
 Reset: none yet. A slot can be hard-deleted only while it has no bookings at all (`SlotService.cs:184-186`); a booking is never deleted, only cancelled. Slots are generated for the whole booking window, so a "clean" day cannot be made by deleting slots that already carry bookings.
 Accounts: Admin `Marmah 90 staging admin` (vault; staging.admin@marmah90.com). Player `Marmah 90 staging player` (vault; staging.player@marmah90.com) for the "seen by" steps and to have a booking to look at.
 Answer key: money-rules.md (owner-approved 2026-12-07)
@@ -214,8 +214,8 @@ Steps:
 3. Admin: turns the upcoming-bookings limit off, then on again with a new number.
 4. Admin: taps Save.
 End, on screen: "Settings saved"; the form reloads with the new values; the player app shows the new default price on newly generated slots and the new cancel window on new bookings.
-End, in the data: the single `PitchSettings` row updated (name, hours, SlotMinutes, DefaultPrice, HoldMinutes, ContactPhone, ReminderMinutesBefore, PlayerCancelMinutes, BookingWindowDays, MaxActiveHoldsPerPlayer, MaxUpcomingBookingsPerPlayer).
-Keys: SettingsKeys.pitchNameField, SettingsKeys.pitchNameArField, SettingsKeys.contactPhoneField, SettingsKeys.openingTimeTile, SettingsKeys.closingTimeTile, SettingsKeys.slotMinutesField, SettingsKeys.defaultPriceField, SettingsKeys.holdMinutesField, SettingsKeys.playerCancelMinutesField, SettingsKeys.reminderMinutesField, SettingsKeys.windowDaysSwitch, SettingsKeys.windowDaysField, SettingsKeys.activeHoldsSwitch, SettingsKeys.activeHoldsField, SettingsKeys.upcomingSwitch, SettingsKeys.upcomingField, SettingsKeys.saveButton
+End, in the data: the single `PitchSettings` row updated (hours, SlotMinutes, DefaultPrice, HoldMinutes, ContactPhone, ReminderMinutesBefore, PlayerCancelMinutes, BookingWindowDays, MaxActiveHoldsPerPlayer, MaxUpcomingBookingsPerPlayer).
+Keys: SettingsKeys.contactPhoneField, SettingsKeys.openingTimeTile, SettingsKeys.closingTimeTile, SettingsKeys.slotMinutesField, SettingsKeys.defaultPriceField, SettingsKeys.holdMinutesField, SettingsKeys.playerCancelMinutesField, SettingsKeys.reminderMinutesField, SettingsKeys.windowDaysSwitch, SettingsKeys.windowDaysField, SettingsKeys.activeHoldsSwitch, SettingsKeys.activeHoldsField, SettingsKeys.upcomingSwitch, SettingsKeys.upcomingField, SettingsKeys.saveButton
 Money: M-01, C-01, C-02, C-04, C-05, C-06
 Status: new
 Note: this goal changes the answer key's inputs. A walk that runs it must restore the baseline afterwards, and every other walk must read the settings in force rather than assume the defaults (money-rules.md G-12).
@@ -371,3 +371,33 @@ Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton
 Money: none
 Status: new
 Note: a server error (5xx) is the same snack bar through the same mapping, but no walk induces one: it would need the staging API to fail on purpose.
+
+## G-ADMIN-29: The header is this admin's own club
+Roles: Club admin; seen by: -
+Start: signed in as the staging club admin; the club row holds its name and (optionally) a logo.
+Steps:
+1. Admin: signs in.
+2. Admin: looks at the top of every tab.
+3. Admin: renames the club from another device or the API, then brings the app back to the foreground.
+End, on screen: the header above the five tabs shows the club's name and logo, not the fixed Marmah 90 mark; after the rename and resume it shows the new name without a sign-in.
+End, in the data: nothing changed by looking; the rename is the step that changes `Clubs.Name`.
+Keys: ShellKeys.navBar (the header itself carries no key; the name is the assertion)
+Money: none
+Status: new
+Note: the app reads `/admin/club` on every resume, so a renamed club appears without signing out.
+
+## G-ADMIN-30: An account that is not a club admin is refused, and a club can apply
+Roles: Player, then a club applicant with no account; seen by: -
+Start: the player account from the vault; the staging API reachable.
+Steps:
+1. Player: opens the admin app and signs in with the player's email and password.
+2. Player: reads the refusal.
+3. Applicant: taps "Register your club" on the sign-in screen.
+4. Applicant: fills club name, phone, address, city, contact name and email, adds a note, submits.
+5. Applicant: reads the confirmation and taps back to sign in.
+End, on screen: step 2 shows that this app is for club admins and that a player signs in on the player app; step 5 shows the application received with the two business day promise.
+End, in the data: no session is stored for the player; one `Clubs` row Status=PENDING with ContactName, ContactEmail and the note, and one `AuditLog` row for the submission.
+Keys: LoginKeys.emailField, LoginKeys.passwordField, LoginKeys.signInButton, LoginKeys.registerClub, RegisterClubKeys.clubName, RegisterClubKeys.phone, RegisterClubKeys.address, RegisterClubKeys.city, RegisterClubKeys.contactName, RegisterClubKeys.contactEmail, RegisterClubKeys.note, RegisterClubKeys.submit, RegisterClubKeys.backToSignIn
+Money: none
+Status: new
+Note: the submitted row stays PENDING, so it never appears in the player app's marketplace (G-PLAYER marketplace goal) and no admin can sign in as it until a super admin approves it in phase D.

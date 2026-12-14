@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Text;
 using Marmah90.Data.Contexts;
+using Marmah90.Data.Enums;
 using Marmah90.Data.Entities;
 using Marmah90.Services.Infrastructure;
+using Marmah90.WebAPI.Helpers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
@@ -64,7 +66,12 @@ public static class IdentityServiceExtension
             });
 
         services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Admin, p => p.RequireRole("Admin"));
+            // A club admin is a role and a club. The policy fails closed: a token without
+            // the claim is refused, not treated as "no club to scope to".
+            .AddPolicy(Policies.ClubAdmin, p => p
+                .RequireRole(nameof(UserRole.CLUB_ADMIN))
+                .RequireClaim(ClaimsExtensions.ClubIdClaim))
+            .AddPolicy(Policies.SuperAdmin, p => p.RequireRole(nameof(UserRole.SUPER_ADMIN)));
 
         return services;
     }
@@ -72,5 +79,6 @@ public static class IdentityServiceExtension
 
 public static class Policies
 {
-    public const string Admin = "Admin";
+    public const string ClubAdmin = "ClubAdmin";
+    public const string SuperAdmin = "SuperAdmin";
 }

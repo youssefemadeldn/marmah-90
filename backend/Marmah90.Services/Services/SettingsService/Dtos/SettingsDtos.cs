@@ -11,8 +11,6 @@ public class PitchInfoDto
 
 public class SettingsDetailsDto
 {
-    public required string Name { get; init; }
-    public string? NameAr { get; init; }
     public required string OpenTime { get; init; }
     public required string CloseTime { get; init; }
     public required int SlotMinutes { get; init; }
@@ -29,8 +27,6 @@ public class SettingsDetailsDto
 
 public class UpdateSettingsDto
 {
-    public required string Name { get; init; }
-    public string? NameAr { get; init; }
     public required string OpenTime { get; init; }
     public required string CloseTime { get; init; }
     public required int SlotMinutes { get; init; }

@@ -75,7 +75,7 @@ public class SeedTests
         (await db.Pitches.SingleAsync()).ClubId.Should().Be(LaunchTenant.ClubId);
         (await db.PitchSettings.SingleAsync()).ClubId.Should().Be(LaunchTenant.ClubId);
 
-        var admin = await db.Users.SingleAsync(u => u.Role == UserRole.Admin);
+        var admin = await db.Users.SingleAsync(u => u.Role == UserRole.CLUB_ADMIN);
         admin.ClubId.Should().Be(LaunchTenant.ClubId);
     }
 

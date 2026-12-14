@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Marmah90.Services.Abstractions;
+using Marmah90.WebAPI.Helpers;
 using Marmah90.Services.Services.SlotService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -20,9 +21,13 @@ public class SlotsHub : Hub
 
     private static readonly ConcurrentDictionary<string, HashSet<string>> GroupsByConnection = new();
 
-    public async Task JoinDay(string date)
+    public async Task JoinDay(string clubId, string date)
     {
-        var group = SlotEvents.TopicFor(ParseDay(date));
+        var club = ParseClub(clubId);
+        // A player may watch any club they can book at; a club admin only its own.
+        if (Context.User?.GetRole() == Data.Enums.UserRole.CLUB_ADMIN && Context.User.GetClubId() != club)
+            throw new HubException("You can only watch your own club's days.");
+        var group = SlotEvents.TopicFor(club, ParseDay(date));
         var groups = GroupsByConnection.GetOrAdd(Context.ConnectionId, _ => new HashSet<string>());
         lock (groups)
         {
@@ -34,9 +39,9 @@ public class SlotsHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, group);
     }
 
-    public async Task LeaveDay(string date)
+    public async Task LeaveDay(string clubId, string date)
     {
-        var group = SlotEvents.TopicFor(ParseDay(date));
+        var group = SlotEvents.TopicFor(ParseClub(clubId), ParseDay(date));
         if (GroupsByConnection.TryGetValue(Context.ConnectionId, out var groups))
             lock (groups) groups.Remove(group);
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, group);
@@ -47,6 +52,11 @@ public class SlotsHub : Hub
         GroupsByConnection.TryRemove(Context.ConnectionId, out _);
         return base.OnDisconnectedAsync(exception);
     }
+
+    private static Guid ParseClub(string clubId)
+        => Guid.TryParse(clubId, out var club)
+            ? club
+            : throw new HubException("clubId must be a club id");
 
     private static DateOnly ParseDay(string date)
         => DateOnly.TryParseExact(date, "yyyy-MM-dd", out var day)
@@ -59,7 +69,10 @@ public class SignalRSlotLiveBroadcaster(IHubContext<SlotsHub> hubContext) : ISlo
 {
     public const string EventName = "slotsChanged";
 
-    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
-        => hubContext.Clients.Group(SlotEvents.TopicFor(businessDate))
-            .SendCoreAsync(EventName, new object?[] { new { date = businessDate.ToString("yyyy-MM-dd") } }, ct);
+    public Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default)
+        => hubContext.Clients.Group(SlotEvents.TopicFor(clubId, businessDate))
+            .SendCoreAsync(EventName, new object?[]
+            {
+                new { clubId = clubId.ToString(), date = businessDate.ToString("yyyy-MM-dd") },
+            }, ct);
 }

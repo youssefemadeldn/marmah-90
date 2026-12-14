@@ -110,8 +110,6 @@ else
 // Behind a reverse proxy (Coolify/Traefik): trust X-Forwarded-* so client IPs and the https scheme are right.
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();
-// Sets the club context before anything queries. No-op for responses, so the API shape is unchanged.
-app.UseMiddleware<TenancyMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseExceptionHandler("/error");
@@ -119,6 +117,9 @@ app.UseMiddleware<ExceptionMiddleware>();
 app.UseRateLimiter();
 app.UseRequestLocalization();
 app.UseAuthentication();
+// Sets the club context before anything queries, and after authentication because the club now
+// comes from the token. No-op for responses, so the API shape is unchanged.
+app.UseMiddleware<TenancyMiddleware>();
 app.UseAuthorization();
 
 app.Map("/error", () => Results.Json(new { success = false, errorCode = "SERVER_ERROR", message = "Something went wrong." },

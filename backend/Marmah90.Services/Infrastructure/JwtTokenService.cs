@@ -25,6 +25,11 @@ public class JwtTokenService(IOptions<JwtOptions> options, IClock clock) : IJwtT
             new(ClaimTypes.Role, user.Role.ToString()),
         };
 
+        // The club is issued from the user row, never from client input, and only a club
+        // admin has one: players and super admins belong to no single club.
+        if (user.ClubId is { } clubId)
+            claims.Add(new("club_id", clubId.ToString()));
+
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.Key));
         var token = new JwtSecurityToken(
             _options.Issuer,

@@ -39,8 +39,8 @@ public static class MockDataSeeder
 
     private static async Task<List<AppUser>> SeedPlayersAsync(IServiceProvider services, Marmah90DbContext context)
     {
-        if (await context.Users.AnyAsync(u => u.Role == UserRole.Player))
-            return await context.Users.Where(u => u.Role == UserRole.Player).ToListAsync();
+        if (await context.Users.AnyAsync(u => u.Role == UserRole.PLAYER))
+            return await context.Users.Where(u => u.Role == UserRole.PLAYER).ToListAsync();
 
         var userManager = services.GetRequiredService<UserManager<AppUser>>();
         var faker = new Faker("en") { Random = new Randomizer(90) };
@@ -56,7 +56,7 @@ public static class MockDataSeeder
                 UserName = $"player{i + 1}@example.test",
                 EmailConfirmed = true,
                 PhoneNumber = "+2010" + faker.Random.Number(10000000, 99999999),
-                Role = UserRole.Player,
+                Role = UserRole.PLAYER,
                 PreferredLanguage = i % 2 == 0 ? AppLanguage.Ar : AppLanguage.En,
             };
 

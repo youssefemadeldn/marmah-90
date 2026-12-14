@@ -1,0 +1,139 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using Marmah90.Data.Contexts;
+using Marmah90.Data.Entities;
+using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
+using Marmah90.Services.Services.AuthService.Dtos;
+using Marmah90.WebAPI.Tests.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Marmah90.WebAPI.Tests.Unit;
+
+/// <summary>
+/// The super-admin surface end to end: create a club, approve a pending request, provision its
+/// first admin, and sign in as that admin to see the club claim point at the new club.
+/// </summary>
+[Collection(ApiShapeCollection.Name)]
+public class SuperAdminTests : IClassFixture<ApiShapeHost>
+{
+    private readonly ApiShapeHost _host;
+
+    public SuperAdminTests(ApiShapeHost host)
+    {
+        _host = host;
+        _ = _host.CreateClient();
+        _host.Seed();
+    }
+
+    private HttpClient ClientWith(string token)
+    {
+        var client = _host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static string SuperAdminToken()
+    {
+        var claims = new List<Claim>
+        {
+            new(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString()),
+            new(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString()),
+            new(ClaimTypes.Role, "SUPER_ADMIN"),
+        };
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("api-shape-key-api-shape-key-123456"));
+        var token = new JwtSecurityToken("Marmah90", "Marmah90.Clients", claims,
+            notBefore: DateTime.UtcNow.AddMinutes(-1), expires: DateTime.UtcNow.AddMinutes(10),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+
+    private Guid AddPendingClub(string name)
+    {
+        using var scope = _host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var club = new Club
+        {
+            Id = Guid.NewGuid(), Name = name, City = "Cairo", ContactName = "Applicant",
+            ContactEmail = "applicant@example.test", Status = ClubStatus.PENDING,
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+        };
+        db.Clubs.Add(club);
+        db.SaveChanges();
+        return club.Id;
+    }
+
+    [Fact]
+    public async Task A_super_admin_creates_a_club_and_it_appears_in_the_list()
+    {
+        using var client = ClientWith(SuperAdminToken());
+        using var created = await client.PostAsJsonAsync("/api/v1/super-admin/clubs",
+            new { name = "Second Club", city = "Giza", contactPhone = "01000000000", status = "ACTIVE" });
+        var raw = await created.Content.ReadAsStringAsync();
+        created.StatusCode.Should().Be(HttpStatusCode.Created, raw);
+
+        using var list = await client.GetAsync("/api/v1/super-admin/clubs");
+        using var body = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("data").EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString())
+            .Should().Contain("Second Club");
+    }
+
+    [Fact]
+    public async Task Approving_a_request_activates_it_and_provisioning_an_admin_gives_that_admin_its_club()
+    {
+        var clubId = AddPendingClub("Requested Club");
+        using var client = ClientWith(SuperAdminToken());
+
+        using var approved = await client.PostAsync($"/api/v1/super-admin/club-requests/{clubId}/approve", null);
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+
+        var email = $"admin-{Guid.NewGuid():N}@example.test";
+        using var provisioned = await client.PostAsJsonAsync("/api/v1/super-admin/club-admins",
+            new { clubId, fullName = "New Admin", email, phone = "01011112222" });
+        var provisionedBody = await provisioned.Content.ReadAsStringAsync();
+        provisioned.StatusCode.Should().Be(HttpStatusCode.Created, provisionedBody);
+
+        // The password travels by email only, so the test reads it from the fake sender.
+        var sent = _host.Email.TemporaryPasswords.Single(p => p.Email == email);
+
+        using var login = _host.CreateClient();
+        using var response = await login.PostAsJsonAsync("/api/v1/auth/login",
+            new LoginDto { Email = email, Password = sent.Password });
+        var loginBody = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.OK, loginBody);
+
+        using var parsed = JsonDocument.Parse(loginBody);
+        var data = parsed.RootElement.GetProperty("data");
+        data.GetProperty("club").GetProperty("id").GetString().Should().Be(clubId.ToString());
+
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(data.GetProperty("accessToken").GetString());
+        token.Claims.Single(c => c.Type == "club_id").Value.Should().Be(clubId.ToString());
+        token.Claims.Single(c => c.Type == ClaimTypes.Role).Value.Should().Be("CLUB_ADMIN");
+
+        // Every write above is in the audit log.
+        using var scope = _host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var actions = await db.AuditLogs.Where(a => a.ClubId == clubId).Select(a => a.Action).ToListAsync();
+        actions.Should().Contain("club-request.approve").And.Contain("club-admin.create");
+    }
+
+    [Fact]
+    public async Task A_club_admin_cannot_reach_the_super_admin_surface()
+    {
+        using var client = ClientWith(_host.AdminToken);
+        (await client.GetAsync("/api/v1/super-admin/clubs")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await client.PostAsJsonAsync("/api/v1/super-admin/clubs", new { name = "Nope" })).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+    }
+}

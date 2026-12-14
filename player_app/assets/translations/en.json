@@ -194,5 +194,7 @@
   "deleteAccountSubtitle": "Removes your account and the data tied to it",
   "deleteAccountConfirmTitle": "Delete your account?",
   "deleteAccountConfirmMessage": "This deletes your account, your profile, your bookings and your notification inbox. It cannot be undone, you will be signed out, and a backup copy may remain for a short time.",
-  "deleteAccountConfirmAction": "Delete my account"
+  "deleteAccountConfirmAction": "Delete my account",
+  "clubsTitle": "Clubs",
+  "clubsEmpty": "No club is taking bookings right now."
 }

@@ -122,7 +122,7 @@ public class UserService(
 
         // The admin app signs in with an account of its own, and the pitch needs an admin
         // to run it. An admin account is removed by another admin, never by itself.
-        if (user.Role == UserRole.Admin)
+        if (user.Role == UserRole.CLUB_ADMIN)
         {
             logger.LogInformation("Refused self-deletion of admin account {UserId}", userId);
             return ServiceResult.Forbidden(

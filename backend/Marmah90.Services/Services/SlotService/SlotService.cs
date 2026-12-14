@@ -128,7 +128,7 @@ public class SlotService(
             return ServiceResult<AdminSlotDto>.Conflict(localizer[ErrorCodes.SlotOverlap], ErrorCodes.SlotOverlap);
         }
 
-        await slotEvents.ChangedAsync(slot.BusinessDate);
+        await slotEvents.ChangedAsync(slot.ClubId, slot.BusinessDate);
         return ServiceResult<AdminSlotDto>.Created(SlotMapper.ToAdmin(slot, clock.UtcNow));
     }
 
@@ -184,7 +184,7 @@ public class SlotService(
             return ServiceResult<AdminSlotDto>.Conflict(localizer[ErrorCodes.SlotOverlap], ErrorCodes.SlotOverlap);
         }
 
-        await slotEvents.ChangedAsync(slot.BusinessDate);
+        await slotEvents.ChangedAsync(slot.ClubId, slot.BusinessDate);
         return ServiceResult<AdminSlotDto>.Ok(SlotMapper.ToAdmin(slot, now));
     }
 
@@ -207,7 +207,7 @@ public class SlotService(
 
         repo.Delete(slot);
         await unitOfWork.SaveChangesAsync();
-        await slotEvents.ChangedAsync(slot.BusinessDate);
+        await slotEvents.ChangedAsync(slot.ClubId, slot.BusinessDate);
         return ServiceResult.Ok();
     }
 

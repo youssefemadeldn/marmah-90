@@ -92,6 +92,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       SizedBox(height: AppSpacing.v24),
                       LoadingButton(key: LoginKeys.signInButton, onPressed: _submit, loading: loading, label: l10n.signIn),
+                      SizedBox(height: AppSpacing.v16),
+                      // An applicant has no account yet, so the way in is here, not after sign-in.
+                      TextButton(
+                        key: LoginKeys.registerClub,
+                        onPressed: loading ? null : () => context.push(AppRoutes.registerClub),
+                        child: Text(l10n.registerClubLink),
+                      ),
                     ],
                   ),
                 ),

@@ -45,7 +45,7 @@ public class AuthService(
             FullName = dto.FullName.Trim(),
             Nickname = dto.Nickname.Trim(),
             PhoneNumber = PhoneNormalizer.Normalize(dto.Phone),
-            Role = UserRole.Player,
+            Role = UserRole.PLAYER,
             PreferredLanguage = language,
             CreatedAt = clock.UtcNow,
         };
@@ -210,7 +210,27 @@ public class AuthService(
             AccessToken = pair.AccessToken,
             RefreshToken = pair.RefreshToken,
             User = UserMapper.ToDetails(user),
+            Club = await ClubOfAsync(user),
         };
+    }
+
+    // The same row the token's club claim comes from, so the payload and the claim
+    // cannot disagree.
+    private async Task<ClubSummaryDto?> ClubOfAsync(AppUser user)
+    {
+        if (user.ClubId is not { } clubId) return null;
+
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        return club is null
+            ? null
+            : new ClubSummaryDto
+            {
+                Id = club.Id,
+                Name = club.Name,
+                NameAr = club.NameAr,
+                LogoUrl = club.LogoUrl,
+                Status = club.Status.ToString(),
+            };
     }
 
     private async Task<TokenPairDto> CreateTokensAsync(AppUser user)

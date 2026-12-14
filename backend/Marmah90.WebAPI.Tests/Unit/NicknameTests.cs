@@ -42,7 +42,7 @@ public class NicknameTests : IAsyncLifetime
     [Fact]
     public async Task Walk_in_booking_shows_the_admin_typed_name()
     {
-        var admin = await _host.AddUserAsync("Mohsen", role: Marmah90.Data.Enums.UserRole.Admin);
+        var admin = await _host.AddUserAsync("Mohsen", role: Marmah90.Data.Enums.UserRole.CLUB_ADMIN);
         var slot = _slots[3];
         var created = await _host.Run(sp => sp.GetRequiredService<IBookingService>().CreateAsync(
             new CreateAdminBookingDto { SlotId = slot.Id, CustomerName = "Walk in Hassan", CustomerPhone = "01012345678" }));

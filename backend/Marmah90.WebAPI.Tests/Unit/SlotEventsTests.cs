@@ -27,7 +27,7 @@ public class SlotEventsTests : IAsyncLifetime
     public async Task Hold_confirm_and_cancel_each_notify_the_day_topic()
     {
         var slot = _slots[3];
-        var topic = SlotEvents.TopicFor(slot.BusinessDate);
+        var topic = SlotEvents.TopicFor(slot.ClubId, slot.BusinessDate);
 
         var held = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
             .HoldAsync(_player.Id, new HoldBookingDto { SlotId = slot.Id }));
@@ -46,7 +46,7 @@ public class SlotEventsTests : IAsyncLifetime
     public async Task Slot_changes_also_broadcast_live_to_connected_apps()
     {
         var slot = _slots[3];
-        var before = _host.Live.Broadcasts.Count(b => b == slot.BusinessDate);
+        var before = _host.Live.Broadcasts.Count(b => b.Date == slot.BusinessDate && b.ClubId == slot.ClubId);
 
         var held = await _host.Run(sp => sp.GetRequiredService<IBookingService>()
             .HoldAsync(_player.Id, new HoldBookingDto { SlotId = slot.Id }));
@@ -54,7 +54,7 @@ public class SlotEventsTests : IAsyncLifetime
         await _host.Run(sp => sp.GetRequiredService<IBookingService>().ConfirmAsync(_player.Id, held.Data!.Id));
         await _host.Run(sp => sp.GetRequiredService<IBookingService>().CancelAsync(_player.Id, held.Data!.Id));
 
-        _host.Live.Broadcasts.Count(b => b == slot.BusinessDate).Should().Be(before + 3);
+        _host.Live.Broadcasts.Count(b => b.Date == slot.BusinessDate && b.ClubId == slot.ClubId).Should().Be(before + 3);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class SlotEventsTests : IAsyncLifetime
         await _host.Run(sp => sp.GetRequiredService<IBookingMaintenanceService>().ExpireHoldsAsync());
 
         _host.Live.Broadcasts.Count.Should().Be(before + 1);
-        _host.Live.Broadcasts.Last().Should().Be(slot.BusinessDate);
+        _host.Live.Broadcasts.Last().Should().Be((slot.ClubId, slot.BusinessDate));
     }
 
     [Fact]
@@ -86,19 +86,19 @@ public class SlotEventsTests : IAsyncLifetime
         await _host.Run(sp => sp.GetRequiredService<IBookingMaintenanceService>().ExpireHoldsAsync());
 
         _host.Push.TopicMessages.Count.Should().Be(before + 1);
-        _host.Push.TopicMessages.Last().Topic.Should().Be(SlotEvents.TopicFor(slot.BusinessDate));
+        _host.Push.TopicMessages.Last().Topic.Should().Be(SlotEvents.TopicFor(slot.ClubId, slot.BusinessDate));
     }
 
     [Fact]
     public async Task Admin_slot_changes_notify_the_day_topic()
     {
         var slot = _slots[4];
-        var before = _host.Push.TopicMessages.Count(m => m.Topic == SlotEvents.TopicFor(slot.BusinessDate));
+        var before = _host.Push.TopicMessages.Count(m => m.Topic == SlotEvents.TopicFor(slot.ClubId, slot.BusinessDate));
 
         var updated = await _host.Run(sp => sp.GetRequiredService<ISlotService>()
             .UpdateAsync(slot.Id, new Marmah90.Services.Services.SlotService.Dtos.UpdateSlotDto { IsClosed = true }));
         updated.Success.Should().BeTrue();
 
-        _host.Push.TopicMessages.Count(m => m.Topic == SlotEvents.TopicFor(slot.BusinessDate)).Should().Be(before + 1);
+        _host.Push.TopicMessages.Count(m => m.Topic == SlotEvents.TopicFor(slot.ClubId, slot.BusinessDate)).Should().Be(before + 1);
     }
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
 
@@ -18,9 +20,18 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, AdminUser>> login(String email, String password) async {
     final result = await _remote.login(LoginRequest(email: email, password: password));
     return result.fold((failure) async => Left<Failure, AdminUser>(failure), (auth) async {
-      if (!auth.isAdmin) return const Left<Failure, AdminUser>(ForbiddenFailure(errorCode: 'NOT_ADMIN'));
+      if (!auth.isAdmin) return const Left<Failure, AdminUser>(ForbiddenFailure(errorCode: 'NOT_CLUB_ADMIN'));
       await _storage.saveToken(auth.accessToken);
       await _storage.saveRefreshToken(auth.refreshToken);
+      final club = auth.club;
+      if (club == null) {
+        // A club admin without a club cannot exist server-side; refuse rather than show an app
+        // that has no venue to configure.
+        await _storage.deleteToken();
+        await _storage.deleteRefreshToken();
+        return const Left<Failure, AdminUser>(ForbiddenFailure(errorCode: 'NOT_CLUB_ADMIN'));
+      }
+      await _storage.saveClub(jsonEncode(club.toJson()));
       return Right<Failure, AdminUser>(auth.user);
     });
   }
@@ -31,6 +42,7 @@ class AuthRepositoryImpl implements AuthRepository {
     if (refresh != null) await _remote.logout(refresh);
     await _storage.deleteToken();
     await _storage.deleteRefreshToken();
+    await _storage.deleteClub();
   }
 
   @override

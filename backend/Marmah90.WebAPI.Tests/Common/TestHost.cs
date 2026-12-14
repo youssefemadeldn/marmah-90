@@ -26,10 +26,20 @@ public class FakeEmailSender : IEmailSender
 {
     public List<(string Email, string Link)> Sent { get; } = [];
 
+    /// <summary>Temporary passwords handed to club admins, kept so a test can sign in as them.</summary>
+    public List<(string Email, string Club, string Password)> TemporaryPasswords { get; } = [];
+
     public Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic,
         CancellationToken ct = default)
     {
         Sent.Add((toEmail, resetLink));
+        return Task.CompletedTask;
+    }
+
+    public Task SendTemporaryPasswordAsync(string toEmail, string fullName, string clubName,
+        string temporaryPassword, CancellationToken ct = default)
+    {
+        TemporaryPasswords.Add((toEmail, clubName, temporaryPassword));
         return Task.CompletedTask;
     }
 }
@@ -55,11 +65,11 @@ public class FakePushSender : IPushSender
 
 public class FakeLiveBroadcaster : ISlotLiveBroadcaster
 {
-    public List<DateOnly> Broadcasts { get; } = [];
+    public List<(Guid ClubId, DateOnly Date)> Broadcasts { get; } = [];
 
-    public Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default)
+    public Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default)
     {
-        Broadcasts.Add(businessDate);
+        Broadcasts.Add((clubId, businessDate));
         return Task.CompletedTask;
     }
 }
@@ -123,15 +133,11 @@ public sealed class TestHost : IAsyncDisposable
         {
             Id = LaunchTenant.PitchId,
             ClubId = LaunchTenant.ClubId,
-            Name = LaunchTenant.PitchName,
-            NameAr = LaunchTenant.PitchNameAr,
         });
         db.PitchSettings.Add(new PitchSettings
         {
             Id = Guid.NewGuid(),
             ClubId = LaunchTenant.ClubId,
-            Name = LaunchTenant.Name,
-            NameAr = LaunchTenant.NameAr,
             ContactPhone = LaunchTenant.ContactPhone,
         });
         db.SaveChanges();
@@ -148,7 +154,7 @@ public sealed class TestHost : IAsyncDisposable
         return await action(scope.ServiceProvider);
     }
 
-    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.Player, string? email = null, string? nickname = null)
+    public async Task<AppUser> AddUserAsync(string name = "Player One", UserRole role = UserRole.PLAYER, string? email = null, string? nickname = null, Guid? clubId = null)
     {
         await using var scope = Root.CreateAsyncScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
@@ -160,6 +166,7 @@ public sealed class TestHost : IAsyncDisposable
             Email = email ?? $"{Guid.NewGuid():N}@example.test",
             PhoneNumber = "+201001234567",
             Role = role,
+            ClubId = clubId,
         };
         user.UserName = user.Email;
         (await userManager.CreateAsync(user, "Passw0rd-ok")).Succeeded.Should().BeTrue();

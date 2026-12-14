@@ -24,9 +24,10 @@ class _Repo implements SlotsRepository {
   @override
   Future<Either<Failure, PitchCalendar>> getCalendar() => throw UnimplementedError();
   @override
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) => throw UnimplementedError();
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) =>
+      throw UnimplementedError();
   @override
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) => throw UnimplementedError();
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) => throw UnimplementedError();
 }
 
 final _slot = Slot(id: 's1', startsAt: DateTime.utc(2026, 12, 1, 13), endsAt: DateTime.utc(2026, 12, 1, 14, 30), price: 300, status: SlotStatus.available);

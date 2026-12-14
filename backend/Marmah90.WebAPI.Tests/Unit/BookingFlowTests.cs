@@ -26,7 +26,7 @@ public class BookingFlowTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         _player = await _host.AddUserAsync("Player One");
-        _admin = await _host.AddUserAsync("Mostafa", UserRole.Admin);
+        _admin = await _host.AddUserAsync("Mostafa", UserRole.CLUB_ADMIN);
         _slots = await _host.GenerateTodayAsync(days: 16);
     }
 
@@ -423,7 +423,7 @@ public class BookingFlowTests : IAsyncLifetime
         var current = (await _host.Run(sp => sp.GetRequiredService<ISettingsService>().GetAsync())).Data!;
         var result = await _host.Run(sp => sp.GetRequiredService<ISettingsService>().UpdateAsync(new UpdateSettingsDto
         {
-            Name = current.Name, OpenTime = "15:00", CloseTime = "02:00", SlotMinutes = 90, DefaultPrice = 220,
+            OpenTime = "15:00", CloseTime = "02:00", SlotMinutes = 90, DefaultPrice = 220,
             HoldMinutes = 10, ContactPhone = current.ContactPhone, ReminderMinutesBefore = 45, PlayerCancelMinutes = 10,
             BookingWindowDays = null, MaxActiveHoldsPerPlayer = 1, MaxUpcomingBookingsPerPlayer = 3,
         }));

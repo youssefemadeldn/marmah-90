@@ -2,6 +2,8 @@ using Marmah90.Services.Services.AnnouncementService;
 using Marmah90.Services.Services.AnnouncementService.Dtos;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.BookingService.Dtos;
+using Marmah90.Services.Services.ClubService;
+using Marmah90.Services.Services.ClubService.Dtos;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SettingsService.Dtos;
 using Marmah90.Services.Services.SlotService;
@@ -17,7 +19,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Marmah90.WebAPI.Controllers;
 
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin")]
 public class AdminSlotsController(ISlotService slotService) : ApiControllerBase
 {
@@ -54,7 +56,7 @@ public class AdminSlotsController(ISlotService slotService) : ApiControllerBase
 /// The venue's own numbers, read from the booking record that holds no personal
 /// data, so they do not drop when a player deletes their account.
 /// </summary>
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin/venue-history")]
 public class AdminVenueHistoryController(IVenueHistoryService venueHistoryService) : ApiControllerBase
 {
@@ -67,7 +69,7 @@ public class AdminVenueHistoryController(IVenueHistoryService venueHistoryServic
     }
 }
 
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin/bookings")]
 public class AdminBookingsController(IBookingService bookingService) : ApiControllerBase
 {
@@ -91,7 +93,22 @@ public class AdminBookingsController(IBookingService bookingService) : ApiContro
             await bookingService.AdminCancelAsync(User.GetUserId(), id, dto ?? new CancelBookingDto()));
 }
 
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
+[Route("api/v{version:apiVersion}/admin/club")]
+public class AdminClubController(IClubService clubService) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get()
+        => new ResultActionResult<ClubProfileDto>(await clubService.GetOwnAsync());
+
+    // Status, commission and the logo are not on the DTO: a club admin edits its display fields
+    // and nothing platform-owned.
+    [HttpPut]
+    public async Task<IActionResult> Update(UpdateClubDto dto)
+        => new ResultActionResult<ClubProfileDto>(await clubService.UpdateOwnAsync(dto));
+}
+
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin/settings")]
 public class AdminSettingsController(ISettingsService settingsService) : ApiControllerBase
 {
@@ -104,7 +121,7 @@ public class AdminSettingsController(ISettingsService settingsService) : ApiCont
         => new ResultActionResult<SettingsDetailsDto>(await settingsService.UpdateAsync(dto));
 }
 
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin/users")]
 public class AdminUsersController(IUserService userService) : ApiControllerBase
 {
@@ -117,7 +134,7 @@ public class AdminUsersController(IUserService userService) : ApiControllerBase
         => new ResultActionResult<UserProfileDto>(await userService.BlockAsync(id, dto));
 }
 
-[Authorize(Policy = Policies.Admin)]
+[Authorize(Policy = Policies.ClubAdmin)]
 [Route("api/v{version:apiVersion}/admin/announcements")]
 public class AdminAnnouncementsController(IAnnouncementService announcementService) : ApiControllerBase
 {

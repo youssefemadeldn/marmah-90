@@ -1,6 +1,6 @@
 namespace Marmah90.Data.Enums;
 
-public enum UserRole { Player, Admin }
+public enum UserRole { PLAYER, CLUB_ADMIN, SUPER_ADMIN }
 
 // Stored as a string, like every other enum here. The members are upper case because the
 // stored values are PENDING, ACTIVE and INACTIVE: the master design names them that way and

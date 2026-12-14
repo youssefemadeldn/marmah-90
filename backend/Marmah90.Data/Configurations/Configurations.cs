@@ -34,6 +34,9 @@ public class ClubConfiguration : IEntityTypeConfiguration<Club>
         builder.Property(x => x.AddressLine).HasMaxLength(200);
         builder.Property(x => x.City).HasMaxLength(100);
         builder.Property(x => x.ContactPhone).HasMaxLength(20);
+        builder.Property(x => x.ContactName).HasMaxLength(100);
+        builder.Property(x => x.ContactEmail).HasMaxLength(200);
+        builder.Property(x => x.Note).HasMaxLength(1000);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.CommissionRate).HasPrecision(5, 4);
         builder.Property(x => x.SettingsJson).HasColumnType("jsonb");
@@ -62,8 +65,6 @@ public class PitchSettingsConfiguration : IEntityTypeConfiguration<PitchSettings
     public void Configure(EntityTypeBuilder<PitchSettings> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.NameAr).HasMaxLength(100);
         builder.Property(x => x.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(x => x.ContactPhone).HasMaxLength(20).IsRequired();
         builder.Property(x => x.DefaultPrice).HasPrecision(10, 2);
@@ -217,5 +218,16 @@ public class UserNotificationConfiguration : IEntityTypeConfiguration<UserNotifi
         builder.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(x => new { x.UserId, x.CreatedAt });
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
+{
+    public void Configure(EntityTypeBuilder<AuditLog> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Action).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        builder.HasIndex(x => new { x.ClubId, x.CreatedAt });
     }
 }

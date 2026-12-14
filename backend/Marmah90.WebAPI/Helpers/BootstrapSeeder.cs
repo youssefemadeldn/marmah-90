@@ -45,8 +45,6 @@ public static class BootstrapSeeder
             {
                 Id = LaunchTenant.PitchId,
                 ClubId = LaunchTenant.ClubId,
-                Name = LaunchTenant.PitchName,
-                NameAr = LaunchTenant.PitchNameAr,
                 CreatedAt = DateTime.UtcNow,
             });
             await context.SaveChangesAsync();
@@ -55,13 +53,12 @@ public static class BootstrapSeeder
 
         if (!await context.PitchSettings.AnyAsync(x => x.ClubId == LaunchTenant.ClubId))
         {
-            // The venue name and phone are data now, not defaults compiled into the entity.
+            // The phone is data now, not a default compiled into the entity; the venue name lives
+            // on the club row.
             context.PitchSettings.Add(new PitchSettings
             {
                 Id = Guid.NewGuid(),
                 ClubId = LaunchTenant.ClubId,
-                Name = LaunchTenant.Name,
-                NameAr = LaunchTenant.NameAr,
                 ContactPhone = LaunchTenant.ContactPhone,
             });
             await context.SaveChangesAsync();
@@ -106,7 +103,7 @@ public static class BootstrapSeeder
                 EmailConfirmed = true,
                 FullName = admin.FullName,
                 PhoneNumber = PhoneNormalizer.Normalize(admin.Phone ?? string.Empty),
-                Role = UserRole.Admin,
+                Role = UserRole.CLUB_ADMIN,
                 ClubId = LaunchTenant.ClubId,
                 PreferredLanguage = AppLanguage.Ar,
             };

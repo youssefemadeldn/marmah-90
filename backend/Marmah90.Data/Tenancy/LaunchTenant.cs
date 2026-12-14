@@ -19,6 +19,7 @@ public static class LaunchTenant
 
     public const string ContactPhone = "0112 4505002";
 
+    // Kept for the seed migration that wrote them; the settings row no longer carries a name.
     public const string PitchName = "Main pitch";
 
     public const string PitchNameAr = "الملعب الرئيسي";

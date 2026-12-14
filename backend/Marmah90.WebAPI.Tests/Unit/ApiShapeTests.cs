@@ -12,6 +12,7 @@ namespace Marmah90.WebAPI.Tests.Unit;
 /// body of the six endpoints the plan names against fixtures captured from the commit before
 /// phase B. A byte difference is a defect in this phase, not an accepted change.
 /// </summary>
+[Collection(ApiShapeCollection.Name)]
 public class ApiShapeTests : IAsyncLifetime
 {
     private readonly ApiShapeHost _host = new();

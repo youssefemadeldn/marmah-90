@@ -7,8 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'support/test_app.dart';
 
 const _settings = PitchSettings(
-  name: 'Marmah 90',
-  nameAr: 'Marmah 90',
   openTime: '13:00:00',
   closeTime: '02:00:00',
   slotMinutes: 90,

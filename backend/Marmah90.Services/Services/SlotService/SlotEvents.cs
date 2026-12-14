@@ -11,38 +11,40 @@ namespace Marmah90.Services.Services.SlotService;
 /// </summary>
 public interface ISlotEvents
 {
-    Task ChangedAsync(DateOnly businessDate, CancellationToken ct = default);
+    Task ChangedAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default);
 }
 
 public class SlotEvents(IPushSender pushSender, ISlotLiveBroadcaster liveBroadcaster, ILogger<SlotEvents> logger) : ISlotEvents
 {
-    public static string TopicFor(DateOnly businessDate) => $"slots-{businessDate:yyyy-MM-dd}";
+    // One topic per club and day: a club's slot change must not wake every other club's apps.
+    public static string TopicFor(Guid clubId, DateOnly businessDate) => $"slots-{clubId}-{businessDate:yyyy-MM-dd}";
 
-    public async Task ChangedAsync(DateOnly businessDate, CancellationToken ct = default)
+    public async Task ChangedAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default)
     {
         try
         {
-            await liveBroadcaster.BroadcastAsync(businessDate, ct);
+            await liveBroadcaster.BroadcastAsync(clubId, businessDate, ct);
         }
         catch (Exception ex)
         {
             // A live-broadcast failure never blocks the mutation that already happened,
             // and never stops the FCM fallback below.
-            logger.LogWarning(ex, "slots_changed live broadcast failed for {Date}", businessDate);
+            logger.LogWarning(ex, "slots_changed live broadcast failed for club {ClubId} on {Date}", clubId, businessDate);
         }
 
         try
         {
-            await pushSender.SendToTopicAsync(TopicFor(businessDate), new Dictionary<string, string>
+            await pushSender.SendToTopicAsync(TopicFor(clubId, businessDate), new Dictionary<string, string>
             {
                 ["type"] = "slots_changed",
+                ["clubId"] = clubId.ToString(),
                 ["date"] = businessDate.ToString("yyyy-MM-dd"),
             }, ct);
         }
         catch (Exception ex)
         {
             // A push failure never blocks the mutation that already happened.
-            logger.LogWarning(ex, "slots_changed push failed for {Date}", businessDate);
+            logger.LogWarning(ex, "slots_changed push failed for club {ClubId} on {Date}", clubId, businessDate);
         }
     }
 }

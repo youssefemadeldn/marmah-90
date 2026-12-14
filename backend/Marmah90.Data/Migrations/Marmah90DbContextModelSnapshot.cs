@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213143500_EnforceTenantColumns";
+    public override string LastMigrationId => "20261214070436_DropPitchSettingsVenueName";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -210,6 +210,37 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("AspNetUsers");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.AuditLog", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<Guid?>("ActorUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClubId", "CreatedAt");
+
+                b.ToTable("AuditLogs");
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.Booking", b =>
             {
                 b.Property<Guid>("Id")
@@ -313,6 +344,14 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .HasPrecision(5, 4)
                     .HasColumnType("numeric(5,4)");
 
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)");
+
+                b.Property<string>("ContactName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
                 b.Property<string>("ContactPhone")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
@@ -342,6 +381,10 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("NameAr")
                     .HasMaxLength(100)
                     .HasColumnType("character varying(100)");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
 
                 b.Property<string>("SettingsJson")
                     .HasColumnType("jsonb");
@@ -492,15 +535,6 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("MaxUpcomingBookingsPerPlayer")
                     .HasColumnType("integer");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("NameAr")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
 
                 b.Property<TimeOnly>("OpenTime")
                     .HasColumnType("time without time zone");

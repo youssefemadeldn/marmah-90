@@ -54,6 +54,14 @@ class RegisterKeys {
 }
 
 /// Home (the slot list for one day).
+/// The marketplace: the club list a player lands on, and one key per club card.
+class ClubsKeys {
+  static const Key list = Key('clubs.list');
+
+  /// One per club card: `clubs.clubCard.<club id>`.
+  static ValueKey<String> clubCard(String clubId) => ValueKey('clubs.clubCard.$clubId');
+}
+
 class HomeKeys {
   static const Key holdBanner = Key('home.holdBanner');
   static const Key holdBannerResumeButton = Key('home.holdBannerResumeButton');

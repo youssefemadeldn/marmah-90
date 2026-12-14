@@ -7,11 +7,7 @@ public class PitchSettings
     /// <summary>One settings row per club.</summary>
     public Guid ClubId { get; set; }
 
-    // No compiled-in venue name: the name is data, supplied by the seed and editable by the
-    // club admin. It stays the player-facing label through phase B and is dropped in phase C,
-    // when the player app reads the club object instead.
-    public string Name { get; set; } = string.Empty;
-    public string? NameAr { get; set; }
+    // The venue name lives on the club row. This row keeps only what is the pitch's own.
     public TimeOnly OpenTime { get; set; } = new(15, 0);
     public TimeOnly CloseTime { get; set; } = new(2, 0);
     public int SlotMinutes { get; set; } = 90;

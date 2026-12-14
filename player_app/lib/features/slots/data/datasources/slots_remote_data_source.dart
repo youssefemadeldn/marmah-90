@@ -20,14 +20,17 @@ class SlotsRemoteDataSource {
         fromJson: (json) => unwrapServiceResult(json, (d) => PitchCalendarResponse.fromJson(d as Map<String, dynamic>)),
       );
 
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) => _api.get<List<DayAvailability>>(
-        path: '/slots/days',
+  // With a club the request is club-scoped; without one it is the legacy path, which the API still
+  // answers for the launch club until the app always passes a club.
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) =>
+      _api.get<List<DayAvailability>>(
+        path: clubId == null ? '/slots/days' : '/clubs/$clubId/slots/days',
         query: {'from': FormatHelper.apiDate(from), 'to': FormatHelper.apiDate(to)},
         fromJson: (json) => unwrapList(json, DayResponse.fromJson),
       );
 
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) => _api.get<List<Slot>>(
-        path: '/slots',
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) => _api.get<List<Slot>>(
+        path: clubId == null ? '/slots' : '/clubs/$clubId/slots',
         query: {'date': FormatHelper.apiDate(date)},
         fromJson: (json) => unwrapList(json, SlotResponse.fromJson),
       );

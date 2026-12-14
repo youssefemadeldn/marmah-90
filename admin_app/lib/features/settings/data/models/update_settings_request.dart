@@ -5,8 +5,6 @@ class UpdateSettingsRequest {
   const UpdateSettingsRequest(this.settings);
 
   Map<String, dynamic> toJson() => {
-        'name': settings.name,
-        'nameAr': settings.nameAr.isEmpty ? null : settings.nameAr,
         'openTime': settings.openTime,
         'closeTime': settings.closeTime,
         'slotMinutes': settings.slotMinutes,

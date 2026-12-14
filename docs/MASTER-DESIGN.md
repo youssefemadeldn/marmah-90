@@ -135,6 +135,9 @@ New table `Clubs`, new entity `Club` in `backend/Marmah90.Data/Entities/`.
 | `ContactPhone` | varchar(20), null | Replaces the compiled-in venue phone. |
 | `Status` | varchar(20), not null | `PENDING`, `ACTIVE`, `INACTIVE`. Stored as string, like every other enum in this codebase. |
 | `CommissionRate` | numeric(5,4), null | Nullable by decision. No code reads it in A to D and nothing charges it. When commission is adopted, the rate in force is snapshotted onto each booking at creation, so historical revenue cannot move later. |
+| `ContactName` | varchar(100), null | Who applied through Register Your Club. Null on a club created by a super admin. |
+| `ContactEmail` | varchar(200), null | The applicant's address, for the approval queue and the reply. |
+| `Note` | varchar(1000), null | Free text from the applicant, and the reason recorded on a rejection. |
 | `SettingsJson` | jsonb, null | Extension point for per-club metadata without a migration each time. |
 | `CreatedAt`, `UpdatedAt` | timestamptz, not null | |
 
@@ -362,6 +365,8 @@ All under `/super-admin`, `SuperAdmin` policy, cross-tenant.
 | `GET /super-admin/club-admins?clubId=` | list admins per club | C |
 | `GET /super-admin/metrics` | clubs, bookings and revenue per club | D |
 
+The one-time password for a new club admin goes out through the same mail provider the password reset uses, so its key has to be present on staging and on production before this endpoint is walked end to end.
+
 Every `SUPER_ADMIN` write is audit logged with actor, club and change, because these are the operations that can expose or corrupt a tenant.
 
 ### 6.5 Legacy player endpoints during the transition
@@ -542,12 +547,12 @@ There is no real data to preserve (section 1.1), so this is add the columns, see
 - The `/super-admin` API and the `POST /club-requests` intake.
 - Player app 2.2 with the multi-club marketplace.
 - Live slot updates become club-scoped, `slots-{clubId}-{date}`, in the SignalR group and the FCM topic together, in the same release as both apps, since the shipped clients join by date (section 5.6).
-- `PitchSettings.Name` and `NameAr` are dropped and the club name becomes the single venue label, now that the player app reads the club object.
+- `PitchSettings.Name` and `NameAr` are dropped and the club name becomes the single venue label, now that the player app reads the club object. The legacy `GET /pitch` keeps returning `Name` (section 6.5): the field stays in the response and is filled from the club, so the build already on phones sees no change.
 - Admin app 1.1 with Register Your Club and header co-branding, submitted to the public App Store.
 
 **Must not break:** the 2.1 player build still in the field, which relies on the legacy endpoints and does not read the role at all; and the existing admin app installs, which do read `role == 'Admin'` and therefore must be updated to 1.1 before or with the backend change, not after.
 
-**Rollout order inside the phase:** backend to staging, admin app 1.1 and player app 2.2 to staging, isolation and role tests green, then backend to production and both app releases submitted in the same week. The admin app is not on the public store, so its old builds can be replaced without review delay; TestFlight builds are refreshed first so staff are never locked out.
+**Rollout order inside the phase:** backend to staging, admin app 1.1 and player app 2.2 to staging, isolation and role tests green, then backend to production and both app releases submitted in the same week. The admin app is not on the public store yet, so its old builds can be replaced without review delay; TestFlight builds are refreshed first so staff are never locked out. Once it is submitted and accepted that stops being true, and the next breaking change to it pays review latency.
 
 **Deferred:** the portal, logo upload, cross-club analytics beyond the API.
 
@@ -556,7 +561,7 @@ There is no real data to preserve (section 1.1), so this is add the columns, see
 - A `CLUB_ADMIN` token from club A receives 404 or 403 for every club B id, on every endpoint, proven by an automated test per controller.
 - A `PLAYER` token cannot reach any `/admin` or `/super-admin` endpoint.
 - The first `SUPER_ADMIN` can create a club, approve a pending request, and provision a club admin through the API alone.
-- The admin app is accepted on the public App Store.
+- The admin app is submitted to the public App Store. Acceptance is an external gate tracked the way phase A's acceptance is, and the phase closes on the submission.
 - Player app 2.2 lists at least two clubs on staging: Kafr El Regalt and the second onboarded club.
 
 ### Phase D: Angular portal and onboarding at scale

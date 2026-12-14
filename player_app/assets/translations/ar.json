@@ -194,5 +194,7 @@
   "deleteAccountSubtitle": "يحذف حسابك والبيانات المرتبطة به",
   "deleteAccountConfirmTitle": "حذف حسابك؟",
   "deleteAccountConfirmMessage": "سيؤدي هذا إلى حذف حسابك وملفك الشخصي وحجوزاتك وصندوق إشعاراتك. لا يمكن التراجع عن ذلك، وسيتم تسجيل خروجك، وقد تبقى نسخة في النسخ الاحتياطية لفترة قصيرة.",
-  "deleteAccountConfirmAction": "حذف حسابي"
+  "deleteAccountConfirmAction": "حذف حسابي",
+  "clubsTitle": "النوادي",
+  "clubsEmpty": "لا يوجد نادٍ يستقبل حجوزات الآن."
 }

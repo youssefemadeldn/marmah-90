@@ -20,7 +20,7 @@ public class AnnouncementTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _admin = await _host.AddUserAsync("Mohsen", UserRole.Admin);
+        _admin = await _host.AddUserAsync("Mohsen", UserRole.CLUB_ADMIN);
         _p1 = await _host.AddUserAsync("Player One");
         _p2 = await _host.AddUserAsync("Player Two");
         _blocked = await _host.AddUserAsync("Blocked");

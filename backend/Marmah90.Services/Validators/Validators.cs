@@ -170,8 +170,6 @@ public class UpdateSettingsDtoValidator : AbstractValidator<UpdateSettingsDto>
 {
     public UpdateSettingsDtoValidator(IStringLocalizer<SharedResource> l)
     {
-        RuleFor(x => x.Name).Name(l);
-        RuleFor(x => x.NameAr!).MaximumLength(100).When(x => x.NameAr is not null).WithMessage(l["Validation.TooLong"]);
         RuleFor(x => x.OpenTime).Hhmm(l);
         RuleFor(x => x.CloseTime).Hhmm(l);
         RuleFor(x => x.SlotMinutes).InclusiveBetween(15, 480).WithMessage(l["Validation.Range"]);

@@ -152,7 +152,7 @@ class _FakePush extends PushService {
   Future<void> markPrompted() async {}
 
   @override
-  Future<void> subscribeToSlotDays(List<DateTime> dates) async {}
+  Future<void> subscribeToSlotDays(String clubId, List<DateTime> dates) async {}
 
   @override
   Future<void> syncIfGranted() async {}
@@ -171,7 +171,7 @@ class _FakeLive extends LiveSlotsService {
   Future<void> ensureStarted() async {}
 
   @override
-  Future<void> syncDays(List<DateTime> dates) async {}
+  Future<void> syncDays(String clubId, List<DateTime> dates) async {}
 }
 
 class _FakeAuth implements AuthRepository {
@@ -204,11 +204,11 @@ class _FakeSlots implements SlotsRepository {
   Future<Either<Failure, PitchCalendar>> getCalendar() async => Right(PitchCalendar(today: _today, windowDays: 3));
 
   @override
-  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to) async =>
+  Future<Either<Failure, List<DayAvailability>>> getDays(DateTime from, DateTime to, {String? clubId}) async =>
       Right([for (var i = 0; i < 3; i++) DayAvailability(DateTime(from.year, from.month, from.day + i), i == 0 ? 1 : 0)]);
 
   @override
-  Future<Either<Failure, List<Slot>>> getSlots(DateTime date) async => Right([_slot]);
+  Future<Either<Failure, List<Slot>>> getSlots(DateTime date, {String? clubId}) async => Right([_slot]);
 
   @override
   Future<Either<Failure, HeldBooking>> hold(String slotId) async =>

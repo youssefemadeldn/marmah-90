@@ -3,6 +3,10 @@ namespace Marmah90.Services.Abstractions;
 public interface IEmailSender
 {
     Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic, CancellationToken ct = default);
+
+    /// <summary>The first password of a club admin provisioned by a super admin.</summary>
+    Task SendTemporaryPasswordAsync(string toEmail, string fullName, string clubName, string temporaryPassword,
+        CancellationToken ct = default);
 }
 
 /// <summary>Invalid = tokens FCM says are unregistered (safe to delete). Failed = every device that did not get the push.</summary>
@@ -16,7 +20,7 @@ public interface IPushSender
     Task<PushResult> SendAsync(IReadOnlyCollection<string> fcmTokens, string title, string body,
         IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
 
-    /// <summary>Silent data-only message to every app subscribed to a topic (e.g. slots-2026-12-03).</summary>
+    /// <summary>Silent data-only message to every app subscribed to a topic (e.g. slots-&lt;clubId&gt;-2026-12-03).</summary>
     Task SendToTopicAsync(string topic, IReadOnlyDictionary<string, string> data, CancellationToken ct = default);
 
 }
@@ -39,5 +43,5 @@ public interface IClock
 /// </summary>
 public interface ISlotLiveBroadcaster
 {
-    Task BroadcastAsync(DateOnly businessDate, CancellationToken ct = default);
+    Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default);
 }

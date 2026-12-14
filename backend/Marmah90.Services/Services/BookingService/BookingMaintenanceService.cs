@@ -39,8 +39,8 @@ public class BookingMaintenanceService(
         {
             await unitOfWork.SaveChangesAsync();
             logger.LogInformation("Expired {Count} stale holds", expired.Count);
-            foreach (var date in expired.Select(b => b.Slot.BusinessDate).Distinct())
-                await slotEvents.ChangedAsync(date);
+            foreach (var (clubId, date) in expired.Select(b => (b.ClubId, b.Slot.BusinessDate)).Distinct())
+                await slotEvents.ChangedAsync(clubId, date);
         }
 
         return expired.Count;

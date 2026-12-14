@@ -23,6 +23,11 @@ public class BookingDetailsDto
     public DateTime? CancelledAt { get; init; }
     public string? CancelReason { get; init; }
     public required DateTime CreatedAt { get; init; }
+
+    // Which club the booking is with. The marketplace shows several, so the confirmation has to
+    // say which one.
+    public string? ClubName { get; init; }
+    public string? ClubLogoUrl { get; init; }
 }
 
 // List-row shape for the player's own bookings.

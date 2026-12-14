@@ -110,7 +110,7 @@ public class AccountDeletionTests : IAsyncLifetime
     [Fact]
     public async Task An_admin_account_cannot_delete_itself()
     {
-        var admin = await _host.AddUserAsync(name: "Admin One", role: UserRole.Admin);
+        var admin = await _host.AddUserAsync(name: "Admin One", role: UserRole.CLUB_ADMIN);
 
         var result = await Delete(admin.Id);
 

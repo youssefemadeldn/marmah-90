@@ -1,0 +1,286 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Marmah90.Data.Entities;
+using Marmah90.Data.Enums;
+using Marmah90.Data.Tenancy;
+using Marmah90.Repository.Interfaces;
+using Marmah90.Services.Abstractions;
+using Marmah90.Services.Helper;
+using Marmah90.Services.Services.SuperAdminService.Dtos;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+
+namespace Marmah90.Services.Services.SuperAdminService;
+
+public interface ISuperAdminService
+{
+    Task<ServiceResult<IReadOnlyList<SuperAdminClubDto>>> ListClubsAsync(string? status, string? city);
+    Task<ServiceResult<SuperAdminClubDto>> GetClubAsync(Guid id);
+    Task<ServiceResult<SuperAdminClubDto>> CreateClubAsync(CreateClubDto dto, Guid actorId);
+    Task<ServiceResult<SuperAdminClubDto>> UpdateClubAsync(Guid id, UpdateClubBySuperAdminDto dto, Guid actorId);
+    Task<ServiceResult<IReadOnlyList<SuperAdminClubDto>>> ListRequestsAsync();
+    Task<ServiceResult<SuperAdminClubDto>> ApproveRequestAsync(Guid id, Guid actorId);
+    Task<ServiceResult<SuperAdminClubDto>> RejectRequestAsync(Guid id, RejectClubRequestDto dto, Guid actorId);
+    Task<ServiceResult<ClubAdminDto>> CreateAdminAsync(CreateClubAdminDto dto, Guid actorId);
+    Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId);
+}
+
+/// <summary>
+/// The platform's own surface. Everything here runs cross-tenant, because a super admin acts
+/// across clubs, and every write is recorded in the audit log with the actor and the club.
+/// </summary>
+public class SuperAdminService(
+    IUnitOfWork unitOfWork,
+    UserManager<AppUser> userManager,
+    IEmailSender emailSender,
+    IClock clock,
+    ILogger<SuperAdminService> logger,
+    IStringLocalizer<SuperAdminService> localizer) : ISuperAdminService
+{
+    public async Task<ServiceResult<IReadOnlyList<SuperAdminClubDto>>> ListClubsAsync(string? status, string? city)
+    {
+        var clubs = await unitOfWork.Repository<Club, Guid>().ListAllAsync();
+        var filtered = clubs
+            .Where(c => string.IsNullOrWhiteSpace(status) || c.Status.ToString().Equals(status, StringComparison.OrdinalIgnoreCase))
+            .Where(c => string.IsNullOrWhiteSpace(city) || string.Equals(c.City, city, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c.Name)
+            .Select(ToDto)
+            .ToList();
+        return ServiceResult<IReadOnlyList<SuperAdminClubDto>>.Ok(filtered);
+    }
+
+    public async Task<ServiceResult<SuperAdminClubDto>> GetClubAsync(Guid id)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(id);
+        return club is null ? NotFound() : ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
+    }
+
+    public async Task<ServiceResult<SuperAdminClubDto>> CreateClubAsync(CreateClubDto dto, Guid actorId)
+    {
+        var name = dto.Name.Trim();
+        if (name.Length is < 2 or > 100)
+            return Invalid();
+
+        var status = ParseStatus(dto.Status) ?? ClubStatus.ACTIVE;
+        if (status == ClubStatus.PENDING)
+            return Invalid(); // a pending club only ever comes from Register Your Club
+
+        var now = clock.UtcNow;
+        var club = new Club
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            NameAr = dto.NameAr?.Trim(),
+            City = dto.City?.Trim(),
+            AddressLine = dto.AddressLine?.Trim(),
+            ContactPhone = dto.ContactPhone is { } phone ? PhoneNormalizer.Normalize(phone) : null,
+            LogoUrl = dto.LogoUrl?.Trim(),
+            Status = status,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        // A club without a pitch and a settings row cannot take a booking, so both are created
+        // with it rather than left for someone to notice.
+        var pitch = new Pitch { Id = Guid.NewGuid(), ClubId = club.Id, Name = "Main pitch", IsActive = true, CreatedAt = now };
+        var settings = new PitchSettings
+        {
+            Id = Guid.NewGuid(),
+            ClubId = club.Id,
+            ContactPhone = club.ContactPhone ?? string.Empty,
+            OpenTime = new TimeOnly(15, 0),
+            CloseTime = new TimeOnly(2, 0),
+            SlotMinutes = 90,
+            TimeZoneId = "Africa/Cairo",
+        };
+
+        await unitOfWork.Repository<Club, Guid>().AddAsync(club);
+        await unitOfWork.Repository<Pitch, Guid>().AddAsync(pitch);
+        await unitOfWork.Repository<PitchSettings, Guid>().AddAsync(settings);
+        await AuditAsync(actorId, club.Id, "club.create", new { club.Name, Status = status.ToString() });
+        await unitOfWork.SaveChangesAsync();
+
+        logger.LogInformation("Super admin created club {ClubId}", club.Id);
+        return ServiceResult<SuperAdminClubDto>.Created(ToDto(club));
+    }
+
+    public async Task<ServiceResult<SuperAdminClubDto>> UpdateClubAsync(Guid id, UpdateClubBySuperAdminDto dto, Guid actorId)
+    {
+        var repo = unitOfWork.Repository<Club, Guid>();
+        var club = await repo.GetByIdAsync(id);
+        if (club is null) return NotFound();
+
+        if (dto.Name is { } name)
+        {
+            var trimmed = name.Trim();
+            if (trimmed.Length is < 2 or > 100) return Invalid();
+            club.Name = trimmed;
+        }
+        if (dto.NameAr is { } nameAr) club.NameAr = nameAr.Trim();
+        if (dto.Description is { } description) club.Description = description.Trim();
+        if (dto.AddressLine is { } address) club.AddressLine = address.Trim();
+        if (dto.City is { } city) club.City = city.Trim();
+        if (dto.ContactPhone is { } phone) club.ContactPhone = PhoneNormalizer.Normalize(phone);
+        if (dto.LogoUrl is { } logo) club.LogoUrl = logo.Trim();
+        if (dto.CommissionRate is { } rate)
+        {
+            if (rate is < 0 or > 1) return Invalid();
+            club.CommissionRate = rate;
+        }
+        if (dto.Status is { } status)
+        {
+            var parsed = ParseStatus(status);
+            if (parsed is null) return Invalid();
+            club.Status = parsed.Value;
+        }
+
+        club.UpdatedAt = clock.UtcNow;
+        repo.Update(club);
+        await AuditAsync(actorId, club.Id, "club.update", new { club.Name, Status = club.Status.ToString() });
+        await unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
+    }
+
+    public async Task<ServiceResult<IReadOnlyList<SuperAdminClubDto>>> ListRequestsAsync()
+    {
+        var clubs = await unitOfWork.Repository<Club, Guid>().ListAllAsync();
+        var pending = clubs.Where(c => c.Status == ClubStatus.PENDING).OrderBy(c => c.CreatedAt).Select(ToDto).ToList();
+        return ServiceResult<IReadOnlyList<SuperAdminClubDto>>.Ok(pending);
+    }
+
+    public async Task<ServiceResult<SuperAdminClubDto>> ApproveRequestAsync(Guid id, Guid actorId)
+    {
+        var repo = unitOfWork.Repository<Club, Guid>();
+        var club = await repo.GetByIdAsync(id);
+        if (club is null) return NotFound();
+        if (club.Status != ClubStatus.PENDING) return Invalid();
+
+        club.Status = ClubStatus.ACTIVE;
+        club.UpdatedAt = clock.UtcNow;
+        repo.Update(club);
+        await AuditAsync(actorId, club.Id, "club-request.approve", new { club.Name });
+        await unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
+    }
+
+    public async Task<ServiceResult<SuperAdminClubDto>> RejectRequestAsync(Guid id, RejectClubRequestDto dto, Guid actorId)
+    {
+        var repo = unitOfWork.Repository<Club, Guid>();
+        var club = await repo.GetByIdAsync(id);
+        if (club is null) return NotFound();
+        if (club.Status != ClubStatus.PENDING) return Invalid();
+
+        club.Status = ClubStatus.INACTIVE;
+        club.Note = dto.Reason.Trim();
+        club.UpdatedAt = clock.UtcNow;
+        repo.Update(club);
+        await AuditAsync(actorId, club.Id, "club-request.reject", new { club.Name, Reason = club.Note });
+        await unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
+    }
+
+    public async Task<ServiceResult<ClubAdminDto>> CreateAdminAsync(CreateClubAdminDto dto, Guid actorId)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(dto.ClubId);
+        if (club is null) return ServiceResult<ClubAdminDto>.Fail(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound, 404);
+
+        var email = dto.Email.Trim();
+        if (await userManager.FindByEmailAsync(email) is not null)
+            return ServiceResult<ClubAdminDto>.Fail(localizer[ErrorCodes.EmailExists], ErrorCodes.EmailExists, 409);
+
+        var password = NewTemporaryPassword();
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(),
+            FullName = dto.FullName.Trim(),
+            Email = email,
+            UserName = email,
+            PhoneNumber = dto.Phone is { } phone ? PhoneNormalizer.Normalize(phone) : null,
+            Role = UserRole.CLUB_ADMIN,
+            ClubId = club.Id,
+            EmailConfirmed = true,
+            CreatedAt = clock.UtcNow,
+        };
+
+        var created = await userManager.CreateAsync(user, password);
+        if (!created.Succeeded)
+            return ServiceResult<ClubAdminDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        await AuditAsync(actorId, club.Id, "club-admin.create", new { user.Id, Email = email });
+        await unitOfWork.SaveChangesAsync();
+
+        // The password is never returned: it only travels by email, so a super admin cannot read
+        // an admin's credential out of an API response.
+        await emailSender.SendTemporaryPasswordAsync(email, user.FullName, club.Name, password);
+
+        return ServiceResult<ClubAdminDto>.Created(ToAdminDto(user));
+    }
+
+    public async Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId)
+    {
+        var admins = await unitOfWork.Repository<AppUser, Guid>().ListAllWithSpecAsync(
+            Marmah90.Repository.Specifications.UserSpecifications.UserWithSpecs.StaffOfClub(clubId));
+        return ServiceResult<IReadOnlyList<ClubAdminDto>>.Ok(admins.Select(ToAdminDto).ToList());
+    }
+
+    private async Task AuditAsync(Guid actorId, Guid? clubId, string action, object payload)
+        => await unitOfWork.Repository<AuditLog, Guid>().AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actorId,
+            ClubId = clubId,
+            Action = action,
+            Payload = JsonSerializer.Serialize(payload),
+            CreatedAt = clock.UtcNow,
+        });
+
+    // Meets the Identity policy in this project (8 characters, no character-class rules) and is
+    // meant to be changed at first sign-in.
+    private static string NewTemporaryPassword()
+    {
+        const string alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        var bytes = RandomNumberGenerator.GetBytes(12);
+        return new string(bytes.Select(b => alphabet[b % alphabet.Length]).ToArray());
+    }
+
+    private static ClubStatus? ParseStatus(string? status)
+        => Enum.TryParse<ClubStatus>(status, ignoreCase: true, out var parsed) ? parsed : null;
+
+    private ServiceResult<SuperAdminClubDto> NotFound()
+        => ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound, 404);
+
+    private ServiceResult<SuperAdminClubDto> Invalid()
+        => ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+    private static ClubAdminDto ToAdminDto(AppUser user) => new()
+    {
+        Id = user.Id,
+        ClubId = user.ClubId!.Value,
+        FullName = user.FullName,
+        Email = user.Email ?? string.Empty,
+        Phone = user.PhoneNumber,
+        IsBlocked = user.IsBlocked,
+    };
+
+    private static SuperAdminClubDto ToDto(Club club) => new()
+    {
+        Id = club.Id,
+        Name = club.Name,
+        NameAr = club.NameAr,
+        LogoUrl = club.LogoUrl,
+        Description = club.Description,
+        AddressLine = club.AddressLine,
+        City = club.City,
+        ContactPhone = club.ContactPhone,
+        ContactName = club.ContactName,
+        ContactEmail = club.ContactEmail,
+        Note = club.Note,
+        Status = club.Status.ToString(),
+        CommissionRate = club.CommissionRate,
+        CreatedAt = club.CreatedAt,
+    };
+}
