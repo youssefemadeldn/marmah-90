@@ -73,4 +73,24 @@ public class ClubRequestTests : IClassFixture<ApiShapeHost>
         });
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
+
+    [Fact]
+    public async Task A_request_leaves_an_audit_row_with_no_actor()
+    {
+        using var client = _host.CreateClient();
+        using var response = await client.PostAsJsonAsync("/api/v1/club-requests", Request("Audit Athletic"));
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+        using var parsed = JsonDocument.Parse(body);
+        var clubId = Guid.Parse(parsed.RootElement.GetProperty("data").GetProperty("clubId").GetString()!);
+
+        using var scope = _host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var audit = await db.AuditLogs.SingleAsync(a => a.ClubId == clubId);
+
+        audit.Action.Should().Be("club.requested");
+        audit.ActorUserId.Should().BeNull("an applicant has no account");
+        audit.Payload.Should().Contain("Applicant One");
+    }
 }
