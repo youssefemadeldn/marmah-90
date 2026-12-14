@@ -33,7 +33,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
         }
 
         <button class="m90-button" type="submit" [disabled]="busy() || !email || !password">
-          {{ busy() ? ('loading' | t) : ('signIn' | t) }}
+          {{ busy() ? ('signingIn' | t) : ('signIn' | t) }}
         </button>
 
         <button class="m90-button m90-button--ghost" type="button" (click)="language.toggle()">
