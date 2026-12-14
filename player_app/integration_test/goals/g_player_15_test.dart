@@ -47,6 +47,7 @@ void main() {
       'Player is signed in and the board is up',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         await registerWalkAccount(tester, 'G-PLAYER-15');
       },
     );

@@ -46,6 +46,7 @@ void main() {
       'The app opens signed out, with no account of this run yet',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         final arrived = await pumpUntil(
           tester,
           () => onScreen(LoginKeys.emailField),

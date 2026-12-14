@@ -60,6 +60,12 @@ class TestAccounts {
   static const String adminPassword = String.fromEnvironment(
     'ADMIN_PASSWORD',
   );
+
+  /// The player account, used by the goal that proves a player is refused here.
+  static const String playerEmail = String.fromEnvironment('PLAYER_EMAIL');
+  static const String playerPassword = String.fromEnvironment(
+    'PLAYER_PASSWORD',
+  );
 }
 
 /// Fails the walk before its first step unless the account CI hands in is

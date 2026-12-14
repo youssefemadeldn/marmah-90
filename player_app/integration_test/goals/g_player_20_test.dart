@@ -70,6 +70,7 @@ void main() {
       'Player is signed in and the shell is up',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         final arrived = await pumpUntil(
           tester,
           () => onScreen(LoginKeys.emailField),

@@ -170,6 +170,41 @@ Future<bool> pumpUntil(
 /// Whether [key] is on screen right now.
 bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
 
+/// The marketplace is the front door since phase C: a signed-in player lands on the club list and
+/// picks a club before the board. Every goal that expects the board taps through here first, so a
+/// goal never has to know a club's id. Silent when the marketplace is not on screen, which keeps
+/// the goals that stop at sign-in unchanged.
+Future<void> enterFirstClub(WidgetTester tester) async {
+  final marketplace = await pumpUntil(
+    tester,
+    () => onScreen(ClubsKeys.list),
+    timeout: const Duration(seconds: 5),
+  );
+  if (!marketplace) return;
+  final cards = find.byWidgetPredicate((widget) {
+    final key = widget.key;
+    return key is ValueKey<String> && key.value.startsWith('clubs.clubCard.');
+  });
+  expect(
+    cards,
+    findsWidgets,
+    reason: 'the marketplace is on screen but lists no club, so there is no '
+        'board to open',
+  );
+  await tester.tap(cards.first);
+  final board = await pumpUntil(
+    tester,
+    () => onScreen(HomeKeys.slotList),
+    timeout: const Duration(seconds: 30),
+  );
+  expect(
+    board,
+    isTrue,
+    reason: 'tapping a club in the marketplace did not open its board '
+        '(waited 30s for ${HomeKeys.slotList})',
+  );
+}
+
 /// Leaves the screen the way a person does: the back arrow in the app bar, and
 /// the platform's back gesture when a screen has no arrow.
 ///

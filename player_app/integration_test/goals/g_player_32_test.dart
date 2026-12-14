@@ -51,6 +51,7 @@ void main() {
       'Player starts signed out on the sign-in screen',
       () async {
         await launchApp();
+        await enterFirstClub(tester);
         final arrived = await pumpUntil(
           tester,
           () => onScreen(LoginKeys.emailField),
