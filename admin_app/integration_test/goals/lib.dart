@@ -18,6 +18,7 @@ import 'package:admin_app/core/widgets/app_loading_indicator.dart';
 import 'package:admin_app/features/schedule/presentation/pages/schedule_screen/schedule_date_bar.dart';
 import 'package:admin_app/main.dart' as app;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart' show FocusManager;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,6 +175,14 @@ Future<void> openTab(WidgetTester tester, Key tab, Key landmark) async {
     isTrue,
     reason: 'the tab $tab never showed $landmark (waited 30s)',
   );
+}
+
+/// Closes the keyboard. A form whose last field was just typed into keeps the soft keyboard up,
+/// which covers the bottom of the screen and pushes the submit button out of the viewport; the tap
+/// that follows then lands on nothing.
+Future<void> dismissKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 /// Taps a control that may sit below the fold: a tap on a widget the list has not

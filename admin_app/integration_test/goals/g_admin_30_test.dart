@@ -148,6 +148,7 @@ void main() {
           find.byKey(RegisterClubKeys.note),
           'G-ADMIN-30 walk',
         );
+        await dismissKeyboard(tester);
         await tester.pump();
         expect(
           onScreen(RegisterClubKeys.submit),
@@ -162,7 +163,12 @@ void main() {
       'submitted',
       'The applicant submits and reads the confirmation',
       () async {
-        await tester.tap(find.byKey(RegisterClubKeys.submit));
+        // The submit button sits below the fold on a phone once the keyboard has
+        // been up, and a tap on a widget that is off screen does nothing at all:
+        // the first run of this goal tapped empty space and then waited thirty
+        // seconds for a confirmation that was never asked for (run 49244202010).
+        await dismissKeyboard(tester);
+        await tapVisible(tester, find.byKey(RegisterClubKeys.submit));
         final confirmed = await pumpUntil(
           tester,
           () => onScreen(RegisterClubKeys.backToSignIn),
@@ -183,7 +189,7 @@ void main() {
       'back-to-sign-in',
       'The applicant goes back to sign in',
       () async {
-        await tester.tap(find.byKey(RegisterClubKeys.backToSignIn));
+        await tapVisible(tester, find.byKey(RegisterClubKeys.backToSignIn));
         final back = await pumpUntil(
           tester,
           () => onScreen(LoginKeys.emailField),
