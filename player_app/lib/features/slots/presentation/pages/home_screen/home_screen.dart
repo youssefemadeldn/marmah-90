@@ -87,7 +87,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _subscribeTopics() async {
     final s = context.read<SlotsCubit>().state;
-    if (s is SlotsLoaded) await getIt<PushService>().subscribeToSlotDays(s.days.map((d) => d.date).toList());
+    final clubId = widget.clubId;
+    if (clubId == null) return;
+    if (s is SlotsLoaded) {
+      await getIt<PushService>().subscribeToSlotDays(clubId, s.days.map((d) => d.date).toList());
+    }
   }
 
   /// Connect the live hub and join the visible day groups. Pokes then arrive on
@@ -97,7 +101,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await live.ensureStarted();
     if (!mounted) return;
     final s = context.read<SlotsCubit>().state;
-    if (s is SlotsLoaded) await live.syncDays(s.days.map((d) => d.date).toList());
+    final clubId = widget.clubId;
+    if (clubId == null) return;
+    if (s is SlotsLoaded) await live.syncDays(clubId, s.days.map((d) => d.date).toList());
   }
 
   /// One-time ask for existing users who registered before nicknames existed.
@@ -131,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (_covered) return;
       final cubit = context.read<SlotsCubit>();
       final s = cubit.state;
-      if (s is SlotsLoaded && PushService.topicFor(s.selected) == 'slots-$date') cubit.silentRefresh();
+      if (s is SlotsLoaded && PushService.dayOf(s.selected) == date) cubit.silentRefresh();
       setState(() => _bannerTick++);
     });
   }

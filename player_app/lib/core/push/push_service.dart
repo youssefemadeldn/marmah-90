@@ -43,15 +43,35 @@ class PushService {
   final _slotsChanged = StreamController<String>.broadcast();
   Stream<String> get slotsChanged => _slotsChanged.stream;
 
-  static String topicFor(DateTime date) =>
-      'slots-${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  /// The business date part of a topic, which is what a poke carries and what screens compare.
+  static String dayOf(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-  /// Subscribe to the slots_changed topic for each visible day. Topics need no permission on Android.
-  Future<void> subscribeToSlotDays(List<DateTime> dates) async {
+  /// The slots_changed topic for one club and day. Phase C scoped the topic to the club, so a
+  /// change at one club no longer wakes every other club's players.
+  static String topicFor(String clubId, DateTime date) => 'slots-$clubId-${dayOf(date)}';
+
+  /// Topics this app currently holds, so a move to another club drops the old ones instead of
+  /// collecting them for the life of the install.
+  final Set<String> _topics = {};
+
+  /// Subscribe to the slots_changed topic for each visible day at [clubId]. Topics need no
+  /// permission on Android.
+  Future<void> subscribeToSlotDays(String clubId, List<DateTime> dates) async {
     if (!_ready) return;
-    for (final d in dates) {
+    final wanted = dates.map((d) => topicFor(clubId, d)).toSet();
+    for (final stale in _topics.difference(wanted).toList()) {
       try {
-        await FirebaseMessaging.instance.subscribeToTopic(topicFor(d));
+        await FirebaseMessaging.instance.unsubscribeFromTopic(stale);
+        _topics.remove(stale);
+      } catch (e) {
+        debugPrint('Topic unsubscribe failed: $e');
+      }
+    }
+    for (final topic in wanted.difference(_topics)) {
+      try {
+        await FirebaseMessaging.instance.subscribeToTopic(topic);
+        _topics.add(topic);
       } catch (e) {
         debugPrint('Topic subscribe failed: $e');
       }

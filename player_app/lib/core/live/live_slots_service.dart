@@ -23,8 +23,11 @@ class LiveSlotsService {
   HubConnection? _hub;
   Completer<void>? _starting;
 
-  /// Day groups (slots-yyyy-MM-dd) we asked the hub for; re-joined on reconnect.
+  /// Day groups (slots-<clubId>-yyyy-MM-dd) we asked the hub for; re-joined on reconnect.
   final Set<String> _groups = {};
+
+  /// The club whose board is on screen. Groups are scoped to it.
+  String? _clubId;
 
   /// Business dates (yyyy-MM-dd) that changed on the server. Same contract as
   /// [PushService.slotsChanged], so screens treat both channels identically.
@@ -77,7 +80,7 @@ class LiveSlotsService {
       // Resync: anything could have changed while we were away. One poke per
       // joined day sends every watching screen back to REST once.
       for (final g in _groups.toList()) {
-        _slotsChanged.add(g.substring('slots-'.length));
+        _slotsChanged.add(g.substring(g.length - 10));
       }
     });
     return hub;
@@ -85,10 +88,14 @@ class LiveSlotsService {
 
   /// Join the day groups for the dates visible on screen (the whole strip is a
   /// handful of days, under the server cap of 10). Called when slots load.
-  Future<void> syncDays(List<DateTime> dates) async {
+  Future<void> syncDays(String clubId, List<DateTime> dates) async {
+    if (_clubId != clubId) {
+      _groups.clear();
+      _clubId = clubId;
+    }
     _groups
       ..clear()
-      ..addAll(dates.map(PushService.topicFor));
+      ..addAll(dates.map((d) => PushService.topicFor(clubId, d)));
     if (!isConnected) return; // joined on connect/reconnect
     await _rejoinGroups();
   }
@@ -98,7 +105,9 @@ class LiveSlotsService {
     if (hub == null || hub.state != HubConnectionState.Connected) return;
     for (final g in _groups.toList()) {
       try {
-        await hub.invoke('JoinDay', args: [g.substring('slots-'.length)]);
+        final club = _clubId;
+        if (club == null) return;
+        await hub.invoke('JoinDay', args: [club, g.substring(g.length - 10)]);
       } catch (e) {
         debugPrint('LiveSlotsService join $g failed: $e');
       }

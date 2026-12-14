@@ -152,7 +152,7 @@ class _FakePush extends PushService {
   Future<void> markPrompted() async {}
 
   @override
-  Future<void> subscribeToSlotDays(List<DateTime> dates) async {}
+  Future<void> subscribeToSlotDays(String clubId, List<DateTime> dates) async {}
 
   @override
   Future<void> syncIfGranted() async {}
@@ -171,7 +171,7 @@ class _FakeLive extends LiveSlotsService {
   Future<void> ensureStarted() async {}
 
   @override
-  Future<void> syncDays(List<DateTime> dates) async {}
+  Future<void> syncDays(String clubId, List<DateTime> dates) async {}
 }
 
 class _FakeAuth implements AuthRepository {
