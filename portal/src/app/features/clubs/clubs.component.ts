@@ -1,6 +1,6 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { FormatService } from '../../core/i18n/format.service';
 import { ClubMetrics, ClubSummary, Metrics, SuperAdminApi } from '../../core/api/super-admin.api';
 import { TPipe } from '../../core/i18n/t.pipe';
 
@@ -9,7 +9,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
 /// come from the same endpoint as the totals screen, read per club.
 @Component({
   selector: 'm90-clubs',
-  imports: [TPipe, DecimalPipe, RouterLink],
+  imports: [TPipe, RouterLink],
   template: `
     <div class="clubs__head">
       <h1>{{ 'clubs' | t }}</h1>
@@ -77,16 +77,12 @@ import { TPipe } from '../../core/i18n/t.pipe';
                   </span>
                 </td>
                 <td>
-                  @if (row.club.commissionRate !== null && row.club.commissionRate !== undefined) {
-                    {{ row.club.commissionRate | number: '1.0-2' }}%
-                  } @else {
-                    —
-                  }
+                  {{ format.percent(row.club.commissionRate) }}
                 </td>
-                <td class="clubs__num">{{ row.metrics?.bookingsConfirmed ?? 0 }}</td>
-                <td class="clubs__num">{{ row.metrics?.bookingsInLast30Days ?? 0 }}</td>
-                <td class="clubs__num">{{ row.metrics?.playersWhoBooked ?? 0 }}</td>
-                <td class="clubs__num">{{ row.metrics?.slotsAhead ?? 0 }}</td>
+                <td class="clubs__num">{{ format.count(row.metrics?.bookingsConfirmed) }}</td>
+                <td class="clubs__num">{{ format.count(row.metrics?.bookingsInLast30Days) }}</td>
+                <td class="clubs__num">{{ format.count(row.metrics?.playersWhoBooked) }}</td>
+                <td class="clubs__num">{{ format.count(row.metrics?.slotsAhead) }}</td>
                 <td class="m90-hint">{{ lastBooking(row.metrics) }}</td>
               </tr>
             }
@@ -116,6 +112,7 @@ import { TPipe } from '../../core/i18n/t.pipe';
 })
 export class ClubsComponent {
   private readonly api = inject(SuperAdminApi);
+  readonly format = inject(FormatService);
 
   readonly clubs = signal<ClubSummary[]>([]);
   readonly metrics = signal<ClubMetrics[]>([]);
@@ -188,7 +185,6 @@ export class ClubsComponent {
   }
 
   lastBooking(metrics: ClubMetrics | undefined): string {
-    if (!metrics?.lastBookingAt) return '—';
-    return new Date(metrics.lastBookingAt).toLocaleDateString();
+    return this.format.date(metrics?.lastBookingAt);
   }
 }
