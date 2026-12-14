@@ -2,6 +2,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/club/domain/entities/club_summary.dart';
+import '../helpers/media_helper.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import 'brand_logo.dart';
@@ -16,7 +17,7 @@ class ClubHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final logo = club?.logoUrl;
+    final logo = absoluteMediaUrl(club?.logoUrl);
     final hasLogo = logo != null && logo.trim().isNotEmpty;
     return Container(
       decoration: BoxDecoration(

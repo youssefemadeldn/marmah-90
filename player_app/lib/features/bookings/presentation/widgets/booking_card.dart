@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/helpers/format_helper.dart';
+import '../../../../core/helpers/media_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/entities/booking.dart';
@@ -37,7 +38,27 @@ class BookingCard extends StatelessWidget {
                 SizedBox(height: AppSpacing.v4),
                 Row(
                   children: [
-                    Icon(LucideIcons.building2, size: 14.r, color: AppTextStyles.bodyMedium.color),
+                    if (absoluteMediaUrl(booking.clubLogoUrl) case final logo?)
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(end: AppSpacing.s4),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4.r),
+                          child: Image.network(
+                            logo,
+                            width: 16.r,
+                            height: 16.r,
+                            fit: BoxFit.cover,
+                            semanticLabel: booking.clubName,
+                            errorBuilder: (_, _, _) => Icon(
+                              LucideIcons.building2,
+                              size: 14.r,
+                              color: AppTextStyles.bodyMedium.color,
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Icon(LucideIcons.building2, size: 14.r, color: AppTextStyles.bodyMedium.color),
                     SizedBox(width: AppSpacing.s4),
                     Expanded(
                       child: Text(

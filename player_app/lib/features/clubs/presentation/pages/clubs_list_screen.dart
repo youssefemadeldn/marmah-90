@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/helpers/media_helper.dart';
 import '../../../../core/keys.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/router/app_routes.dart';
@@ -82,7 +83,7 @@ class _ClubTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logo = club.logoUrl;
+    final logo = absoluteMediaUrl(club.logoUrl);
     final hasLogo = logo != null && logo.trim().isNotEmpty;
     return Card(
       key: ClubsKeys.clubCard(club.id),
