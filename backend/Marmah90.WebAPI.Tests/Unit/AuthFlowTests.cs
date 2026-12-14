@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Marmah90.Data.Contexts;
+using Marmah90.Data.Enums;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Services.AuthService;
 using Marmah90.Services.Services.AuthService.Dtos;
@@ -41,6 +42,42 @@ public class AuthFlowTests : IAsyncLifetime
             .LoginAsync(new LoginDto { Email = "ali@example.test", Password = "Passw0rd-ok" }));
         login.Success.Should().BeTrue();
         login.Data!.AccessToken.Should().NotBeNullOrEmpty();
+    }
+
+
+    [Fact]
+    public async Task A_club_admin_token_carries_the_club_and_the_login_payload_describes_it()
+    {
+        var admin = await _host.AddUserAsync("Club Admin", UserRole.CLUB_ADMIN, clubId: _host.ClubId);
+
+        var login = await _host.Run(sp => sp.GetRequiredService<IAuthService>()
+            .LoginAsync(new LoginDto { Email = admin.Email!, Password = "Passw0rd-ok" }));
+        login.Success.Should().BeTrue();
+
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler()
+            .ReadJwtToken(login.Data!.AccessToken);
+        token.Claims.Should().ContainSingle(c => c.Type == "club_id")
+            .Which.Value.Should().Be(_host.ClubId.ToString());
+
+        var club = await _host.Run(async sp =>
+            await sp.GetRequiredService<Marmah90DbContext>().Clubs.SingleAsync(c => c.Id == _host.ClubId));
+        login.Data.Club.Should().NotBeNull();
+        login.Data.Club!.Id.Should().Be(_host.ClubId);
+        login.Data.Club.Name.Should().Be(club.Name);
+    }
+
+    [Fact]
+    public async Task A_player_token_carries_no_club_and_the_payload_has_none()
+    {
+        await Register();
+        var login = await _host.Run(sp => sp.GetRequiredService<IAuthService>()
+            .LoginAsync(new LoginDto { Email = "ali@example.test", Password = "Passw0rd-ok" }));
+        login.Success.Should().BeTrue();
+
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler()
+            .ReadJwtToken(login.Data!.AccessToken);
+        token.Claims.Should().NotContain(c => c.Type == "club_id");
+        login.Data.Club.Should().BeNull();
     }
 
     [Fact]
