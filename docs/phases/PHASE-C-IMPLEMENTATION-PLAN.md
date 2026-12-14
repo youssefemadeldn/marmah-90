@@ -335,7 +335,7 @@ In this order, and the phase stops at any step that fails:
 | A `CLUB_ADMIN` token from club A gets 404 or 403 for every club B id, on every endpoint | C3, C4, C6 and the explicit club predicates that phase B already put in the admin services | `ClubAdminIsolationTests`, one case per controller, plus staging step 6 |
 | A `PLAYER` token cannot reach any `/admin` or `/super-admin` endpoint | C3 policies | policy tests in C3 and `ClubAdminIsolationTests` |
 | The first `SUPER_ADMIN` can create a club, approve a pending request and provision a club admin through the API alone | C7 | `SuperAdminTests`, and staging step 7 end to end |
-| The admin app is accepted on the public App Store | C12 and the submission itself | the submission is an external event; the repository can only show the build, the signing and the upload |
+| The admin app is submitted to the public App Store | C12 and the submission itself | the submission is in the repository's own evidence; acceptance is tracked as an external gate, the way phase A's acceptance is |
 | Player app 2.2 lists at least two clubs on staging: Kafr El Regalt and the second onboarded club | C9 and C13 | staging step 7 creates the second club, step 8 walks the marketplace |
 | Roles are `PLAYER`, `CLUB_ADMIN`, `SUPER_ADMIN` in database, token, policies and both apps, in one coordinated change with its own migration | C1, C2, C3, C5, C12, C13 | `RoleRenameTests`, the token tests, and both app walks |
 | `club_id` in the token, `ClubAdmin` and `SuperAdmin` policies, isolation on by default | C2, C3, C4 | the policy tests and the isolation suite |
@@ -368,7 +368,7 @@ In this order, and the phase stops at any step that fails:
 
 ## 10. What in phase C cannot be executed as the design describes
 
-Five things, all of them decisions or wording in the design rather than gaps in the code:
+Five things, all of them decisions or wording in the design rather than gaps in the code. He has since ruled on all five and the design was corrected in place in the same commit as this note, so this section is kept as the record of what was found, not as a list of open items:
 
 1. **The admin app's distribution contradicts itself.** Section 9's deliverables say "Admin app 1.1 ... submitted to the public App Store" and its exit criteria say "The admin app is accepted on the public App Store". The rollout paragraph of the same section says "The admin app is not on the public store, so its old builds can be replaced without review delay". Both cannot hold. The plan takes the reading that the second sentence describes today and the first two describe the goal: C ends with the admin app submitted, and until then it reaches staff through TestFlight and direct installs. If that is right, the rollout paragraph needs a line saying that after C the app *is* on the store and the next breaking change pays review latency. Emad should confirm which reading he wants, because it decides whether the phase ends at "submitted" or at "accepted".
 
