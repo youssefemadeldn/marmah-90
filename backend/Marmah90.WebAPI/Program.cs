@@ -125,6 +125,17 @@ app.UseAuthorization();
 app.Map("/error", () => Results.Json(new { success = false, errorCode = "SERVER_ERROR", message = "Something went wrong." },
     statusCode: StatusCodes.Status500InternalServerError));
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+// Club logos. The directory comes from the store, so a mounted volume and the static route always
+// agree on where the files are.
+var logoRoot = app.Services.GetRequiredService<Marmah90.Services.Abstractions.IClubLogoStore>().Root();
+Directory.CreateDirectory(logoRoot);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(logoRoot),
+    RequestPath = "/media/clubs",
+    ServeUnknownFileTypes = false,
+});
 app.MapControllers();
 app.MapHub<Marmah90.WebAPI.Hubs.SlotsHub>("/hubs/slots");
 

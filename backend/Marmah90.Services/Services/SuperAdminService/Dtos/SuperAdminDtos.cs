@@ -65,3 +65,36 @@ public class RejectClubRequestDto
 {
     public required string Reason { get; init; }
 }
+
+/// <summary>The platform's totals, and the same totals per club. Computed on demand: a stored copy
+/// would be a second source of truth with nothing keeping it honest.</summary>
+public class SuperAdminMetricsDto
+{
+    public required PlatformTotalsDto Totals { get; init; }
+    public required IReadOnlyList<ClubMetricsDto> Clubs { get; init; }
+}
+
+public class PlatformTotalsDto
+{
+    public required int ClubsActive { get; init; }
+    public required int ClubsPending { get; init; }
+    public required int ClubsInactive { get; init; }
+    public required int BookingsConfirmed { get; init; }
+    public required int BookingsCancelled { get; init; }
+    public required int BookingsInLast30Days { get; init; }
+    public required int PlayersWhoBooked { get; init; }
+    public required int SlotsAhead { get; init; }
+}
+
+public class ClubMetricsDto
+{
+    public required Guid ClubId { get; init; }
+    public required string ClubName { get; init; }
+    public required string Status { get; init; }
+    public required int BookingsConfirmed { get; init; }
+    public required int BookingsCancelled { get; init; }
+    public required int BookingsInLast30Days { get; init; }
+    public required int PlayersWhoBooked { get; init; }
+    public required int SlotsAhead { get; init; }
+    public DateTime? LastBookingAt { get; init; }
+}

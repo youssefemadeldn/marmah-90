@@ -168,10 +168,13 @@ class _FakeLive extends LiveSlotsService {
   bool get isConnected => false;
 
   @override
+  bool get isWatching => false;
+
+  @override
   Future<void> ensureStarted() async {}
 
   @override
-  Future<void> syncDays(String clubId, List<DateTime> dates) async {}
+  Future<void> syncDay(String clubId, String date) async {}
 }
 
 class _FakeAuth implements AuthRepository {

@@ -175,12 +175,18 @@ bool onScreen(Key key) => find.byKey(key).evaluate().isNotEmpty;
 /// goal never has to know a club's id. Silent when the marketplace is not on screen, which keeps
 /// the goals that stop at sign-in unchanged.
 Future<void> enterFirstClub(WidgetTester tester) async {
+  // A cold start on the emulator paints the club list after the first frame or two, and five
+  // seconds was not enough: on run 49247668288 G-PLAYER-08, 12 and 15 all gave up here quietly and
+  // then waited 45s for a board on the club list itself (12 and 15 produced byte-identical
+  // screenshots of it). The wait is long enough for a cold start now, and a goal that needs the
+  // board says so instead of standing on the list.
   final marketplace = await pumpUntil(
     tester,
-    () => onScreen(ClubsKeys.list),
-    timeout: const Duration(seconds: 5),
+    () => onScreen(ClubsKeys.list) || onScreen(HomeKeys.slotList),
+    timeout: const Duration(seconds: 25),
   );
   if (!marketplace) return;
+  if (onScreen(HomeKeys.slotList)) return; // already on a board
   final cards = find.byWidgetPredicate((widget) {
     final key = widget.key;
     return key is ValueKey<String> && key.value.startsWith('clubs.clubCard.');
@@ -494,6 +500,12 @@ const Duration cancelWindowLead = Duration(hours: 3);
 /// board the way a person does, and stops as soon as a card beyond the cancel
 /// lead is built.
 Future<Finder> availableSlotCard(WidgetTester tester) async {
+  // The marketplace is the front door, and a walk can arrive here still standing on it. Open a
+  // club before asking for the board rather than reporting an empty day that was never opened.
+  if (onScreen(ClubsKeys.list)) {
+    await enterFirstClub(tester);
+  }
+
   // The board paints its empty state until the day's slots arrive, and the empty
   // state has no list to scroll, so a walk that asks for a free card the instant
   // it lands on the board is told the day is full when it is not: G-PLAYER-08

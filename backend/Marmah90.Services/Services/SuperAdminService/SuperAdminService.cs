@@ -24,6 +24,8 @@ public interface ISuperAdminService
     Task<ServiceResult<SuperAdminClubDto>> RejectRequestAsync(Guid id, RejectClubRequestDto dto, Guid actorId);
     Task<ServiceResult<ClubAdminDto>> CreateAdminAsync(CreateClubAdminDto dto, Guid actorId);
     Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId);
+    Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync();
+    Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -34,6 +36,7 @@ public class SuperAdminService(
     IUnitOfWork unitOfWork,
     UserManager<AppUser> userManager,
     IEmailSender emailSender,
+    IClubLogoStore logoStore,
     IClock clock,
     ILogger<SuperAdminService> logger,
     IStringLocalizer<SuperAdminService> localizer) : ISuperAdminService
@@ -172,12 +175,15 @@ public class SuperAdminService(
         var club = await repo.GetByIdAsync(id);
         if (club is null) return NotFound();
         if (club.Status != ClubStatus.PENDING) return Invalid();
+        if (string.IsNullOrWhiteSpace(dto.Reason)) return Invalid();
 
         club.Status = ClubStatus.INACTIVE;
-        club.Note = dto.Reason.Trim();
         club.UpdatedAt = clock.UtcNow;
         repo.Update(club);
-        await AuditAsync(actorId, club.Id, "club-request.reject", new { club.Name, Reason = club.Note });
+        // The note is what the applicant wrote when they registered; the reason a request was
+        // refused is the platform's record of the decision, and it goes in the audit log rather
+        // than over their words.
+        await AuditAsync(actorId, club.Id, "club-request.reject", new { club.Name, Reason = dto.Reason.Trim() });
         await unitOfWork.SaveChangesAsync();
 
         return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
@@ -225,6 +231,96 @@ public class SuperAdminService(
         var admins = await unitOfWork.Repository<AppUser, Guid>().ListAllWithSpecAsync(
             Marmah90.Repository.Specifications.UserSpecifications.UserWithSpecs.StaffOfClub(clubId));
         return ServiceResult<IReadOnlyList<ClubAdminDto>>.Ok(admins.Select(ToAdminDto).ToList());
+    }
+
+    public async Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync()
+    {
+        var now = clock.UtcNow;
+        var since = now.AddDays(-30);
+
+        var clubs = (await unitOfWork.Repository<Club, Guid>().ListAllAsync()).OrderBy(c => c.Name).ToList();
+        var bookings = await unitOfWork.Repository<Booking, Guid>().ListAllAsync();
+        var slots = await unitOfWork.Repository<Slot, Guid>().ListAllAsync();
+
+        var upcoming = slots.Where(s => s.StartsAt > now).ToList();
+        var recent = bookings.Where(b => b.CreatedAt >= since).ToList();
+
+        ClubMetricsDto For(Club club)
+        {
+            var mine = bookings.Where(b => b.ClubId == club.Id).ToList();
+            return new ClubMetricsDto
+            {
+                ClubId = club.Id,
+                ClubName = club.Name,
+                Status = club.Status.ToString(),
+                BookingsConfirmed = mine.Count(b => b.Status == BookingStatus.Confirmed),
+                BookingsCancelled = mine.Count(b => b.Status == BookingStatus.Cancelled),
+                BookingsInLast30Days = recent.Count(b => b.ClubId == club.Id),
+                PlayersWhoBooked = mine.Where(b => b.UserId != null).Select(b => b.UserId!.Value).Distinct().Count(),
+                SlotsAhead = upcoming.Count(s => s.ClubId == club.Id),
+                LastBookingAt = mine.Count == 0 ? null : mine.Max(b => b.CreatedAt),
+            };
+        }
+
+        var totals = new PlatformTotalsDto
+        {
+            ClubsActive = clubs.Count(c => c.Status == ClubStatus.ACTIVE),
+            ClubsPending = clubs.Count(c => c.Status == ClubStatus.PENDING),
+            ClubsInactive = clubs.Count(c => c.Status == ClubStatus.INACTIVE),
+            BookingsConfirmed = bookings.Count(b => b.Status == BookingStatus.Confirmed),
+            BookingsCancelled = bookings.Count(b => b.Status == BookingStatus.Cancelled),
+            BookingsInLast30Days = recent.Count,
+            PlayersWhoBooked = bookings.Where(b => b.UserId != null).Select(b => b.UserId!.Value).Distinct().Count(),
+            SlotsAhead = upcoming.Count,
+        };
+
+        return ServiceResult<SuperAdminMetricsDto>.Ok(new SuperAdminMetricsDto
+        {
+            Totals = totals,
+            Clubs = clubs.Select(For).ToList(),
+        });
+    }
+
+    /// <summary>The extensions a logo may have, decided by the bytes and never by the file name.</summary>
+    private static readonly (string Extension, string ContentType, byte[] Magic)[] LogoSignatures =
+    [
+        (".png", "image/png", [0x89, 0x50, 0x4E, 0x47]),
+        (".jpg", "image/jpeg", [0xFF, 0xD8, 0xFF]),
+        (".webp", "image/webp", "RIFF"u8.ToArray()),
+    ];
+
+    public const int MaxLogoBytes = 2 * 1024 * 1024;
+
+    public async Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(
+        Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(id);
+        if (club is null) return NotFound();
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        if (bytes.Length == 0)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+        if (bytes.Length > MaxLogoBytes)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        // The file name and the browser's content type are claims; the first bytes are not.
+        var signature = LogoSignatures.FirstOrDefault(s => bytes.AsSpan().StartsWith(s.Magic));
+        if (signature.ContentType is null)
+            return ServiceResult<SuperAdminClubDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+
+        using var stream = new MemoryStream(bytes);
+        var url = await logoStore.SaveAsync(club.Id, stream, signature.Extension, ct);
+
+        club.LogoUrl = url;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, club.Id, "club.logo.changed", new { Url = url });
+        await unitOfWork.SaveChangesAsync();
+
+        logger.LogInformation("Club {ClubId} logo set by {ActorId}", club.Id, actorId);
+        return ServiceResult<SuperAdminClubDto>.Ok(ToDto(club));
     }
 
     private async Task AuditAsync(Guid actorId, Guid? clubId, string action, object payload)

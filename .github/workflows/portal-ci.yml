@@ -1,0 +1,30 @@
+name: Portal CI
+
+# The super-admin portal is a web application with its own toolchain, so it gets its own workflow
+# rather than a step inside the backend one. Lint, unit tests and a production build: a portal that
+# does not build is not a portal.
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging, main, 'phase-d/**']
+    paths: ['portal/**', '.github/workflows/portal-ci.yml']
+  pull_request:
+    branches: [staging]
+    paths: ['portal/**', '.github/workflows/portal-ci.yml']
+
+jobs:
+  portal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: portal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: portal/package-lock.json
+      - run: npm ci
+      - run: npx ng build --configuration production
+      - run: npx ng test --watch=false --browsers=ChromeHeadless

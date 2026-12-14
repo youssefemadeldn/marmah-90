@@ -7,6 +7,7 @@ import 'package:signalr_netcore/hub_connection_builder.dart';
 import 'package:signalr_netcore/http_connection_options.dart';
 
 import '../constants/api_constants.dart';
+import 'day_group_tracker.dart';
 import '../monitoring/monitoring_service.dart';
 import '../push/push_service.dart';
 import '../storage/secure_storage_helper.dart';
@@ -23,11 +24,13 @@ class LiveSlotsService {
   HubConnection? _hub;
   Completer<void>? _starting;
 
-  /// Day groups (slots-<clubId>-yyyy-MM-dd) we asked the hub for; re-joined on reconnect.
-  final Set<String> _groups = {};
+  /// The one day group the board holds. The hub caps a connection at ten day groups, so the
+  /// board holds the day on screen and nothing else.
+  final DayGroupTracker _day = DayGroupTracker();
 
-  /// The club whose board is on screen. Groups are scoped to it.
-  String? _clubId;
+  /// Whether the day on screen is actually joined. A refused join leaves this false, the
+  /// screen's own refresh takes over, and [slotsChanged] gets one poke so the board is not stale.
+  bool _watching = false;
 
   /// Business dates (yyyy-MM-dd) that changed on the server. Same contract as
   /// [PushService.slotsChanged], so screens treat both channels identically.
@@ -35,6 +38,10 @@ class LiveSlotsService {
   Stream<String> get slotsChanged => _slotsChanged.stream;
 
   bool get isConnected => _hub?.state == HubConnectionState.Connected;
+
+  /// True only when the connection is up and the day on screen is joined: a connection whose
+  /// day group was refused must not stand the refresh down.
+  bool get isWatching => isConnected && _watching;
 
   static String get _hubUrl {
     final api = ApiConstants.baseUrl; // .../api/v1
@@ -50,7 +57,7 @@ class LiveSlotsService {
     try {
       _hub ??= _build();
       await _hub!.start();
-      await _rejoinGroups();
+      await _rejoinDay();
       AppAnalytics.event('live_slots_connected');
     } catch (e) {
       debugPrint('LiveSlotsService start failed: $e');
@@ -76,46 +83,73 @@ class LiveSlotsService {
     });
     hub.onreconnected(({connectionId}) async {
       AppAnalytics.event('live_slots_reconnected');
-      await _rejoinGroups();
-      // Resync: anything could have changed while we were away. One poke per
-      // joined day sends every watching screen back to REST once.
-      for (final g in _groups.toList()) {
-        _slotsChanged.add(g.substring(g.length - 10));
-      }
+      await _rejoinDay();
+      // Resync: anything could have changed while we were away. One poke sends
+      // the watching screen back to REST once.
+      final date = _day.date;
+      if (date != null) _slotsChanged.add(date);
     });
     return hub;
   }
 
-  /// Join the day groups for the dates visible on screen (the whole strip is a
-  /// handful of days, under the server cap of 10). Called when slots load.
-  Future<void> syncDays(String clubId, List<DateTime> dates) async {
-    if (_clubId != clubId) {
-      _groups.clear();
-      _clubId = clubId;
+  /// Hold the day on screen, and only that day.
+  ///
+  /// The hub refuses a connection's eleventh day group, and the refusals used to be swallowed:
+  /// the board kept painting, but it was no longer live and nothing said so. So the previous day
+  /// is left before the next is joined, a refusal is surfaced by handing the screen a poke (it
+  /// re-pulls over REST, which is the same data), and [isWatching] goes false so the silent poll
+  /// comes back instead of standing down for a feed that is not there.
+  Future<void> syncDay(String clubId, String date) async {
+    final plan = _day.next(clubId, date);
+    if (plan.joinDate == null) return;
+
+    final hub = _hub;
+    if (hub == null || hub.state != HubConnectionState.Connected) {
+      // Joined when the connection comes up.
+      _day.held(clubId, date);
+      return;
     }
-    _groups
-      ..clear()
-      ..addAll(dates.map((d) => PushService.topicFor(clubId, d)));
-    if (!isConnected) return; // joined on connect/reconnect
-    await _rejoinGroups();
+
+    final leavingClub = plan.leaveClubId;
+    final leavingDate = plan.leaveDate;
+    if (leavingClub != null && leavingDate != null) {
+      try {
+        await hub.invoke('LeaveDay', args: [leavingClub, leavingDate]);
+      } catch (e) {
+        debugPrint('LiveSlotsService leave $leavingClub $leavingDate failed: $e');
+      }
+    }
+
+    try {
+      await hub.invoke('JoinDay', args: [clubId, plan.joinDate]);
+      _day.held(clubId, date);
+      _watching = true;
+    } catch (e) {
+      _watching = false;
+      debugPrint('LiveSlotsService join $clubId $date failed: $e');
+      _slotsChanged.add(date);
+    }
   }
 
-  Future<void> _rejoinGroups() async {
+  Future<void> _rejoinDay() async {
     final hub = _hub;
     if (hub == null || hub.state != HubConnectionState.Connected) return;
-    for (final g in _groups.toList()) {
-      try {
-        final club = _clubId;
-        if (club == null) return;
-        await hub.invoke('JoinDay', args: [club, g.substring(g.length - 10)]);
-      } catch (e) {
-        debugPrint('LiveSlotsService join $g failed: $e');
-      }
+    final club = _day.clubId;
+    final date = _day.date;
+    if (club == null || date == null) return;
+    try {
+      await hub.invoke('JoinDay', args: [club, date]);
+      _watching = true;
+    } catch (e) {
+      _watching = false;
+      debugPrint('LiveSlotsService rejoin $club $date failed: $e');
+      _slotsChanged.add(date);
     }
   }
 
   Future<void> stop() async {
-    _groups.clear();
+    _day.cleared();
+    _watching = false;
     try {
       await _hub?.stop();
     } catch (_) {}

@@ -22,9 +22,25 @@ public class SuperAdminClubsController(ISuperAdminService service) : ApiControll
     public async Task<IActionResult> Get(Guid id)
         => new ResultActionResult<SuperAdminClubDto>(await service.GetClubAsync(id));
 
+    [HttpGet("/api/v{version:apiVersion}/super-admin/metrics")]
+    public async Task<IActionResult> Metrics()
+        => new ResultActionResult<SuperAdminMetricsDto>(await service.GetMetricsAsync());
+
     [HttpPost]
     public async Task<IActionResult> Create(CreateClubDto dto)
         => new ResultActionResult<SuperAdminClubDto>(await service.CreateClubAsync(dto, User.GetUserId()));
+
+    /// <summary>Multipart upload of a club's logo. The bytes decide the type, never the file name.</summary>
+    [HttpPost("{id:guid}/logo")]
+    [RequestSizeLimit(SuperAdminService.MaxLogoBytes + 4096)]
+    public async Task<IActionResult> UploadLogo(Guid id, IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest();
+        await using var stream = file.OpenReadStream();
+        return new ResultActionResult<SuperAdminClubDto>(
+            await service.SetLogoAsync(id, stream, file.ContentType, User.GetUserId(), ct));
+    }
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateClubBySuperAdminDto dto)

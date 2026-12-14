@@ -1,0 +1,31 @@
+// The Marmah 90 design tokens, copied from the apps' own theme rather than invented:
+// admin_app/lib/core/theme/app_colors.dart and app_text_styles.dart. The portal is the platform's
+// product, so it uses the platform's colours and type, not a generic admin template.
+:root {
+  --m90-primary: #22c55e;
+  --m90-primary-dark: #16a34a;
+  --m90-on-primary: #04120a;
+  --m90-primary-container: #153721;
+  --m90-on-primary-container: #86efac;
+  --m90-error: #f87171;
+  --m90-error-container: #3b1414;
+  --m90-warning: #fbbf24;
+  --m90-success: #4ade80;
+  --m90-background: #0a110d;
+  --m90-surface: #121c16;
+  --m90-card: #16231b;
+  --m90-text: #f1f5f2;
+  --m90-text-secondary: #9db0a4;
+  --m90-text-hint: #6b7f73;
+  --m90-divider: #243329;
+  --m90-input: #1a2820;
+  --m90-radius: 16px;
+  --m90-radius-sm: 10px;
+  --m90-space-1: 4px;
+  --m90-space-2: 8px;
+  --m90-space-3: 12px;
+  --m90-space-4: 16px;
+  --m90-space-6: 24px;
+  --m90-space-8: 32px;
+  --m90-font: 'Cairo', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
