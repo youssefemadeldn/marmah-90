@@ -9,6 +9,7 @@ using Marmah90.Services.Services.AnnouncementService;
 using Marmah90.Services.Services.AuthService;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.DeviceService;
+using Marmah90.Services.Services.ClubService;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SlotService;
 using Marmah90.Services.Services.UserService;
@@ -38,6 +39,7 @@ public static class ServiceRegistration
         services.AddScoped<ISlotEvents, SlotEvents>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IBookingMaintenanceService, BookingMaintenanceService>();
+        services.AddScoped<IClubService, ClubService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IDeviceService, DeviceService>();

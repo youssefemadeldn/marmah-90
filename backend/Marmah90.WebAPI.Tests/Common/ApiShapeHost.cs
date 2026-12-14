@@ -32,6 +32,9 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
 
     public FakeClock Clock { get; } = new();
 
+    /// <summary>The club the seeded admin belongs to, which is also the launch club.</summary>
+    public Guid ClubIdForTests => Marmah90.Data.Tenancy.LaunchTenant.ClubId;
+
     public string PlayerToken { get; private set; } = string.Empty;
     public string AdminToken { get; private set; } = string.Empty;
 

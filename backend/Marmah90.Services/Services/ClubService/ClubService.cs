@@ -1,0 +1,78 @@
+using Marmah90.Data.Entities;
+using Marmah90.Data.Tenancy;
+using Marmah90.Repository.Interfaces;
+using Marmah90.Services.Abstractions;
+using Marmah90.Services.Helper;
+using Marmah90.Services.Services.ClubService.Dtos;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+
+namespace Marmah90.Services.Services.ClubService;
+
+public interface IClubService
+{
+    Task<ServiceResult<ClubProfileDto>> GetOwnAsync();
+    Task<ServiceResult<ClubProfileDto>> UpdateOwnAsync(UpdateClubDto dto);
+}
+
+/// <summary>
+/// The request club's own profile. The club comes from the context, which the middleware filled
+/// from the token, so a club admin can only ever read and write its own row.
+/// </summary>
+public class ClubService(
+    IUnitOfWork unitOfWork,
+    IClubContext clubContext,
+    ILogger<ClubService> logger,
+    IStringLocalizer<ClubService> localizer) : IClubService
+{
+    public async Task<ServiceResult<ClubProfileDto>> GetOwnAsync()
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubContext.ClubId);
+        return club is null
+            ? ServiceResult<ClubProfileDto>.Fail(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound, 404)
+            : ServiceResult<ClubProfileDto>.Ok(ToProfile(club));
+    }
+
+    public async Task<ServiceResult<ClubProfileDto>> UpdateOwnAsync(UpdateClubDto dto)
+    {
+        logger.LogInformation("Club {ClubId} updating its own profile", clubContext.ClubId);
+
+        var repo = unitOfWork.Repository<Club, Guid>();
+        var club = await repo.GetByIdAsync(clubContext.ClubId);
+        if (club is null)
+            return ServiceResult<ClubProfileDto>.Fail(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound, 404);
+
+        if (dto.Name is { } name)
+        {
+            var trimmed = name.Trim();
+            if (trimmed.Length is < 2 or > 100)
+                return ServiceResult<ClubProfileDto>.Fail(localizer[ErrorCodes.ValidationFailed], ErrorCodes.ValidationFailed, 422);
+            club.Name = trimmed;
+        }
+
+        if (dto.NameAr is { } nameAr) club.NameAr = nameAr.Trim();
+        if (dto.Description is { } description) club.Description = description.Trim();
+        if (dto.AddressLine is { } address) club.AddressLine = address.Trim();
+        if (dto.City is { } city) club.City = city.Trim();
+        if (dto.ContactPhone is { } phone) club.ContactPhone = PhoneNormalizer.Normalize(phone);
+
+        club.UpdatedAt = DateTime.UtcNow;
+        repo.Update(club);
+        await unitOfWork.SaveChangesAsync();
+
+        return ServiceResult<ClubProfileDto>.Ok(ToProfile(club));
+    }
+
+    private static ClubProfileDto ToProfile(Club club) => new()
+    {
+        Id = club.Id,
+        Name = club.Name,
+        NameAr = club.NameAr,
+        LogoUrl = club.LogoUrl,
+        Description = club.Description,
+        AddressLine = club.AddressLine,
+        City = club.City,
+        ContactPhone = club.ContactPhone,
+        Status = club.Status.ToString(),
+    };
+}

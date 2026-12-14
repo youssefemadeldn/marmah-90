@@ -2,6 +2,8 @@ using Marmah90.Services.Services.AnnouncementService;
 using Marmah90.Services.Services.AnnouncementService.Dtos;
 using Marmah90.Services.Services.BookingService;
 using Marmah90.Services.Services.BookingService.Dtos;
+using Marmah90.Services.Services.ClubService;
+using Marmah90.Services.Services.ClubService.Dtos;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SettingsService.Dtos;
 using Marmah90.Services.Services.SlotService;
@@ -89,6 +91,21 @@ public class AdminBookingsController(IBookingService bookingService) : ApiContro
     public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelBookingDto? dto)
         => new ResultActionResult<AdminBookingDetailsDto>(
             await bookingService.AdminCancelAsync(User.GetUserId(), id, dto ?? new CancelBookingDto()));
+}
+
+[Authorize(Policy = Policies.ClubAdmin)]
+[Route("api/v{version:apiVersion}/admin/club")]
+public class AdminClubController(IClubService clubService) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<IActionResult> Get()
+        => new ResultActionResult<ClubProfileDto>(await clubService.GetOwnAsync());
+
+    // Status, commission and the logo are not on the DTO: a club admin edits its display fields
+    // and nothing platform-owned.
+    [HttpPut]
+    public async Task<IActionResult> Update(UpdateClubDto dto)
+        => new ResultActionResult<ClubProfileDto>(await clubService.UpdateOwnAsync(dto));
 }
 
 [Authorize(Policy = Policies.ClubAdmin)]
