@@ -1,0 +1,48 @@
+import { Component, inject, signal } from '@angular/core';
+import { Metrics, SuperAdminApi } from '../../core/api/super-admin.api';
+import { TPipe } from '../../core/i18n/t.pipe';
+
+/// The platform in numbers: clubs by status, bookings, the last thirty days, and the players who
+/// have actually booked. Same endpoint as the per-club figures, read as totals.
+@Component({
+  selector: 'm90-totals',
+  imports: [TPipe],
+  template: `
+    <h1>{{ 'totals' | t }}</h1>
+    @if (loading()) {
+      <p class="m90-hint">{{ 'loading' | t }}</p>
+    } @else if (metrics(); as m) {
+      <section class="totals">
+        <div class="m90-card"><span class="totals__value">{{ m.totals.clubsActive }}</span><span class="m90-hint">{{ 'clubsActive' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.clubsPending }}</span><span class="m90-hint">{{ 'clubsPending' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.clubsInactive }}</span><span class="m90-hint">{{ 'clubsInactive' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.bookingsConfirmed }}</span><span class="m90-hint">{{ 'confirmedBookings' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.bookingsCancelled }}</span><span class="m90-hint">{{ 'cancelledBookings' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.bookingsInLast30Days }}</span><span class="m90-hint">{{ 'bookingsLast30' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.playersWhoBooked }}</span><span class="m90-hint">{{ 'playersWhoBooked' | t }}</span></div>
+        <div class="m90-card"><span class="totals__value">{{ m.totals.slotsAhead }}</span><span class="m90-hint">{{ 'slotsAhead' | t }}</span></div>
+      </section>
+    }
+  `,
+  styles: [
+    `
+      .totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--m90-space-3); }
+      .totals__value { display: block; font-size: 28px; font-weight: 700; }
+    `,
+  ],
+})
+export class TotalsComponent {
+  private readonly api = inject(SuperAdminApi);
+  readonly metrics = signal<Metrics | null>(null);
+  readonly loading = signal(true);
+
+  constructor() {
+    this.api.metrics().subscribe({
+      next: (metrics) => {
+        this.metrics.set(metrics);
+        this.loading.set(false);
+      },
+      error: () => this.loading.set(false),
+    });
+  }
+}
