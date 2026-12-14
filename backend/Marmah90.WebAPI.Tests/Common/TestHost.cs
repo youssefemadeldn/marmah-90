@@ -133,15 +133,11 @@ public sealed class TestHost : IAsyncDisposable
         {
             Id = LaunchTenant.PitchId,
             ClubId = LaunchTenant.ClubId,
-            Name = LaunchTenant.PitchName,
-            NameAr = LaunchTenant.PitchNameAr,
         });
         db.PitchSettings.Add(new PitchSettings
         {
             Id = Guid.NewGuid(),
             ClubId = LaunchTenant.ClubId,
-            Name = LaunchTenant.Name,
-            NameAr = LaunchTenant.NameAr,
             ContactPhone = LaunchTenant.ContactPhone,
         });
         db.SaveChanges();

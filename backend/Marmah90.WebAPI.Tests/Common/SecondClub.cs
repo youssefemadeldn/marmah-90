@@ -29,7 +29,6 @@ internal static class SecondClub
         {
             Id = Guid.NewGuid(),
             ClubId = ClubId,
-            Name = "Second Club",
             ContactPhone = "01000000000",
         };
         configure?.Invoke(settings);

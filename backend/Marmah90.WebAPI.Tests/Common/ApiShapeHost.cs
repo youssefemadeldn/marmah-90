@@ -119,9 +119,13 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
             AdminToken = existingTokens.CreateAccessToken(existingAdmin);
         }
 
+        // The venue label comes from the club row now, so the fixture's club carries it and the
+        // pitch.json fixture proves the endpoint's contract did not move with the column.
+        var club = db.Clubs.First(x => x.Id == LaunchTenant.ClubId);
+        club.Name = "Marmah 90";
+        club.NameAr = null;
+
         var settings = db.PitchSettings.First(x => x.ClubId == LaunchTenant.ClubId);
-        settings.Name = "Marmah 90";
-        settings.NameAr = "مرمى 90";
         settings.OpenTime = new TimeOnly(15, 0);
         settings.CloseTime = new TimeOnly(2, 0);
         settings.SlotMinutes = 90;

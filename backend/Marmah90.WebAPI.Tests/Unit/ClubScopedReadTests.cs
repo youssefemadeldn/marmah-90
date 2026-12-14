@@ -30,8 +30,8 @@ public class ClubScopedReadTests
         db.Pitches.AddRange(pitchA, pitchB);
 
         db.PitchSettings.AddRange(
-            new PitchSettings { Id = Guid.NewGuid(), ClubId = ClubA, Name = "A", ContactPhone = "1" },
-            new PitchSettings { Id = Guid.NewGuid(), ClubId = ClubB, Name = "B", ContactPhone = "2" });
+            new PitchSettings { Id = Guid.NewGuid(), ClubId = ClubA, ContactPhone = "1" },
+            new PitchSettings { Id = Guid.NewGuid(), ClubId = ClubB, ContactPhone = "2" });
 
         var slotA = new Slot
         {

@@ -103,7 +103,6 @@ public class ClubService(
         {
             Id = Guid.NewGuid(),
             ClubId = club.Id,
-            Name = club.Name,
             ContactPhone = club.ContactPhone ?? string.Empty,
             OpenTime = new TimeOnly(15, 0),
             CloseTime = new TimeOnly(2, 0),

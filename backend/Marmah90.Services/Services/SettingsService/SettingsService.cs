@@ -20,10 +20,12 @@ public class SettingsService(
     public async Task<ServiceResult<PitchInfoDto>> GetPitchInfoAsync()
     {
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
+        // The venue label is the club's own name; the settings row no longer carries one.
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubContext.ClubId);
         var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
         return ServiceResult<PitchInfoDto>.Ok(new PitchInfoDto
         {
-            Name = arabic && !string.IsNullOrWhiteSpace(settings.NameAr) ? settings.NameAr : settings.Name,
+            Name = arabic && !string.IsNullOrWhiteSpace(club?.NameAr) ? club!.NameAr! : club?.Name ?? string.Empty,
             ContactPhone = settings.ContactPhone,
             PlayerCancelMinutes = settings.PlayerCancelMinutes,
             TodayBusinessDate = PitchClock.TodayBusinessDate(clock.UtcNow, settings),
@@ -39,8 +41,6 @@ public class SettingsService(
         logger.LogInformation("Updating {Entity}", nameof(PitchSettings));
 
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
-        settings.Name = dto.Name.Trim();
-        settings.NameAr = string.IsNullOrWhiteSpace(dto.NameAr) ? null : dto.NameAr.Trim();
         settings.OpenTime = TimeOnly.ParseExact(dto.OpenTime, "HH:mm", CultureInfo.InvariantCulture);
         settings.CloseTime = TimeOnly.ParseExact(dto.CloseTime, "HH:mm", CultureInfo.InvariantCulture);
         settings.SlotMinutes = dto.SlotMinutes;
@@ -59,8 +59,6 @@ public class SettingsService(
 
     private static SettingsDetailsDto ToDto(PitchSettings s) => new()
     {
-        Name = s.Name,
-        NameAr = s.NameAr,
         OpenTime = s.OpenTime.ToString("HH:mm", CultureInfo.InvariantCulture),
         CloseTime = s.CloseTime.ToString("HH:mm", CultureInfo.InvariantCulture),
         SlotMinutes = s.SlotMinutes,

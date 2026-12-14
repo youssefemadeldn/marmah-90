@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214065617_AddAuditLog";
+    public override string LastMigrationId => "20261214070436_DropPitchSettingsVenueName";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -535,15 +535,6 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("MaxUpcomingBookingsPerPlayer")
                     .HasColumnType("integer");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
-
-                b.Property<string>("NameAr")
-                    .HasMaxLength(100)
-                    .HasColumnType("character varying(100)");
 
                 b.Property<TimeOnly>("OpenTime")
                     .HasColumnType("time without time zone");

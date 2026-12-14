@@ -96,6 +96,15 @@ public class MigrationSmokeTests
                     .Should().Be(1, $"Clubs.{column} carries what the applicant typed");
             }
 
+            // M3: the venue name left the settings row for the club row.
+            foreach (var column in new[] { "Name", "NameAr" })
+            {
+                (await ScalarAsync(connection,
+                        "SELECT count(*) FROM information_schema.columns " +
+                        $"WHERE table_name = 'PitchSettings' AND column_name = '{column}'"))
+                    .Should().Be(0, $"PitchSettings.{column} is gone; the club row carries the name");
+            }
+
             // A club admin belongs to exactly one club; a player and a super admin belong to none.
             // The two illegal shapes are refused by the database, not only by the application.
             (await TryInsertUserAsync(connection, "CLUB_ADMIN", null)).Should().NotBeNull()

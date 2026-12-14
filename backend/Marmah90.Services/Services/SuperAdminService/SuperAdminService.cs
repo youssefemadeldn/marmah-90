@@ -88,8 +88,6 @@ public class SuperAdminService(
         {
             Id = Guid.NewGuid(),
             ClubId = club.Id,
-            Name = club.Name,
-            NameAr = club.NameAr,
             ContactPhone = club.ContactPhone ?? string.Empty,
             OpenTime = new TimeOnly(15, 0),
             CloseTime = new TimeOnly(2, 0),

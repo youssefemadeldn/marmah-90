@@ -65,8 +65,6 @@ public class PitchSettingsConfiguration : IEntityTypeConfiguration<PitchSettings
     public void Configure(EntityTypeBuilder<PitchSettings> builder)
     {
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Name).HasMaxLength(100).IsRequired();
-        builder.Property(x => x.NameAr).HasMaxLength(100);
         builder.Property(x => x.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(x => x.ContactPhone).HasMaxLength(20).IsRequired();
         builder.Property(x => x.DefaultPrice).HasPrecision(10, 2);
