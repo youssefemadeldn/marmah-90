@@ -48,7 +48,7 @@ public static class BookingMapper
         ClubLogoUrl = club?.LogoUrl,
     };
 
-    public static BookingProfileDto ToProfile(Booking b, PitchSettings s, DateTime nowUtc) => new()
+    public static BookingProfileDto ToProfile(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null) => new()
     {
         Id = b.Id,
         Slot = SlotOf(b),

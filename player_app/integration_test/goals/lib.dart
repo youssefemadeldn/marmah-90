@@ -435,6 +435,10 @@ Future<WalkAccount> registerWalkAccount(
     reason: 'registering ${account.email} did not land on the board: the API '
         'refused the registration or it never finished',
   );
+  // Registering lands on the marketplace, not on a board: phase C made the club list the front
+  // door. Every goal that registers expects the board next, so it is opened here, once, rather
+  // than in each of them (run 49274851887: G-PLAYER-06 waited 30s for a board it never opened).
+  await enterFirstClub(tester);
   return account;
 }
 
