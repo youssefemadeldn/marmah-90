@@ -47,7 +47,20 @@ class AppStrings {
   String get clubNoteOptional => 'clubNoteOptional'.tr();
   String get registerClubSubmit => 'registerClubSubmit'.tr();
   String get registerClubDoneTitle => 'registerClubDoneTitle'.tr();
-  String registerClubDoneBody(int days) => 'registerClubDoneBody'.tr(namedArgs: {'days': days.toString()});
+  /// When the applicant should expect an answer. Arabic counts in four forms rather than two: one
+  /// day, two days (يومَي عمل), three to ten (أيام), and eleven or more (يومًا). Writing
+  /// "{days} أيام عمل" reads as broken Arabic the moment the number is two, which is exactly what
+  /// the server answers with today.
+  String registerClubDoneBody(int days) {
+    final key = days == 1
+        ? 'registerClubDoneBodyOne'
+        : days == 2
+            ? 'registerClubDoneBodyTwo'
+            : days <= 10
+                ? 'registerClubDoneBodyFew'
+                : 'registerClubDoneBodyMany';
+    return key.tr(namedArgs: {'days': days.toString()});
+  }
   String get registerClubFailed => 'registerClubFailed'.tr();
   String get backToSignIn => 'backToSignIn'.tr();
   String get privacyPolicy => 'privacyPolicy'.tr();

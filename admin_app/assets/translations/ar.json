@@ -167,7 +167,10 @@
   "clubNoteOptional": "ملاحظة (اختياري)",
   "registerClubSubmit": "إرسال الطلب",
   "registerClubDoneTitle": "تم استلام الطلب",
-  "registerClubDoneBody": "نرد خلال {days} أيام عمل. نتصل بالرقم الذي أدخلته.",
   "registerClubFailed": "لم يتم إرسال الطلب. تحقق من الاتصال وحاول مرة أخرى.",
-  "backToSignIn": "العودة لتسجيل الدخول"
+  "backToSignIn": "العودة لتسجيل الدخول",
+  "registerClubDoneBodyOne": "نرد خلال يوم عمل واحد. نتصل بالرقم الذي أدخلته.",
+  "registerClubDoneBodyTwo": "نرد خلال يومَي عمل. نتصل بالرقم الذي أدخلته.",
+  "registerClubDoneBodyFew": "نرد خلال {days} أيام عمل. نتصل بالرقم الذي أدخلته.",
+  "registerClubDoneBodyMany": "نرد خلال {days} يومًا. نتصل بالرقم الذي أدخلته."
 }
