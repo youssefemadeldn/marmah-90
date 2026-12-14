@@ -57,6 +57,8 @@ public static class BookingMapper
         HoldExpiresAt = b.HoldExpiresAt is null ? null : PitchClock.Utc(b.HoldExpiresAt.Value),
         CanCancelUntil = CanCancelUntil(b, s, nowUtc),
         CancelledBy = b.CancelledBy?.ToString(),
+        ClubName = club?.Name,
+        ClubLogoUrl = club?.LogoUrl,
     };
 
     public static AdminBookingDetailsDto ToAdminDetails(Booking b, DateTime nowUtc) => new()
