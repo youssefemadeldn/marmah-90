@@ -18,6 +18,10 @@ public class UserWithSpecs : BaseSpecification<AppUser>
     public static UserWithSpecs InClub(Guid id, Guid clubId)
         => new(x => x.Id == id && x.Bookings.Any(b => b.ClubId == clubId));
 
+    // The staff of one club: the super admin's list of a club's admins.
+    public static UserWithSpecs StaffOfClub(Guid clubId)
+        => new(x => x.ClubId == clubId && x.Role == Marmah90.Data.Enums.UserRole.CLUB_ADMIN);
+
     // The club admin's list: only players who have booked at this club. It is the one list in
     // phase B that cannot be solved by a column and a filter, so the join is written out.
     public UserWithSpecs(string? search, PaginationSpecification paging, Guid clubId)

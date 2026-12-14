@@ -32,6 +32,9 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
 
     public FakeClock Clock { get; } = new();
 
+    /// <summary>Captures what the app sends, so a test can sign in as an admin it provisioned.</summary>
+    public FakeEmailSender Email { get; } = new();
+
     /// <summary>The club the seeded admin belongs to, which is also the launch club.</summary>
     public Guid ClubIdForTests => Marmah90.Data.Tenancy.LaunchTenant.ClubId;
 
@@ -68,6 +71,13 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+            // The app starts four background services that write to the database on timers (slot
+            // top-up, hold expiry, reminders, announcement dispatch). A byte-identical API test
+            // cannot have a job inserting a slot while it reads one, so they are not started here.
+            services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
+
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Email);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(new FakePushSender());
             services.RemoveAll<ISlotLiveBroadcaster>();

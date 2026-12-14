@@ -14,6 +14,7 @@ namespace Marmah90.WebAPI.Tests.Unit;
 /// the failing cases: a club admin without a club claim must be refused rather than treated as
 /// "no club to scope to", and a player must not reach either surface.
 /// </summary>
+[Collection(ApiShapeCollection.Name)]
 public class PolicyTests : IClassFixture<ApiShapeHost>
 {
     private readonly ApiShapeHost _host;

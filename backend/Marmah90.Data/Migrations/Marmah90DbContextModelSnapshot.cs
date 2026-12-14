@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214065326_RenameRolesAndConstrainUsers";
+    public override string LastMigrationId => "20261214065617_AddAuditLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -208,6 +208,37 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Role");
 
                 b.ToTable("AspNetUsers");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.AuditLog", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<Guid?>("ActorUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("Payload")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ClubId", "CreatedAt");
+
+                b.ToTable("AuditLogs");
             });
 
         modelBuilder.Entity("Marmah90.Data.Entities.Booking", b =>

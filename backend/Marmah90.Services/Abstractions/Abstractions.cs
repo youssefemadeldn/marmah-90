@@ -3,6 +3,10 @@ namespace Marmah90.Services.Abstractions;
 public interface IEmailSender
 {
     Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic, CancellationToken ct = default);
+
+    /// <summary>The first password of a club admin provisioned by a super admin.</summary>
+    Task SendTemporaryPasswordAsync(string toEmail, string fullName, string clubName, string temporaryPassword,
+        CancellationToken ct = default);
 }
 
 /// <summary>Invalid = tokens FCM says are unregistered (safe to delete). Failed = every device that did not get the push.</summary>

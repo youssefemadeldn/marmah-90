@@ -222,3 +222,14 @@ public class UserNotificationConfiguration : IEntityTypeConfiguration<UserNotifi
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
+{
+    public void Configure(EntityTypeBuilder<AuditLog> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Action).HasMaxLength(100).IsRequired();
+        builder.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+        builder.HasIndex(x => new { x.ClubId, x.CreatedAt });
+    }
+}

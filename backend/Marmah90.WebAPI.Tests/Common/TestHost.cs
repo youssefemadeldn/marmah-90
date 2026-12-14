@@ -26,10 +26,20 @@ public class FakeEmailSender : IEmailSender
 {
     public List<(string Email, string Link)> Sent { get; } = [];
 
+    /// <summary>Temporary passwords handed to club admins, kept so a test can sign in as them.</summary>
+    public List<(string Email, string Club, string Password)> TemporaryPasswords { get; } = [];
+
     public Task SendPasswordResetAsync(string toEmail, string fullName, string resetLink, bool arabic,
         CancellationToken ct = default)
     {
         Sent.Add((toEmail, resetLink));
+        return Task.CompletedTask;
+    }
+
+    public Task SendTemporaryPasswordAsync(string toEmail, string fullName, string clubName,
+        string temporaryPassword, CancellationToken ct = default)
+    {
+        TemporaryPasswords.Add((toEmail, clubName, temporaryPassword));
         return Task.CompletedTask;
     }
 }

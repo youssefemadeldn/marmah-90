@@ -28,6 +28,8 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClu
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<VenueBookingRecord> VenueBookingRecords => Set<VenueBookingRecord>();
 
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

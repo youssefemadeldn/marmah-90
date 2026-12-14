@@ -9,6 +9,7 @@ namespace Marmah90.WebAPI.Tests.Unit;
 
 // /admin/club is the first endpoint phase C adds. It reads and writes the request club, which
 // comes from the token, and it deliberately cannot reach anything platform-owned.
+[Collection(ApiShapeCollection.Name)]
 public class AdminClubTests : IClassFixture<ApiShapeHost>
 {
     private readonly ApiShapeHost _host;

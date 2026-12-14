@@ -31,6 +31,30 @@ public class ResendEmailSender(HttpClient http, IOptions<ResendOptions> options,
                $"<p>Use the link below to set a new password. It is valid for 1 hour.</p>" +
                $"<p><a href=\"{resetLink}\">Reset password</a></p>");
 
+        await SendAsync(toEmail, subject, html, "password reset", ct);
+    }
+
+    public async Task SendTemporaryPasswordAsync(string toEmail, string fullName, string clubName,
+        string temporaryPassword, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(_options.ApiKey) || string.IsNullOrWhiteSpace(_options.From))
+        {
+            logger.LogWarning("Resend is not configured, temporary password email for {Club} not sent", clubName);
+            return;
+        }
+
+        var name = System.Net.WebUtility.HtmlEncode(fullName);
+        var club = System.Net.WebUtility.HtmlEncode(clubName);
+        var password = System.Net.WebUtility.HtmlEncode(temporaryPassword);
+        await SendAsync(toEmail, "Your club admin account - Marmah 90",
+            $"<p>Hi {name},</p>" +
+            $"<p>An account has been created for you as the admin of {club} on Marmah 90.</p>" +
+            $"<p>Sign in with this temporary password and change it from your profile:</p>" +
+            $"<p><code>{password}</code></p>", "temporary password", ct);
+    }
+
+    private async Task SendAsync(string toEmail, string subject, string html, string kind, CancellationToken ct)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.resend.com/emails")
         {
             Content = JsonContent.Create(new { from = _options.From, to = new[] { toEmail }, subject, html }),
@@ -39,6 +63,6 @@ public class ResendEmailSender(HttpClient http, IOptions<ResendOptions> options,
 
         using var response = await http.SendAsync(request, ct);
         if (!response.IsSuccessStatusCode)
-            logger.LogWarning("Resend returned {StatusCode} for password reset email", (int)response.StatusCode);
+            logger.LogWarning("Resend returned {StatusCode} for the {Kind} email", (int)response.StatusCode, kind);
     }
 }
