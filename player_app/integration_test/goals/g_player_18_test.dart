@@ -114,7 +114,12 @@ void main() {
       'Player leaves Profile and returns, and the switch is still off',
       () async {
         await tester.tap(find.byKey(ShellKeys.homeTab));
-        final home = await pumpUntil(tester, () => onScreen(HomeKeys.slotList));
+        // Home is the marketplace since phase C, and the board only comes up after a club is
+        // opened, so "home came up" is the club list or a board - not the board alone.
+        final home = await pumpUntil(
+          tester,
+          () => onScreen(HomeKeys.slotList) || onScreen(ClubsKeys.list),
+        );
         expect(home, isTrue, reason: 'the home tab did not come up');
         await openProfile(tester);
         await pumpUntil(tester, () => onScreen(ProfileKeys.analyticsSwitch));

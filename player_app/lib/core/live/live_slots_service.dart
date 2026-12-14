@@ -101,7 +101,8 @@ class LiveSlotsService {
   /// comes back instead of standing down for a feed that is not there.
   Future<void> syncDay(String clubId, String date) async {
     final plan = _day.next(clubId, date);
-    if (plan.joinDate == null) return;
+    final joining = plan.joinDate;
+    if (joining == null) return;
 
     final hub = _hub;
     if (hub == null || hub.state != HubConnectionState.Connected) {
@@ -121,7 +122,7 @@ class LiveSlotsService {
     }
 
     try {
-      await hub.invoke('JoinDay', args: [clubId, plan.joinDate]);
+      await hub.invoke('JoinDay', args: [clubId, joining]);
       _day.held(clubId, date);
       _watching = true;
     } catch (e) {
