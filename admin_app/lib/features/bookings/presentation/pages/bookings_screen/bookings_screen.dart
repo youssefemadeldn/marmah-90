@@ -80,7 +80,7 @@ class _BookingsScreenState extends State<BookingsScreen> with WidgetsBindingObse
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final cubit = context.read<BookingsListCubit>();
       final d = cubit.date;
-      if (d == null || LiveSlotsService.topicFor(d) == 'slots-$date') cubit.silentRefresh();
+      if (d == null || LiveSlotsService.isDay(d, date)) cubit.silentRefresh();
     });
   }
 

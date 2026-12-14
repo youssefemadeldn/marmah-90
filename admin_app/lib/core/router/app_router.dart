@@ -12,6 +12,7 @@ import '../../features/auth/presentation/cubit/session_cubit/session_cubit.dart'
 import '../../features/auth/presentation/cubit/splash_cubit/splash_cubit.dart';
 import '../../features/auth/presentation/pages/account_screen.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
+import '../../features/club/presentation/pages/register_club_screen.dart';
 import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/bookings/presentation/cubit/booking_action_cubit/booking_action_cubit.dart';
 import '../../features/bookings/presentation/cubit/bookings_list_cubit/bookings_list_cubit.dart';
@@ -54,6 +55,11 @@ class AppRouter {
             path: AppRoutes.login,
             name: AppRoutes.login,
             builder: (_, _) => BlocProvider(create: (_) => getIt<LoginCubit>(), child: const LoginScreen()),
+          ),
+          GoRoute(
+            path: AppRoutes.registerClub,
+            name: AppRoutes.registerClub,
+            builder: (_, _) => const RegisterClubScreen(),
           ),
           StatefulShellRoute.indexedStack(
             builder: (context, state, shell) => MainShell(shell: shell),

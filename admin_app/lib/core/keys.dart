@@ -22,13 +22,31 @@ class LoginKeys {
     'login.passwordVisibilityToggle',
   );
   static const Key signInButton = Key('login.signInButton');
+  static const Key registerClub = Key('login.registerClub');
 
   static const List<Key> all = [
     emailField,
     passwordField,
     passwordVisibilityToggle,
     signInButton,
+    registerClub,
   ];
+}
+
+/// Register Your Club: the application form an applicant fills before they have an account.
+///
+/// These are not in `all` for the same reason as the shell keys: the guard test pumps one screen at
+/// a time and this one posts to the backend, so the walk is the guard that keeps them honest.
+class RegisterClubKeys {
+  static const Key clubName = Key('registerClub.clubName');
+  static const Key phone = Key('registerClub.phone');
+  static const Key address = Key('registerClub.address');
+  static const Key city = Key('registerClub.city');
+  static const Key contactName = Key('registerClub.contactName');
+  static const Key contactEmail = Key('registerClub.contactEmail');
+  static const Key note = Key('registerClub.note');
+  static const Key submit = Key('registerClub.submit');
+  static const Key backToSignIn = Key('registerClub.backToSignIn');
 }
 
 /// The bottom navigation shell: the five tabs a walk uses to reach a section.
@@ -204,8 +222,6 @@ class UsersKeys {
 }
 
 class SettingsKeys {
-  static const Key pitchNameField = Key('settings.pitchNameField');
-  static const Key pitchNameArField = Key('settings.pitchNameArField');
   static const Key contactPhoneField = Key('settings.contactPhoneField');
   static const Key openingTimeTile = Key('settings.openingTimeTile');
   static const Key closingTimeTile = Key('settings.closingTimeTile');
@@ -225,8 +241,6 @@ class SettingsKeys {
   static const Key saveButton = Key('settings.saveButton');
 
   static const List<Key> all = [
-    pitchNameField,
-    pitchNameArField,
     contactPhoneField,
     openingTimeTile,
     closingTimeTile,

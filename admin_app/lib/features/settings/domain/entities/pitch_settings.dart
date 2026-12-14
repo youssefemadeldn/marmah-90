@@ -1,8 +1,6 @@
 import 'package:equatable/equatable.dart';
 
 class PitchSettings extends Equatable {
-  final String name;
-  final String nameAr;
   final String openTime;
   final String closeTime;
   final int slotMinutes;
@@ -16,8 +14,6 @@ class PitchSettings extends Equatable {
   final int? maxUpcoming;
 
   const PitchSettings({
-    required this.name,
-    required this.nameAr,
     required this.openTime,
     required this.closeTime,
     required this.slotMinutes,
@@ -33,7 +29,7 @@ class PitchSettings extends Equatable {
 
   @override
   List<Object?> get props => [
-        name, nameAr, openTime, closeTime, slotMinutes, defaultPrice, holdMinutes, contactPhone,
+        openTime, closeTime, slotMinutes, defaultPrice, holdMinutes, contactPhone,
         reminderMinutesBefore, playerCancelMinutes, bookingWindowDays, maxActiveHolds, maxUpcoming,
       ];
 }

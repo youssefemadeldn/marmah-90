@@ -16,6 +16,10 @@ class SecureStorageHelper {
   Future<String?> getRefreshToken() => _storage.read(key: kRefreshTokenKey);
   Future<void> deleteRefreshToken() => _storage.delete(key: kRefreshTokenKey);
 
+  Future<void> saveClub(String json) => _storage.write(key: kClubKey, value: json);
+  Future<String?> getClub() => _storage.read(key: kClubKey);
+  Future<void> deleteClub() => _storage.delete(key: kClubKey);
+
   Future<void> saveString(String key, String value) => _storage.write(key: key, value: value);
   Future<String?> getString(String key) => _storage.read(key: key);
   Future<void> deleteKey(String key) => _storage.delete(key: key);

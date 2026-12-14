@@ -4,8 +4,6 @@ class SettingsModel {
   const SettingsModel._();
 
   static PitchSettings fromJson(Map<String, dynamic> json) => PitchSettings(
-        name: json['name'] as String,
-        nameAr: (json['nameAr'] as String?) ?? '',
         openTime: json['openTime'] as String,
         closeTime: json['closeTime'] as String,
         slotMinutes: json['slotMinutes'] as int,

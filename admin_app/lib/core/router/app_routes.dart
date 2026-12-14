@@ -3,6 +3,7 @@ class AppRoutes {
 
   static const String splash = '/';
   static const String login = '/login';
+  static const String registerClub = '/register-club';
   static const String schedule = '/schedule';
   static const String bookings = '/bookings';
   static const String users = '/users';

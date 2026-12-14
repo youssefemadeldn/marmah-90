@@ -90,7 +90,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> with WidgetsBindingObse
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final cubit = context.read<ScheduleListCubit>();
       final s = cubit.state;
-      if (s is ScheduleListLoaded && LiveSlotsService.topicFor(s.date) == 'slots-$date') cubit.silentRefresh();
+      if (s is ScheduleListLoaded && LiveSlotsService.isDay(s.date, date)) cubit.silentRefresh();
     });
   }
 

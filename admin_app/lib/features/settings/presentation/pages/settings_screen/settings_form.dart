@@ -21,8 +21,6 @@ class SettingsForm extends StatefulWidget {
 
 class _SettingsFormState extends State<SettingsForm> {
   final _formKey = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.settings.name);
-  late final _nameAr = TextEditingController(text: widget.settings.nameAr);
   late final _phone = TextEditingController(text: widget.settings.contactPhone);
   late final _slotMinutes = TextEditingController(text: '${widget.settings.slotMinutes}');
   late final _price = TextEditingController(text: FormatHelper.priceAmount(widget.settings.defaultPrice));
@@ -39,7 +37,7 @@ class _SettingsFormState extends State<SettingsForm> {
   late bool _upcomingOn = widget.settings.maxUpcoming != null;
 
   List<TextEditingController> get _all =>
-      [_name, _nameAr, _phone, _slotMinutes, _price, _hold, _cancel, _reminder, _window, _holds, _upcoming];
+      [_phone, _slotMinutes, _price, _hold, _cancel, _reminder, _window, _holds, _upcoming];
 
   @override
   void dispose() {
@@ -73,8 +71,6 @@ class _SettingsFormState extends State<SettingsForm> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
     widget.onSave(PitchSettings(
-      name: _name.text.trim(),
-      nameAr: _nameAr.text.trim(),
       openTime: _open,
       closeTime: _close,
       slotMinutes: _int(_slotMinutes),
@@ -136,8 +132,6 @@ class _SettingsFormState extends State<SettingsForm> {
       child: ListView(
         padding: EdgeInsetsDirectional.all(AppSpacing.s16),
         children: [
-          _field(_name, l10n.pitchName, key: SettingsKeys.pitchNameField),
-          _field(_nameAr, l10n.pitchNameAr, required: false, key: SettingsKeys.pitchNameArField),
           _field(_phone, l10n.contactPhone, type: TextInputType.phone, key: SettingsKeys.contactPhoneField),
           _timeTile(l10n.openingTime, _open, true, key: SettingsKeys.openingTimeTile),
           _timeTile(l10n.closingTime, _close, false, key: SettingsKeys.closingTimeTile),

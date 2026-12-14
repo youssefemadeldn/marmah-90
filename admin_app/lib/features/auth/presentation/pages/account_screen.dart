@@ -17,6 +17,7 @@ import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/storage/secure_storage_helper.dart';
+import '../../../club/domain/entities/club_summary.dart';
 import '../../../bookings/domain/repositories/bookings_repository.dart';
 import '../../../settings/domain/entities/pitch_settings.dart';
 import '../../../settings/domain/repositories/settings_repository.dart';
@@ -80,6 +81,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String _name = '';
   String _email = '';
   PitchSettings? _venue;
+  ClubSummary? _club;
   String _today = '–';
   String _players = '–';
   String _version = '';
@@ -102,6 +104,15 @@ class _AccountScreenState extends State<AccountScreen> {
         _name = id.name;
         _email = id.email;
       });
+    }
+    final storedClub = await getIt<SecureStorageHelper>().getClub();
+    if (storedClub != null) {
+      try {
+        final decoded = jsonDecode(storedClub);
+        if (decoded is Map<String, dynamic> && mounted) setState(() => _club = ClubSummary.fromJson(decoded));
+      } catch (_) {
+        // A stored club that no longer parses is replaced by the next /admin/club refresh.
+      }
     }
     (await getIt<SettingsRepository>().get()).fold((_) {}, (v) {
       if (mounted) setState(() => _venue = v);
@@ -165,7 +176,7 @@ class _AccountScreenState extends State<AccountScreen> {
               _Header(name: _name, email: _email, role: l10n.accountRole),
               SizedBox(height: AppSpacing.v16),
               if (_venue != null)
-                _VenueCard(venue: _venue!, ar: locale == 'ar'),
+                _VenueCard(venue: _venue!, club: _club, ar: locale == 'ar'),
               SizedBox(height: AppSpacing.v16),
               Row(
                 children: [
@@ -316,13 +327,16 @@ class _Card extends StatelessWidget {
 
 class _VenueCard extends StatelessWidget {
   final PitchSettings venue;
+  final ClubSummary? club;
   final bool ar;
-  const _VenueCard({required this.venue, required this.ar});
+  const _VenueCard({required this.venue, this.club, required this.ar});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final name = ar && venue.nameAr.isNotEmpty ? venue.nameAr : venue.name;
+    // The club is the venue identity now: its name and logo, with the settings row supplying the
+    // contact details.
+    final name = club?.displayName(ar) ?? '';
     Widget line(
       IconData icon,
       String label,
@@ -349,13 +363,14 @@ class _VenueCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(LucideIcons.mapPin, size: 20.r, color: AppColors.primary),
-              SizedBox(width: AppSpacing.s8),
-              Expanded(child: Text(name, style: AppTextStyles.titleMedium)),
-            ],
-          ),
+          if (name.isNotEmpty)
+            Row(
+              children: [
+                Icon(LucideIcons.mapPin, size: 20.r, color: AppColors.primary),
+                SizedBox(width: AppSpacing.s8),
+                Expanded(child: Text(name, style: AppTextStyles.titleMedium)),
+              ],
+            ),
           line(
             LucideIcons.phone,
             l10n.accountPhone,

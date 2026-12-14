@@ -81,8 +81,6 @@ final _start = DateTime(_now.year, _now.month, _now.day, 15);
 final _end = DateTime(_now.year, _now.month, _now.day, 16, 30);
 
 const _settings = PitchSettings(
-  name: 'Marmah 90',
-  nameAr: 'مرماح ٩٠',
   openTime: '15:00:00',
   closeTime: '02:00:00',
   slotMinutes: 90,
