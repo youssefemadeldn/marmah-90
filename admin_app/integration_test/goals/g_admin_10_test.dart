@@ -98,7 +98,11 @@ void main() {
       'booked',
       'Admin taps "Confirm booking" and the card shows the customer',
       () async {
-        await tester.tap(find.byKey(AddBookingKeys.submitButton));
+        // The keyboard from the phone field is still up and covers the bottom of
+        // the screen, where the confirm button sits: a tap there lands on the
+        // keyboard and the form never submits (run 49244202010).
+        await dismissKeyboard(tester);
+        await tapVisible(tester, find.byKey(AddBookingKeys.submitButton));
         final closed = await pumpUntil(
           tester,
           () => !onScreen(AddBookingKeys.customerNameField),
