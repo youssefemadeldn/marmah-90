@@ -35,9 +35,6 @@ name: Emulator goal walks
 # Firebase off and log "not configured", which the check steps here catch.
 
 on:
-  # A dispatch lets the walks be re-run against the staging API after a deploy that changed what they
-  # read, without inventing a code change to trigger them.
-  workflow_dispatch:
   push:
     branches: [staging]
     paths:
