@@ -14,6 +14,10 @@ RUN dotnet publish Marmah90.WebAPI/Marmah90.WebAPI.csproj -c Release -o /app --n
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
 WORKDIR /app
 COPY --from=build /app .
+# The club logos live on a mounted volume at /app/media. The directory is created here, owned by
+# the user the API runs as, so a fresh named volume inherits that ownership and the app can write
+# to it: without this the API died at startup with "Access to the path '/app/media' is denied".
+RUN mkdir -p /app/media/clubs && chown -R $APP_UID /app/media
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
     DOTNET_gcServer=0
