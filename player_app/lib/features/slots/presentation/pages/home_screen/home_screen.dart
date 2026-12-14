@@ -103,7 +103,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final s = context.read<SlotsCubit>().state;
     final clubId = widget.clubId;
     if (clubId == null) return;
-    if (s is SlotsLoaded) await live.syncDays(clubId, s.days.map((d) => d.date).toList());
+    if (s is SlotsLoaded) await live.syncDay(clubId, PushService.dayOf(s.selected));
+  }
+
+  /// Changing the day moves the live feed with the screen: the day being left is left, the day
+  /// being shown is joined, so the connection never holds more than the one day in front of the
+  /// player.
+  void _selectDay(DateTime day, SlotsCubit cubit) {
+    cubit.select(day);
+    final clubId = widget.clubId;
+    if (clubId != null) getIt<LiveSlotsService>().syncDay(clubId, PushService.dayOf(day));
   }
 
   /// One-time ask for existing users who registered before nicknames existed.
@@ -149,7 +158,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _poll() {
     if (_covered) return;
-    if (getIt<LiveSlotsService>().isConnected) return; // live pokes drive refreshes; poll is the offline fallback
+    // Live pokes drive refreshes; the poll is the fallback for when the connection is down, and
+    // for when the day's group was refused, because a connection that is not watching this day
+    // is not a live board.
+    if (getIt<LiveSlotsService>().isWatching) return;
     final cubit = context.read<SlotsCubit>();
     final s = cubit.state;
     if (s is! SlotsLoaded || s.days.isEmpty) return;
@@ -245,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         }
                       },
                     ),
-                    HomeDateStrip(key: HomeKeys.dateStrip, days: state.days, selected: state.selected, onSelect: cubit.select),
+                    HomeDateStrip(key: HomeKeys.dateStrip, days: state.days, selected: state.selected, onSelect: (day) => _selectDay(day, cubit)),
                     SizedBox(height: AppSpacing.v8),
                     Expanded(
                       child: RefreshIndicator(
