@@ -12,6 +12,9 @@
 //   first club's.
 //   End, in the data: one confirmed booking for the player at the second club.
 //
+// The walk makes its own player account rather than signing in as the shared staging one: the shared
+// player's upcoming bookings are capped by the club, and a day of walks fills that cap.
+//
 // The second club is the staging fixture club ("Verification Second Club"),
 // switched on for the walks and given slots by the walk setup. This goal cancels
 // its booking again at the end, so a run leaves no live booking behind.
@@ -35,11 +38,6 @@ void main() {
 
   testWidgets('G-PLAYER-34 books at the second club', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
-    final password = requireAccount(
-      'PLAYER_PASSWORD',
-      TestAccounts.playerPassword,
-    );
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-34');
@@ -50,7 +48,14 @@ void main() {
       'Player signs in and lands on the club list',
       () async {
         await launchApp();
-        await signInPlayer(tester, email: email, password: password);
+        // This walk used to sign in as the shared staging player, and that player's three upcoming
+        // bookings are the club's limit: run 49326100211 was refused at Book with
+        // BOOKING_LIMIT_REACHED at the second club, because the shared account had filled up during
+        // the day's earlier walks. A walk that books now arrives the way a player does, with an
+        // account of its own, so nothing another walk left behind can block it.
+        await registerWalkAccount(tester, 'G-PLAYER-34');
+        // Registering opens the first club's board; this goal needs the list to pick the second.
+        await tester.tap(find.byKey(ShellKeys.homeTab));
         final marketplace = await pumpUntil(
           tester,
           () => onScreen(ClubsKeys.list),
