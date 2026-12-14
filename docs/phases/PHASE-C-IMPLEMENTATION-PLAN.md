@@ -349,6 +349,8 @@ In this order, and the phase stops at any step that fails:
 
 **On Apple.** Design 9 gates the phase B *production* deploy on phase A acceptance. Phase C's own rollout order says "backend to production, then both app releases submitted in the same week", so the same gate applies again: nothing of C reaches production until phase A is accepted and phase B is deployed there. If Apple has not accepted, C can be built and verified entirely on staging and stopped there, which is the state phase B is in today.
 
+**On his go, not on Apple's acceptance alone.** Production is frozen until every phase of the design is finished. He has said there is no production deploy until then, and the production cutover of phase B and of phase C happens at the end of the design, on his explicit word. Apple's acceptance is one condition inside that larger one, not the gate on its own. Nothing in this plan assumes a production deploy at the end of phase C: the phase can be built, verified and left on staging.
+
 **On the admin app reaching the phones before the backend.** This is the one ordering inside the phase that cannot be reordered. The rename invalidates every installed admin build at login, so admin 1.1 goes to TestFlight and onto the staff phones first, or in the same hour as the backend deploy.
 
 ## 9. Risks and open items
