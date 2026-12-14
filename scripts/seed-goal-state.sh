@@ -119,39 +119,13 @@ say "today's business date is $TODAY"
 # The whole settings object, kept as it is, so the hold can be put back exactly.
 SETTINGS=$(post GET /admin/settings "$ADMIN_TOKEN") || die "could not read the pitch settings"
 HOLD_MINUTES=$(printf '%s' "$SETTINGS" | jq -er '.data.holdMinutes')
+# The API applies no booking window when this is null, so 60 is only the bound the
+# window search below uses.
+BOOKING_WINDOW_DAYS=$(printf '%s' "$SETTINGS" | jq -r '.data.bookingWindowDays // 60')
 say "the hold is $HOLD_MINUTES minutes; the expired half needs one minute for a moment"
-
 # Slots whose start is still far enough ahead to book, as id and start time.
 # GNU date reads the API's timestamps whatever offset they carry, which a string
 # comparison would get wrong.
-# How many of the windows behind the board are still free, for a slot of the
-# given length. Nothing here writes: it reads the last week's board and counts.
-#
-# This is the early warning that staging is filling up again: the seed parks two
-# slots in the past every run, and the day that number reaches zero the seed
-# cannot place its own and the whole run dies before the first walk. Printing it
-# on every run means the slide is visible while there is still room to act.
-free_past_windows() { # original-start original-end -> "free of tried"
-  local origin_epoch dur k day body s e free=0 tried=0 taken=""
-  origin_epoch=$(date -u -d "$1" +%s) || { printf 'unknown'; return 0; }
-  dur=$(( $(date -u -d "$2" +%s) - origin_epoch ))
-  [ "$dur" -gt 0 ] || { printf 'unknown'; return 0; }
-  for d in 0 1 2 3 4 5 6; do
-    day=$(date -u -d "$TODAY -$d days" +%Y-%m-%d)
-    body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN" 2>/dev/null) || continue
-    while IFS= read -r s; do
-      [ -n "$s" ] || continue
-      e=$(date -u -d "$s" +%s 2>/dev/null) && taken="$taken$e"$'\n'
-    done <<<"$(printf '%s' "$body" | jq -r '.data[].startsAt' 2>/dev/null)"
-  done
-  for k in $(seq 1 40); do
-    tried=$((tried + 1))
-    e=$(( origin_epoch - k * dur ))
-    printf '%s' "$taken" | grep -qx "$e" || free=$((free + 1))
-  done
-  printf '%s of %s' "$free" "$tried"
-}
-
 future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
   local day="$1" horizon body
   horizon=$(( $(date -u +%s) + 300 ))
@@ -165,30 +139,121 @@ future_slots() { # date -> id<TAB>startsAt<TAB>endsAt lines
     done
 }
 
+# --- the pair this seed parks, and how the next run finds it again ------------
+# The goal needs a booking whose slot is already in the past, and a booking can
+# only be made on a slot that is still ahead, so every run parks two slots behind
+# the board. A slot cannot be deleted through the API while a booking still points
+# at it, so the old version of this file took two fresh slots from the board every
+# run and stranded them in the past for good: by run 48052313159 the two and a half
+# days behind the board had filled up and the seed could not place its own.
+#
+# The pair now lives in two fixed parking bays a year behind the board, where the
+# generator never puts anything. A run finds the pair the previous run left there,
+# lifts it back into a free window ahead, books it again and parks it again, so
+# staging carries two stranded rows however many times this runs. The cost is that
+# the seed depends on the previous run's pair: if the bays are ever emptied this
+# falls back to taking two slots from the board, which is what it did before.
+PARK_BAY_CANCELLED="2025-01-01T00:00:00Z"
+PARK_BAY_EXPIRED="2025-01-01T01:30:00Z"
+PARK_BAY_FROM="2024-12-30"
+PARK_BAY_TO="2025-01-02"
+
+bay_slot() { # bay-start -> "id<TAB>startsAt<TAB>endsAt" of the slot sitting there
+  local want="$1" body
+  body=$(post GET "/admin/slots?from=$PARK_BAY_FROM&to=$PARK_BAY_TO" "$ADMIN_TOKEN") || return 1
+  printf '%s' "$body" |
+    jq -r --arg w "$want" '.data[] | select(.startsAt == $w) | "\(.id)\t\(.startsAt)\t\(.endsAt)"' |
+    head -1
+}
+
+# A window of the given length that no slot occupies, more than five minutes ahead
+# and inside the booking window, so a lifted pair can be booked again. The search
+# starts at midnight rather than on the board's own grid on purpose: the generator
+# fills every grid window for the whole booking window, so a grid-aligned search
+# would find nothing to lift into. The slot sits at that hour for the two minutes
+# between the lift and the park, and the walk only books it.
+free_future_window() { # length-in-seconds -> "start end" on stdout
+  local dur="$1" now anchor k start end day body cached_day="" cached=""
+  now=$(date -u +%s)
+  anchor=$(date -u -d "$TODAY 00:00:00" +%s) || return 1
+  for k in $(seq 1 2000); do
+    start=$(( anchor + k * dur ))
+    end=$(( start + dur ))
+    [ "$start" -gt $(( now + 300 )) ] || continue
+    [ "$start" -le $(( now + (BOOKING_WINDOW_DAYS - 1) * 86400 )) ] || break
+    day=$(date -u -d "@$start" +%Y-%m-%d)
+    if [ "$day" != "$cached_day" ]; then
+      cached_day="$day"
+      body=$(post GET "/admin/slots?from=$day&to=$day" "$ADMIN_TOKEN") || return 1
+      cached=$(printf '%s' "$body" | jq -r '.data[].startsAt' 2>/dev/null)
+    fi
+    if ! printf '%s\n' "$cached" | grep -qx "$(date -u -d "@$start" +%Y-%m-%dT%H:%M:%SZ)"; then
+      printf '%s %s\n' "$(date -u -d "@$start" +%Y-%m-%dT%H:%M:%SZ)" \
+                      "$(date -u -d "@$end" +%Y-%m-%dT%H:%M:%SZ)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+move_slot() { # slot-id label start end
+  local slot="$1" label="$2" start="$3" end="$4"
+  post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
+    "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e,isClosed:false}')" >/dev/null ||
+    die "could not move the $label slot to $start"
+  say "the $label slot is at $start - $end"
+}
+
 # Today's board first, then the next days, because late in the day today may have
 # nothing left ahead of us.
-CANDIDATES=""
-for offset in 0 1 2 3 4 5 6 7; do
-  day=$(date -u -d "$TODAY +$offset days" +%Y-%m-%d)
-  more=$(future_slots "$day" || true)
-  if [ -n "$more" ]; then
-    CANDIDATES="${CANDIDATES}${more}"$'\n'
-  fi
-  if [ "$(printf '%s' "$CANDIDATES" | grep -c . || true)" -ge 2 ]; then
-    break
-  fi
-done
-SLOT_CANCELLED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f1)
-SLOT_CANCELLED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f2)
-SLOT_CANCELLED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f3)
-SLOT_EXPIRED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f1)
-SLOT_EXPIRED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f2)
-SLOT_EXPIRED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f3)
-[ -n "$SLOT_CANCELLED" ] ||
-  die "no slot in the next eight days is Available and starts more than five minutes from now, so there is nothing to book"
-[ -n "$SLOT_EXPIRED" ] ||
-  die "only one bookable slot in the next eight days; the seed needs two"
-say "bookable slots: $(printf '%s' "$CANDIDATES" | grep -c .) found; using the first two"
+pick_from_board() { # sets SLOT_CANCELLED/_START/_END and SLOT_EXPIRED/_START/_END
+  local offset day more
+  CANDIDATES=""
+  for offset in 0 1 2 3 4 5 6 7; do
+    day=$(date -u -d "$TODAY +$offset days" +%Y-%m-%d)
+    more=$(future_slots "$day" || true)
+    if [ -n "$more" ]; then
+      CANDIDATES="${CANDIDATES}${more}"$'\n'
+    fi
+    if [ "$(printf '%s' "$CANDIDATES" | grep -c . || true)" -ge 2 ]; then
+      break
+    fi
+  done
+  SLOT_CANCELLED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f1)
+  SLOT_CANCELLED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f2)
+  SLOT_CANCELLED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 1p | cut -f3)
+  SLOT_EXPIRED=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f1)
+  SLOT_EXPIRED_START=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f2)
+  SLOT_EXPIRED_END=$(printf '%s' "$CANDIDATES" | grep . | sed -n 2p | cut -f3)
+  [ -n "$SLOT_CANCELLED" ] ||
+    die "no slot in the next eight days is Available and starts more than five minutes from now, so there is nothing to book"
+  [ -n "$SLOT_EXPIRED" ] ||
+    die "only one bookable slot in the next eight days; the seed needs two"
+  say "bookable slots: $(printf '%s' "$CANDIDATES" | grep -c .) found; using the first two"
+}
+
+PARKED_CANCELLED=$(bay_slot "$PARK_BAY_CANCELLED" || true)
+PARKED_EXPIRED=$(bay_slot "$PARK_BAY_EXPIRED" || true)
+if [ -n "$PARKED_CANCELLED" ] && [ -n "$PARKED_EXPIRED" ]; then
+  say "the previous run's pair is still in its bays, so this run reuses it instead of taking two slots from the board"
+  SLOT_CANCELLED=$(printf '%s' "$PARKED_CANCELLED" | cut -f1)
+  SLOT_EXPIRED=$(printf '%s' "$PARKED_EXPIRED" | cut -f1)
+  SLOT_LENGTH=$(( $(date -u -d "$(printf '%s' "$PARKED_CANCELLED" | cut -f3)" +%s) -
+                   $(date -u -d "$(printf '%s' "$PARKED_CANCELLED" | cut -f2)" +%s) ))
+  [ "$SLOT_LENGTH" -gt 0 ] || die "the parked slot's own window is not a positive length"
+  WINDOW=$(free_future_window "$SLOT_LENGTH") || die "no free window inside the booking window to lift the cancelled slot into"
+  SLOT_CANCELLED_START=${WINDOW% *}
+  SLOT_CANCELLED_END=${WINDOW#* }
+  move_slot "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
+  WINDOW=$(free_future_window "$SLOT_LENGTH") || die "no second free window inside the booking window to lift the expired slot into"
+  SLOT_EXPIRED_START=${WINDOW% *}
+  SLOT_EXPIRED_END=${WINDOW#* }
+  move_slot "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
+else
+  say "the bays are empty (a first run, or someone cleared them), so this run takes two slots from the board"
+  pick_from_board
+  SLOT_LENGTH=$(( $(date -u -d "$SLOT_CANCELLED_END" +%s) - $(date -u -d "$SLOT_CANCELLED_START" +%s) ))
+fi
 
 # --- the cancelled one -------------------------------------------------------
 say "player books and confirms the first slot"
@@ -212,52 +277,25 @@ post PUT /admin/settings "$ADMIN_TOKEN" "$RESTORE" >/dev/null || die "could not 
 say "hold put back to $HOLD_MINUTES minutes; waiting for the one-minute hold to run out"
 sleep 75
 
-# --- both slots moved into the past -----------------------------------------
+# --- both slots parked in their bays -----------------------------------------
 # The admin may change a slot's time only while it has no active booking, which is
-# exactly the state both are in now.
-#
-# The window a slot lands in has to be free. The board keeps its slots on a grid,
-# so the candidates here are whole slot lengths back from where the slot was, which
-# stays on that grid. Fixed hour offsets were the first version of this and they
-# collided with the slots the previous run had already moved into the past, so a
-# second seed run could not place its own.
-#
-# Forty windows is not enough either: every run parks two slots in the past and
-# nothing ever removes them, so the two and a half days behind the slot fill up
-# (run 48052313159: all forty were taken). After the near ones the search steps
-# much further back, where a window is free because almost nothing is there.
-move_to_past() { # slot-id label original-start original-end
-  local slot="$1" label="$2" origin_start="$3" origin_end="$4"
-  local origin_epoch dur k start_epoch end_epoch start end
-  origin_epoch=$(date -u -d "$origin_start" +%s) || die "could not read $origin_start"
-  dur=$(( $(date -u -d "$origin_end" +%s) - origin_epoch ))
-  [ "$dur" -gt 0 ] || die "the $label slot's own window is not a positive length"
-  # Every run parks two slots in the past and the old search only tried 47
-  # windows, so the days behind the slot filled up and the seed died before any
-  # walk ran. The search now walks back window by window, and the API's own
-  # refusal is printed instead of being thrown away, so a refusal for some other
-  # reason cannot be read as a collision.
-  for k in $(seq 1 600) 1000 2000 4000 8000 16000; do
-    start_epoch=$(( origin_epoch - k * dur ))
-    end_epoch=$(( start_epoch + dur ))
-    [ "$end_epoch" -lt "$(date -u +%s)" ] || continue
-    start=$(date -u -d "@$start_epoch" +%Y-%m-%dT%H:%M:%SZ)
-    end=$(date -u -d "@$end_epoch" +%Y-%m-%dT%H:%M:%SZ)
-    if post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
-      "$(jq -cn --arg s "$start" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null; then
-      say "the $label booking's slot is now in the past ($start - $end), $k slot(s) back"
-      return 0
-    fi
-  done
-  die "could not move the $label booking's slot into the past: every candidate window in the past was taken or refused; the API's answer is the last line above"
+# exactly the state both are in now. Parking goes to a fixed bay rather than to a
+# free window behind the board, because the next run has to find this pair again:
+# a bay is the only place a later run can look for it without guessing.
+park() { # slot-id label bay-start
+  local slot="$1" label="$2" bay="$3" end
+  end=$(date -u -d "@$(( $(date -u -d "$bay" +%s) + SLOT_LENGTH ))" +%Y-%m-%dT%H:%M:%SZ)
+  post PUT "/admin/slots/$slot" "$ADMIN_TOKEN" \
+    "$(jq -cn --arg s "$bay" --arg e "$end" '{startsAt:$s,endsAt:$e}')" >/dev/null ||
+    die "could not park the $label slot at $bay"
+  say "the $label slot is parked at $bay - $end"
 }
-say "past windows still free behind the board: $(free_past_windows "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END") (that number reaching zero is the seed running out of room)"
-move_to_past "$SLOT_CANCELLED" cancelled "$SLOT_CANCELLED_START" "$SLOT_CANCELLED_END"
-move_to_past "$SLOT_EXPIRED" expired "$SLOT_EXPIRED_START" "$SLOT_EXPIRED_END"
+park "$SLOT_CANCELLED" cancelled "$PARK_BAY_CANCELLED"
+park "$SLOT_EXPIRED" expired "$PARK_BAY_EXPIRED"
 
-# What this run parked, for the cleanup step at the end of the job: a slot cannot
-# be deleted while it still has a booking, so both ids are kept, the booking
-# first.
+# What this run parked, for the cleanup step at the end of the job. That step can
+# no longer remove them (a slot with a booking cannot be deleted), and with the
+# bays it no longer has to: the next run takes the pair out of the bays again.
 printf '%s %s\n' "$SLOT_CANCELLED" "$BOOKING_CANCELLED" >>"$PARKED_SLOTS_FILE"
 printf '%s %s\n' "$SLOT_EXPIRED" "$BOOKING_EXPIRED" >>"$PARKED_SLOTS_FILE"
 
