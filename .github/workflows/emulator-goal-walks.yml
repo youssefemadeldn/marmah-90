@@ -47,6 +47,8 @@ on:
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - 'scripts/cleanup-walk-slots.sh'
+      # The seed parks the state a goal starts from, so changing it changes what the walk sees.
+      - 'scripts/seed-goal-state.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   pull_request:
     branches: [staging]
@@ -60,6 +62,8 @@ on:
       - 'scripts/build-staging-apk.sh'
       - 'scripts/write-monitoring-config.sh'
       - 'scripts/cleanup-walk-slots.sh'
+      # The seed parks the state a goal starts from, so changing it changes what the walk sees.
+      - 'scripts/seed-goal-state.sh'
       - '.github/workflows/emulator-goal-walks.yml'
   workflow_dispatch:
     inputs:
