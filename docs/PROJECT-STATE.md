@@ -36,7 +36,7 @@ The order is fixed: A, then B, then C, then D. Build work for a phase happens on
 | --- | --- | --- |
 | A | Player app submitted to the public App Store, accepted, held at manual release and not published | Open. Rejected once under 2.1, corrected, resubmitted 14 December 8:22 AM, now Waiting for Review |
 | B | Backend tenancy foundation: clubs, pitches, club on every operational row, per-club settings, public API unchanged | Built, tested and running on staging. Not on main. Production not migrated. Cannot close without his go |
-| C | Multi-tenant API, role rename, club claim and isolation, super-admin API, Register Your Club, player app 2.2, admin app 1.1 | Plan written, no code. Five items in the plan need his decision before work starts |
+| C | Multi-tenant API, role rename, club claim and isolation, super-admin API, Register Your Club, player app 2.2, admin app 1.1 | Backend and admin app built on their branches, tests and CI green. Player app 2.2 and the staging verification are left. The five design questions were settled and the design corrected before code started |
 | D | Angular super-admin portal, logo upload, approval queue, cross-club metrics | Design intent only. No plan, nothing built |
 
 ### Phase A: player app submitted and held at manual release
@@ -73,14 +73,18 @@ The **admin app** is a separate record and a separate story. Its 1.0.0 version i
 
 **Delivers:** `PLAYER`, `CLUB_ADMIN` and `SUPER_ADMIN` as the role values in the database, the token, the policies and both apps, with a migration that renames the values first and adds the role and club constraint after it. Club in the token, the isolation layer on by default, tests proving one club's admin cannot read another club's rows, the super-admin API, the Register Your Club intake, player app 2.2 with the marketplace, live slot updates scoped to the club, and admin app 1.1 submitted to the App Store.
 
-**Where it stands.** Planned, not started.
+**Where it stands.** The backend and the admin app are built on their branches. The player app and the staging verification are what is left.
 
-- The plan is `docs/phases/PHASE-C-IMPLEMENTATION-PLAN.md` on branch `phase-c/plan`, commits e226b69 and 4c42b71. It was cut from the phase B branch, not from main, so it does not assume phase B is merged.
-- Fourteen work items in execution order, three migrations, the test plan, ten staging verification steps, the rollback, and the exit criteria mapped back to the design. Every work item names real files and lines from an audit of the backend and both apps.
+- The plan is `docs/phases/PHASE-C-IMPLEMENTATION-PLAN.md` on branch `phase-c/plan`, commits e226b69 and 4c42b71. It was cut from the phase B branch, not from main, so it does not assume phase B is merged. The five design contradictions it listed were settled before any code was written, and the design document was corrected in place at the same time.
+- Code is on branch `phase-c/multi-tenant-api`, cut from the plan branch, one commit per work item. The role values are renamed and the role-and-club constraint is in place, the club is in the token and in the policies, the middleware reads it, the club settings and super-admin APIs exist, Register Your Club is in, the player marketplace answers on the API, and the venue name has left the settings row. The admin app is at 1.1 with the club as its identity and the Register Your Club screen. The player app 2.2 is not written yet.
+- The backend test suite is 151 tests, all passing, and continuous integration is green on the branch including the migration smoke test. That test had been red for ten runs before it was found and fixed: it inserted a user without the columns the entity declares required, so the database refused the row before the constraint under test could speak. The honest history is that CI was red from the fourth work item to the thirteenth and nobody looked, which is why the phase report names a CI run id rather than saying "green".
+- Three migrations, all applied on a throwaway database by the smoke test: the role rename with the constraint, the audit log, and the drop of the venue name columns.
 
-**One ordering rule inside the phase that cannot move:** the role rename breaks every admin app already installed on a phone, because the current admin app gates its login on the role being `Admin`. Admin 1.1 has to reach the staff phones before, or in the same hour as, the backend deploy.
+**One player-visible label changes in this phase, and it is intended.** The venue name used to live on the settings row as "Marmah 90" (Arabic "مرمى 90") and now comes from the club row, which holds "Kafr El Regalt Club" (Arabic "كفر الرجالات"). The player endpoint keeps its exact shape; only the value moves. Captured on staging before the change: name "Marmah 90" and "مرمى 90". Expected after it: "Kafr El Regalt Club" and "كفر الرجالات". The after values are to be captured with the same probe account once the migration is deployed, and this line is to be corrected with what it actually returns.
 
-**Five things in the plan cannot be executed as the design is written.** They are decisions or wording, not code gaps, and all five are listed in section 7 below.
+**One client gap is accepted rather than hidden.** The player app carries no club id today, so its live slot subscription cannot be scoped to a club until player 2.2 arrives with the marketplace. Until then an installed player build subscribes to the old topic names, gets no live pokes, and relies on its thirty-second refresh. Production is frozen and staging is a test phone, so nothing user-facing is affected, but it is a real gap in the phase until 2.2 lands.
+
+**One ordering rule inside the phase that cannot move:** the role rename breaks every admin app already installed on a phone, because the old admin app gates its login on the role being `Admin`. Admin 1.1 has to reach the staff phones before, or in the same hour as, the backend deploy.
 
 ### Phase D: Angular portal and onboarding at scale
 
