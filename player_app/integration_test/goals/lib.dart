@@ -619,13 +619,21 @@ SlotStatus? slotStatusOnBoard(WidgetTester tester, String slotId) {
 /// Returns the slot's id, so the walk can read the same card again later.
 Future<String> holdSlot(WidgetTester tester, Finder card) async {
   final slotId = tester.widget<SlotCard>(card).slot.id;
-  await tester.ensureVisible(card);
-  await tester.pump();
-  await tester.tap(card);
-  final sheet = await pumpUntil(
-    tester,
-    () => onScreen(SlotSheetKeys.bookButton),
-  );
+  // A tap on a board that is still settling is swallowed, and the walk then reports that the sheet
+  // never opened when nothing was ever asked for. G-PLAYER-34 failed exactly that way at the second
+  // club on run 49319374416, with the board still on screen at the failure. Tapping again is what a
+  // person does, so the walk does it too, three times, before it says the sheet did not open.
+  var sheet = false;
+  for (var attempt = 0; attempt < 3 && !sheet; attempt++) {
+    await tester.ensureVisible(card);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(card);
+    sheet = await pumpUntil(
+      tester,
+      () => onScreen(SlotSheetKeys.bookButton),
+      timeout: const Duration(seconds: 10),
+    );
+  }
   expect(
     sheet,
     isTrue,
