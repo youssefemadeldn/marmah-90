@@ -46,12 +46,23 @@ void main() {
     // longer than the native launch window lives, so the shot would always be
     // the brand intro behind it. The launch window is in run.mp4, and the next
     // step's screenshot is the intro the goal names.
+    // Whether the brand intro was on screen at launch. It is read in the launch step, not in the
+    // step that asserts it: the intro hands over to sign-in on its own, and by the time the later
+    // step runs the walk has already been through the marketplace and the intro is gone (run
+    // 49247668288 waited five seconds for it and found the app already past it).
+    var introSeen = false;
+
     await walk.step(
       tester,
       'launch',
       'Player opens the app',
       () async {
         await launchApp();
+        introSeen = await pumpUntil(
+          tester,
+          () => onScreen(SplashKeys.screen),
+          timeout: const Duration(seconds: 20),
+        );
         await enterFirstClub(tester);
         await tester.pump();
       },
@@ -69,16 +80,11 @@ void main() {
         // The intro is on screen from the app's first frame, which lands a
         // moment after main() returns, so this waits for it instead of reading
         // the tree once.
-        final intro = await pumpUntil(
-          tester,
-          () => onScreen(SplashKeys.screen),
-          timeout: const Duration(seconds: 5),
-        );
         expect(
-          intro,
+          introSeen,
           isTrue,
-          reason: 'the brand splash never came up after launch (waited 5s for '
-              '${SplashKeys.screen})',
+          reason: 'the brand splash never came up after launch (waited 20s for '
+              '${SplashKeys.screen}, read in the launch step)',
         );
       },
       settle: false,
