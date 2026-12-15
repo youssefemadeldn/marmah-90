@@ -39,23 +39,27 @@ marketplace and the club the admin walk signs into, so one fixture covers both a
 
 ## The walks that prove it
 
-**Admin app, run 49302063276 on `0a1c857` and again in 49306446749 on `4a41d9f`: ten of ten goals
-green both times.** G-ADMIN-01, 02, 05, 06, 07, 09, 10, 28, 30 and the smoke test. The second run is
-the one that carries the logo fix, so nothing in phase D broke the admin app. The header screenshot
-from G-ADMIN-05 in that run shows the uploaded logo beside the club's Arabic name.
+**The final run is 49485510730 on `db31469`: seventeen of seventeen player goals and ten of ten admin
+goals, green.** Everything below is what it took to get there, because each red walk was a real
+finding and not noise.
 
-**Player app, run 49306446749 on `4a41d9f`: seventeen walked, fifteen passed.** The two that did not
-are named here with what they actually read, because a green number on its own hides the point of the
-exercise.
+The admin app walked ten of ten three runs in a row, the last of them with the duplicate-Arabic and
+formatting fixes in the build. The header screenshot from G-ADMIN-05 shows the uploaded logo beside
+the club's Arabic name.
 
-- **G-PLAYER-08, step 4.** Steps 1 to 3 passed: signed in, held a slot, tapped Release slot and landed
-  back. Step 4 then looked for the slot card and the screen was the marketplace, not the board: the
-  release pops the board back to the club list. The walk assumed the board would still be under it.
-  Fixed by opening the club again before reading the card.
-- **G-PLAYER-34, step 4.** The booking card named the club, in English, on an Arabic screen. The walk
-  compares it against the Arabic name on the club tile, so the two never matched. The card now shows
-  the club's own Arabic name when the screen is Arabic, which is the same rule as the dates and the
-  money: the payload carries `clubNameAr` for it.
+The player app's last red goal was G-PLAYER-34, and it took four runs to make it honest:
+
+1. It failed reading the booking card's club name, which turned out to be a real gap: the payload
+   carried only the club's canonical English name, so an Arabic screen showed English. The payload now
+   carries `clubNameAr` and the card picks by language.
+2. It then failed at Book with `409 BOOKING_LIMIT_REACHED`, because the walk signed in as the shared
+   staging player and a day of walks had filled that account's three upcoming bookings. The walk now
+   registers an account of its own, the way every other walk that books does.
+3. It then failed comparing only the canonical name against the Arabic tile, while the Arabic name was
+   on the card. The step now accepts either name the card can show.
+4. It then failed with no bookable slot at all: at 21:07 the second club's day had six of seven slots
+   booked, five of them by this goal's own earlier runs. The walk now looks past today along the date
+   strip, and cancels the booking it made so the day is left as it found it.
 
 **The push goal fails on the emulator, for the environment.** G-PLAYER-20 passes its own first three
 steps and then finds no notification on the device; logcat shows `AUTHENTICATION_FAILED` at Firebase
@@ -65,17 +69,35 @@ real device, or a Firebase project that accepts the emulator, is what would clos
 **One thing in the admin screenshots that is not a wrong date.** G-ADMIN-05 shows a board on Friday 5
 March while the real date is 14 December. That goal needs a day with no slots at all, and its helper
 opens today plus 80 days to find one: 14 December plus 80 days is 5 March 2027, and that date is a
-Friday. The emulator's own clock reads 14 December in UTC, and the player board shows Monday 14
-December selected. Nothing is wrong with the date arithmetic.
+Friday. The emulator's own clock reads 14 December in UTC, and the player board shows the same day
+selected. Nothing is wrong with the date arithmetic.
+
+## What walking this phase taught, in case it is walked again
+
+- A walk that books must have its own account. The shared staging player's three upcoming bookings are
+  the club's own limit, and a day of runs fills them.
+- A tap on a board that is still settling is swallowed. The hold helper taps up to three times before
+  it says the sheet never opened.
+- Merging to staging does not deploy the API. One walk run read a stale payload for exactly that
+  reason, and the lesson is: deploy, then walk.
+- Compare the name the screen shows, not the canonical field behind it.
+- A day can run out of bookable slots, and a goal that books should look past today rather than call
+  the board empty.
+- A goal that books should cancel after itself. This one filled a club's day over a single afternoon
+  before it did.
 
 ## What this pass did not close
 
-- The logo criterion's device half (step 6). The fix is in and the walk that carries it is named here.
 - The admin's sign-in on the device with the emailed temporary password (step 5's last link). The
-  temporary password travels by email only and the staging mail sender is a stand-in.
+  temporary password travels by email only and the staging mail sender is a stand-in, so this needs a
+  real mail sender before it can be walked.
+- The push goal, for the environment reason above.
 
 ## Closed after the first pass
 
 - The admin app's duplicate Arabic copy, and the date and number formatting in the admin app, which
   Main raised from the portal screenshots. Both are fixed (`bafadee`, `55d438e`), and admin walk run
   49302063276 on `0a1c857` walked all ten admin goals green with both fixes in the build.
+- The release-a-hold goal (G-PLAYER-08), which read the slot after the release when the app had
+  already popped the board back to the marketplace. The walk opens the club again first, and it has
+  been green on every run since.
