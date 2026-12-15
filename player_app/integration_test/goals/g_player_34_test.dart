@@ -41,6 +41,11 @@ void main() {
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-PLAYER-34');
+    // The bookings the account already has, so the one this walk makes can be found again and
+    // cancelled at the end. This account is registered by the walk itself, so the set starts empty.
+    // A goal that books and leaves the booking behind fills the club's day over a day of runs: on 14
+    // December the second club had six of seven slots booked by this goal alone.
+    final before = <String>{};
 
     await walk.step(
       tester,
@@ -142,6 +147,19 @@ void main() {
               'club this walk booked at, so a player with bookings at two clubs '
               'cannot tell them apart',
         );
+      },
+    );
+
+    await walk.step(
+      tester,
+      'cleanup',
+      'Harness: the booking this walk made is cancelled again, so the day is left as it was found',
+      () async {
+        // The goal's own end state is a confirmed booking at the second club, and it still is at the
+        // moment the step above reads it. This is the harness tidying up after itself, the same way
+        // the other walks that book do: without it, every run of this goal leaves one more confirmed
+        // booking on the same day and the day fills up.
+        await cancelBookingMadeByWalk(tester, before);
       },
     );
   });
