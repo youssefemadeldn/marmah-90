@@ -528,6 +528,42 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
     );
   }
 
+  // A day whose remaining slots are all past, running or taken leaves a booking goal with nothing to
+  // book. The strip carries the days ahead, so the walk moves on rather than stopping: run 49362403507
+  // ended that way at 21:07, with the second club's day six of seven slots booked and the free one
+  // already past. Nothing here changes what a day with a bookable slot does.
+  final today = DateTime.now();
+  final tried = <String>[];
+  for (var offset = 0; offset <= 2; offset++) {
+    final day = today.add(Duration(days: offset));
+    if (offset > 0) {
+      final tab = find.byKey(HomeKeys.dayTab(day));
+      if (tab.evaluate().isEmpty) break;
+      await tester.tap(tab);
+      await tester.pump();
+      final arrived = await pumpUntil(
+        tester,
+        () => byKeyPrefix('home.slotCard.').evaluate().isNotEmpty,
+        timeout: const Duration(seconds: 30),
+      );
+      if (!arrived) {
+        tried.add('${isoDate(day)}: the day never built a card');
+        continue;
+      }
+    }
+    final card = await availableCardOnThisBoard(tester);
+    if (card != null) return card;
+    tried.add('${isoDate(day)}: no bookable card');
+  }
+  fail(
+    'the board shows no Available slot card on any of the days tried '
+    '(${tried.join('; ')}), so a booking goal cannot start; every slot on '
+    'those days is taken, running, closed or past',
+  );
+}
+
+/// The bookable card on the board that is showing right now, or null when there is none.
+Future<Finder?> availableCardOnThisBoard(WidgetTester tester) async {
   final lead = DateTime.now().add(cancelWindowLead);
   String? bestId;
   DateTime? bestStart;
@@ -566,26 +602,19 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
     built = builtNow;
   }
 
-  if (bestId != null) {
-    // A card found earlier may be outside the built range by the time the loop
-    // ends, and a finder for a card that is no longer in the tree fails later
-    // with a message about a missing widget rather than about the board. Look for
-    // it again by id and scroll back up to it if it went above the fold.
-    final card = find.byKey(HomeKeys.slotCard(bestId!));
-    for (var back = 0; back < 12 && card.evaluate().isEmpty; back++) {
-      final list = find.byKey(HomeKeys.slotList);
-      if (list.evaluate().isEmpty) break;
-      await tester.drag(list, const Offset(0, 420));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-    }
-    if (card.evaluate().isNotEmpty) return card;
+  if (bestId == null) return null;
+  // A card found earlier may be outside the built range by the time the loop ends, and a finder for
+  // a card that is no longer in the tree fails later with a message about a missing widget rather
+  // than about the board. Look for it again by id and scroll back up to it if it went above the fold.
+  final card = find.byKey(HomeKeys.slotCard(bestId!));
+  for (var back = 0; back < 12 && card.evaluate().isEmpty; back++) {
+    final list = find.byKey(HomeKeys.slotList);
+    if (list.evaluate().isEmpty) break;
+    await tester.drag(list, const Offset(0, 420));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
   }
-  fail(
-    'the board shows no Available slot card, so a booking goal cannot start; '
-    'the slots on this day are all taken, running, closed or past, and the '
-    'whole day was scrolled to the end to check',
-  );
+  return card.evaluate().isNotEmpty ? card : null;
 }
 
 /// The status a slot card is showing right now, or null when that card is not on
