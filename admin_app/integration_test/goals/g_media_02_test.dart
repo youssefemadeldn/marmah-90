@@ -12,7 +12,10 @@
 //   - The gallery layer walks three pictures. The seam carries three distinct bundled files and each add
 //     takes the next one, so three adds are three different objects with three different hashes and
 //     three rows - one file uploaded three times would be the same object and the same row, which would
-//     prove nothing about a second picture.
+//     prove nothing about a second picture. The seam also varies the encode per run (WALK_RUN_NONCE), and
+//     run-walks.sh empties the gallery before this walk, so a repeat run starts from zero and adds three
+//     new objects instead of finding its own pictures already there (run 49897091154: the count sat at 3
+//     through all three adds, and the step passed on a board it had not changed).
 //   - The count is read off the screen and compared with what is drawn and with what it said before, so
 //     a count the block made up fails here.
 //   - The cap at twelve, and the thirteenth refused, stays with MediaServiceTests against the real
@@ -44,6 +47,20 @@ String _countText(WidgetTester tester) {
   final finder = find.byKey(ClubMediaKeys.galleryCount);
   if (finder.evaluate().isEmpty) return '';
   return tester.widget<Text>(finder).data ?? '';
+}
+
+/// The picture each gallery tile draws, in grid order. Two tiles with the same URL are one picture drawn
+/// twice, which is not three different pictures.
+List<String> tileUrls(WidgetTester tester) {
+  final urls = <String>[];
+  for (final tile in find.byKey(ClubMediaKeys.galleryTile).evaluate()) {
+    final images = find.descendant(of: find.byWidget(tile.widget), matching: find.byType(Image));
+    for (final image in images.evaluate()) {
+      final provider = (image.widget as Image).image;
+      if (provider is NetworkImage) urls.add(provider.url);
+    }
+  }
+  return urls;
 }
 
 void main() {
@@ -123,21 +140,32 @@ void main() {
         // Each add has to settle: the block reloads from the server after a commit, and an add that is
         // still in flight would make the next tap a second one on a disabled button.
         await tester.pump(const Duration(milliseconds: 500));
-        final settled = await pumpUntil(
+        final grew = await pumpUntil(
           tester,
-          () => _messageText(tester) == '' ,
+          () => count() >= before + i,
           timeout: const Duration(seconds: 120),
         );
-        expect(settled, isTrue, reason: 'add $i left an error on screen: ${_messageText(tester)}');
+        expect(
+          grew,
+          isTrue,
+          reason: 'the count did not reach ${before + i} after upload $i (it says "${_countText(tester)}")',
+        );
+        expect(_messageText(tester), isEmpty, reason: 'add $i left an error on screen: ${_messageText(tester)}');
         debugPrint('G-MEDIA-02 gallery after upload $i: count ${count()}, tiles ${tiles()}');
       }
 
-      // Three pictures are drawn, and the count agrees with them. The count is not asserted to rise by
-      // three: the seam uploads the same three files every run and the key carries the hash of the bytes,
-      // so a repeat run finds its own pictures already there and the adds are the same three objects. What
-      // has to hold on any run is that three distinct pictures are on the board and the count says so.
-      expect(tiles(), greaterThanOrEqualTo(3), reason: 'the grid draws fewer than three pictures');
-      expect(count(), greaterThanOrEqualTo(3), reason: 'the count says fewer than three pictures while three are drawn');
+      // Three uploads are three pictures: the count rises by exactly three and the grid draws three more
+      // tiles. The seam uploads different bytes every run (WALK_RUN_NONCE), and run-walks.sh empties the
+      // gallery before this walk, so a repeat run starts from zero rather than finding its own pictures
+      // already there - which is what made the count sit still through three adds in run 49897091154.
+      expect(count(), before + 3, reason: 'three uploads did not add three pictures');
+      expect(tiles(), tilesBefore + 3, reason: 'three uploads did not draw three more tiles');
+
+      // Each a different one: three tiles that draw the same picture are one picture uploaded three
+      // times, which is what the goal is not.
+      final drawn = tileUrls(tester);
+      expect(drawn.length, tilesBefore + 3, reason: 'a tile draws no picture at all');
+      expect(drawn.toSet().length, drawn.length, reason: 'two tiles draw the same picture: $drawn');
       expect(count(), lessThanOrEqualTo(12), reason: 'the count passed the cap of twelve');
 
       // Bring the grid into frame before the picture is taken: the adds scrolled the list to the add

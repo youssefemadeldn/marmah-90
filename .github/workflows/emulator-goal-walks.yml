@@ -93,6 +93,12 @@ env:
   # Set only by a workflow_dispatch run that asks for it; empty on a push or a
   # pull request, so an ordinary walk keeps its Arabic UI.
   WALK_LOCALE: ${{ github.event.inputs.locale }}
+  # The walk seam's per-run nonce. The upload key carries the hash of the picture's
+  # bytes, so a later run uploading the same three pictures lands on the same objects
+  # and its adds are no-ops (run 49897091154: the gallery count stayed at 3 through
+  # three adds). The build bakes this in and the seam moves the encode by a few
+  # quality points, so every run uploads three new objects.
+  WALK_RUN_NONCE: ${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
   # The admin jobs of two branches share one staging admin account, so they queue

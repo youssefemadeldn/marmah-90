@@ -41,6 +41,13 @@ enum _Stage { idle, working, failed }
 class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
   static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
 
+  /// The walk build's run nonce, set from the workflow's run id. The upload key carries the hash of the
+  /// bytes, so a later run uploading the same three pictures lands on the same three objects and its adds
+  /// are no-ops - run 49897091154 saw the count sit at 3 through all three adds. The nonce moves the encode
+  /// by a few quality points, which is invisible on a 1600px picture and deterministic for a given run, so
+  /// every run uploads three new objects.
+  static const String _walkRunNonce = String.fromEnvironment('WALK_RUN_NONCE');
+
   /// The gallery's pictures on a walk build. Three distinct files, in a fixed order, so each add is a
   /// new object with a new hash and the walk can assert three different pictures are drawn - one picture
   /// uploaded three times is the same object and the same row, which would prove nothing.
@@ -92,7 +99,7 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
   Future<Uint8List?> _pick(DownscaleTarget target, {String? asset}) async {
     if (_walkPickerAsset.isNotEmpty) {
       final data = await rootBundle.load(asset ?? _walkPickerAsset);
-      return downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: target);
+      return downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: _walkTarget(target));
     }
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -102,6 +109,17 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
     );
     if (picked == null) return null;
     return downscaleToWebp(path: picked.path, target: target);
+  }
+
+  /// The seam's own target for this run: the real one, with the quality moved by the run nonce so the bytes
+  /// differ from the last run's. Empty nonce (a hand-built APK) leaves the contract untouched.
+  DownscaleTarget _walkTarget(DownscaleTarget target) {
+    if (_walkRunNonce.isEmpty) return target;
+    var hash = 0;
+    for (final unit in _walkRunNonce.codeUnits) {
+      hash = (hash * 31 + unit) % 1009;
+    }
+    return DownscaleTarget(target.maxWidth, target.maxHeight, 60 + hash % 20);
   }
 
   Future<void> _upload({

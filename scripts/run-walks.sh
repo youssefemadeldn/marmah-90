@@ -77,6 +77,11 @@ while read -r app target run package_id <&3; do
   # its board, none of them offering "book"). The seed is idempotent and adds nothing when the
   # board already has what it needs.
   case "$run" in
+    admin-G-MEDIA-02)
+      echo "== walks: emptying the club gallery G-MEDIA-02 counts"
+      bash "$REPO_ROOT/scripts/reset-club-gallery.sh" \
+        || echo "== walks: the gallery could not be emptied; G-MEDIA-02 will say what it counted" >&2
+      ;;
     admin-G-ADMIN-10)
       echo "== walks: topping up the board G-ADMIN-10 reads"
       SLOTS_TO_ADD="${G_ADMIN_10_SLOTS:-3}" \
