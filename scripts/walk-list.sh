@@ -62,7 +62,8 @@ case "$ROLE" in
       "admin_app integration_test/goals/g_admin_10_test.dart admin-G-ADMIN-10 $ADMIN_PKG" \
       "admin_app integration_test/goals/g_admin_28_test.dart admin-G-ADMIN-28 $ADMIN_PKG" \
       "admin_app integration_test/goals/g_admin_30_test.dart admin-G-ADMIN-30 $ADMIN_PKG" \
-      "admin_app integration_test/goals/g_media_01_test.dart admin-G-MEDIA-01 $ADMIN_PKG"
+      "admin_app integration_test/goals/g_media_01_test.dart admin-G-MEDIA-01 $ADMIN_PKG" \
+      "admin_app integration_test/goals/g_media_02_test.dart admin-G-MEDIA-02 $ADMIN_PKG"
     ;;
   *)
     echo "unknown role '$ROLE': expected player, player-push or admin" >&2
