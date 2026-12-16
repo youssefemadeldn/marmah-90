@@ -67,7 +67,15 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
   }
 
   Future<void> _load() async {
-    final result = await _api.clubPictures();
+    late final Either<Failure, ClubPictures> result;
+    try {
+      result = await _api.clubPictures();
+    } catch (_) {
+      // No API to reach - a widget test, or a screen pumped before the app is wired. The block draws
+      // empty rather than throwing out of initState, which would take the whole screen with it.
+      if (mounted) setState(() => _loaded = true);
+      return;
+    }
     if (!mounted) return;
     result.fold(
       (failure) => setState(() => _loaded = true),
@@ -217,7 +225,7 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
                     Image.network(absoluteMediaUrl(_coverUrl) ?? '', fit: BoxFit.cover),
                   if (_stage == _Stage.working)
                     ColoredBox(
-                      color: Colors.black45,
+                      color: AppColors.shadow.withValues(alpha: 0.45),
                       child: Center(
                         child: SizedBox(
                           width: 28.r,
