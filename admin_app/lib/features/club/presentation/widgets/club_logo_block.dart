@@ -54,11 +54,6 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
 
   Future<void> _choose() async {
     final l10n = context.l10n;
-    if (_walkPickerAsset.isNotEmpty) {
-      final data = await rootBundle.load(_walkPickerAsset);
-      await _uploadBytes(data.buffer.asUint8List());
-      return;
-    }
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (sheet) => SafeArea(
@@ -90,6 +85,23 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
       _stage = _Stage.picking;
       _message = null;
     });
+    // Walk builds only, and only behind the sheet: the sheet above is the real screen and a walk drives
+    // it; what is stubbed is the system picker, which no integration test can tap. With the define set,
+    // tapping either source uploads the bundled picture instead of opening the camera or the library.
+    if (_walkPickerAsset.isNotEmpty) {
+      try {
+        final data = await rootBundle.load(_walkPickerAsset);
+        await _uploadBytes(data.buffer.asUint8List());
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _stage = _Stage.failed;
+            _message = l10n.clubLogoFailed;
+          });
+        }
+      }
+      return;
+    }
     try {
       final picked = await ImagePicker().pickImage(source: source);
       if (picked == null) {
