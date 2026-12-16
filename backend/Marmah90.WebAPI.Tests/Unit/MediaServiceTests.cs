@@ -254,6 +254,33 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task The_gallery_takes_the_order_it_is_given_and_refuses_a_partial_one()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var ids = new List<Guid>();
+        for (var i = 1; i <= 3; i++)
+        {
+            var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-gallery-{Harness.Hash(Png)[..8]}{i:D2}.png", Png);
+            ids.Add((await h.Service.CommitClubGalleryAsync(key, actor)).Data!.Id);
+        }
+
+        var reversed = Enumerable.Reverse(ids).ToList();
+        (await h.Service.ReorderClubGalleryAsync(reversed, actor)).Success.Should().BeTrue();
+
+        var orders = await h.Db(db => db.MediaAssets
+            .Where(a => a.Surface == MediaSurface.ClubGallery)
+            .ToDictionaryAsync(a => a.Id, a => a.SortOrder));
+        orders[reversed[0]].Should().Be(1);
+        orders[reversed[2]].Should().Be(3);
+
+        // A partial list would leave two pictures claiming the same place, so it is refused.
+        var partial = await h.Service.ReorderClubGalleryAsync([reversed[0]], actor);
+        partial.Success.Should().BeFalse();
+        partial.StatusCode.Should().Be(422);
+    }
+
+    [Fact]
     public async Task A_photo_can_only_be_committed_for_the_account_that_uploaded_it()
     {
         await using var h = new Harness();

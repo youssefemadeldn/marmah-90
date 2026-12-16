@@ -54,6 +54,12 @@ public class AdminClubMediaController(IMediaService media) : ApiControllerBase
         => new ResultActionResult<MediaAssetDto>(
             await media.CommitClubGalleryAsync(request.Key, User.GetUserId(), ct));
 
+    public sealed record OrderRequest(List<Guid> AssetIds);
+
+    [HttpPut("gallery/order")]
+    public async Task<IActionResult> ReorderGallery([FromBody] OrderRequest request, CancellationToken ct)
+        => new ResultActionResult(await media.ReorderClubGalleryAsync(request.AssetIds ?? [], User.GetUserId(), ct));
+
     /// <summary>The id is the picture's own, never a club's, so the tenancy filter cannot be steered.</summary>
     [HttpDelete("gallery/{assetId:guid}")]
     public async Task<IActionResult> RemoveGalleryImage(Guid assetId, CancellationToken ct)

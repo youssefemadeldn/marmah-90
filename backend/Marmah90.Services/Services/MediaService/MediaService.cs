@@ -190,6 +190,37 @@ public class MediaService(
         return ServiceResult.Ok("Picture removed");
     }
 
+    /// <summary>The order the admin dragged. Every id has to be a live gallery picture of this club, and the
+    /// list has to name all of them: a partial order would leave two pictures claiming the same place.</summary>
+    public async Task<ServiceResult> ReorderClubGalleryAsync(IReadOnlyList<Guid> assetIds, Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+
+        var repo = unitOfWork.Repository<MediaAsset, Guid>();
+        var active = (await repo.ListAllAsync())
+            .Where(a => a.ClubId == clubId && a.Surface == MediaSurface.ClubGallery && a.Status == MediaStatus.Active)
+            .ToList();
+
+        if (assetIds.Count != active.Count || assetIds.Distinct().Count() != assetIds.Count)
+            return ServiceResult.Fail("Send every gallery picture once, in the order you want.", ErrorCodes.ValidationFailed, 422);
+
+        if (assetIds.Any(id => active.All(a => a.Id != id)))
+            return ServiceResult.Fail("That list names a picture this club does not have.", ErrorCodes.ValidationFailed, 422);
+
+        for (var i = 0; i < assetIds.Count; i++)
+        {
+            var asset = await repo.GetByIdAsync(assetIds[i]);
+            if (asset is null) continue;
+            asset.SortOrder = i + 1;
+        }
+
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.gallery.reordered", new { Count = assetIds.Count });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Gallery order saved");
+    }
+
     public async Task<ServiceResult<MediaAssetDto>> CommitAvatarAsync(string key, Guid userId, CancellationToken ct = default)
     {
         var committed = await CommitAsync(MediaSurface.UserAvatar, key, userId, null, userId, ct);
