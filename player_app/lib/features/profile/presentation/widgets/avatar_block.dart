@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,22 +40,17 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
   Future<void> _pick() async {
     final l10n = context.l10n;
     try {
-      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (picked == null) return;
-      final cropped = await ImageCropper().cropImage(
-        sourcePath: picked.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: l10n.profilePhotoTitle,
-            lockAspectRatio: true,
-            aspectRatioPresets: [CropAspectRatioPreset.square],
-          ),
-          IOSUiSettings(title: l10n.profilePhotoTitle, aspectRatioLockEnabled: true),
-        ],
+      // No separate crop screen in this app: image_cropper's Android module is compiled against an
+      // older SDK than the player app's dependency graph allows, so the picker resizes to 512 and the
+      // circle draws it with a cover fit. Recorded as a deviation in the phase plan.
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 95,
       );
-      if (cropped == null) return;
-      await _upload(cropped.path);
+      if (picked == null) return;
+      await _upload(picked.path);
     } catch (_) {
       if (mounted) setState(() => _message = l10n.profilePhotoFailed);
     }

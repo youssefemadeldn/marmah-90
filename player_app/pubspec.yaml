@@ -61,7 +61,6 @@ dependencies:
   signalr_netcore: ^1.4.4
   # Media: pick, crop, downscale on the device, then upload straight to the bucket.
   image_picker: ^1.2.0
-  image_cropper: ^9.0.0
   flutter_image_compress: ^2.4.0
   crypto: ^3.0.6
 
