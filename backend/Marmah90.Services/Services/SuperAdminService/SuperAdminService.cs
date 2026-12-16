@@ -301,6 +301,21 @@ public class SuperAdminService(
         var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
         if (club is null) return ServiceResult<IReadOnlyList<SuperAdminMediaDto>>.NotFound("Club not found.", ErrorCodes.NotFound);
 
+        // "In use" is answered by the pointer the apps draw from, never by Status = Active. A picture that
+        // was replaced keeps its row and stays Active, because the row is the record of what a picture
+        // replaced (MediaAsset says so), so three Active logos on one club all look equally present to a
+        // reader that filters on status. The comparison is on the key, at the end of the URL, because the
+        // stored pointer was written under whatever public base was configured when it was committed.
+        var logoUrl = club.LogoUrl;
+        var coverUrl = club.CoverUrl;
+        bool InUse(MediaAsset a) => a.Status == MediaStatus.Active && a.Surface switch
+        {
+            MediaSurface.ClubLogo => logoUrl is not null && logoUrl.EndsWith(a.Key, StringComparison.Ordinal),
+            MediaSurface.ClubCover => coverUrl is not null && coverUrl.EndsWith(a.Key, StringComparison.Ordinal),
+            MediaSurface.ClubGallery => true,
+            _ => false,
+        };
+
         var rows = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
             .Where(a => a.ClubId == clubId)
             .OrderBy(a => a.Surface)
@@ -310,6 +325,7 @@ public class SuperAdminService(
                 Id = a.Id,
                 Surface = a.Surface.ToString(),
                 Status = a.Status.ToString(),
+                InUse = InUse(a),
                 Url = mediaUrlResolver.Resolve(a.Key),
                 Bytes = a.Bytes,
                 SortOrder = a.SortOrder,

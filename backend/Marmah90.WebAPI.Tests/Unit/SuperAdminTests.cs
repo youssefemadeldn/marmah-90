@@ -149,6 +149,67 @@ public class SuperAdminTests : IClassFixture<ApiShapeHost>
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>Two logos on one club and the club points at the second. The list has to say which one is
+    /// in use, and Status cannot answer it: a replaced picture keeps its row and stays Active, which is
+    /// what three logo uploads on the staging club left behind (run 49897091154).</summary>
+    [Fact]
+    public async Task The_pictures_list_names_the_logo_the_club_points_at_as_the_one_in_use()
+    {
+        var clubId = Guid.NewGuid();
+        var olderId = Guid.NewGuid();
+        var newerId = Guid.NewGuid();
+        const string olderKey = "clubs/logo-older.webp";
+        const string newerKey = "clubs/logo-newer.webp";
+
+        using (var scope = _host.Services.CreateScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+            var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+            db.Clubs.Add(new Club
+            {
+                Id = clubId, Name = "Two Logos Club", City = "Cairo", ContactName = "Owner",
+                ContactEmail = "owner@example.test", Status = ClubStatus.ACTIVE,
+                // The pointer holds the newer picture while both rows are Active. The public base is the
+                // one staging runs, not the one this test resolves with: the check is on the key at the end.
+                LogoUrl = "https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/" + newerKey,
+                CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+            });
+            db.MediaAssets.AddRange(
+                new MediaAsset
+                {
+                    Id = olderId, OwnerType = MediaOwnerType.Club, OwnerId = clubId, ClubId = clubId,
+                    Surface = MediaSurface.ClubLogo, Key = olderKey, ContentType = "image/webp", Bytes = 1000,
+                    Status = MediaStatus.Active, CreatedByUserId = Guid.NewGuid(),
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-5),
+                },
+                new MediaAsset
+                {
+                    Id = newerId, OwnerType = MediaOwnerType.Club, OwnerId = clubId, ClubId = clubId,
+                    Surface = MediaSurface.ClubLogo, Key = newerKey, ContentType = "image/webp", Bytes = 1000,
+                    Status = MediaStatus.Active, CreatedByUserId = Guid.NewGuid(), CreatedAt = DateTime.UtcNow,
+                });
+            db.SaveChanges();
+        }
+
+        using var client = ClientWith(SuperAdminToken());
+        using var listed = await client.GetAsync($"/api/v1/super-admin/clubs/{clubId}/media");
+        listed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var media = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        var logos = media.RootElement.GetProperty("data").EnumerateArray()
+            .Where(e => e.GetProperty("surface").GetString() == "ClubLogo")
+            .ToList();
+
+        logos.Should().HaveCount(2, "a row is the record of what a picture replaced, so both are kept");
+        var inUse = logos.Where(e => e.GetProperty("inUse").GetBoolean())
+            .Select(e => e.GetProperty("id").GetGuid())
+            .ToList();
+        inUse.Should().ContainSingle("the club draws one logo");
+        inUse[0].Should().Be(newerId, "the club points at the newer picture, and the pointer is the answer");
+        logos.Single(e => e.GetProperty("id").GetGuid() == olderId)
+            .GetProperty("status").GetString().Should().Be("Active",
+                "a replaced picture is not taken down, so its status does not change");
+    }
+
     [Fact]
     public async Task A_super_admin_creates_a_club_and_it_appears_in_the_list()
     {

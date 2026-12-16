@@ -20,7 +20,7 @@ both already draw the cover only when the payload carries one, and the payload i
 
 | Route | Does |
 | --- | --- |
-| `GET /super-admin/clubs/{clubId}/media` | the club's pictures with their state: cover, gallery, logo, each with `id`, `surface`, `status`, `url` |
+| `GET /super-admin/clubs/{clubId}/media` | the club's pictures with their state: cover, gallery, logo, each with `id`, `surface`, `status`, `inUse`, `url` |
 | `DELETE /super-admin/clubs/{clubId}/media/{assetId}` | takes one picture down |
 
 The route takes the asset id, not a surface name, because a gallery has many and a surface name would be
@@ -39,6 +39,14 @@ object is still there.
 
 **Refusals**: `404` for an asset that is not this club's or not found; `409` for an asset already `Removed`;
 `403` for a club admin who reaches the platform route (the policy already refuses that).
+
+**`inUse` is read from the pointer, never from `Status`.** `Active` means the object exists and nobody removed
+it; it does not mean the club draws it, because a picture that was replaced keeps its row and stays `Active` -
+the row is the record of what a picture replaced. The staging club had three `Active` logos after three uploads
+(run 49897091154), all equally present to a reader that filtered on status. So the list answers "is this drawn"
+from `Clubs.LogoUrl`, `Clubs.CoverUrl` or, for the gallery, from the row being `Active`, and compares on the key
+at the end of the URL so a change of public base cannot break it. Every reader after this one does the same,
+and the walks assert on the drawn screen and the pointer, never on a count of `Active` rows.
 
 ## The portal
 

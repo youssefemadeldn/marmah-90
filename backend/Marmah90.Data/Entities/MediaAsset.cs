@@ -17,6 +17,14 @@ public enum MediaSurface
     UserAvatar = 3,
 }
 
+/// <summary>
+/// Active means the object exists and nobody has removed it. It does NOT mean the club draws it: a
+/// picture that was replaced keeps its row and stays Active, because the row is the record of what a
+/// picture replaced. "What is drawn" is the pointer on the owning row (Clubs.LogoUrl, Clubs.CoverUrl,
+/// AppUser.AvatarUrl), and a gallery picture is in use while it is Active. Never filter on
+/// Status = Active to answer "is this in use" - the staging club had three Active logos after three
+/// uploads, all of them looking equally present to a reader that did.
+/// </summary>
 public enum MediaStatus
 {
     Active = 0,

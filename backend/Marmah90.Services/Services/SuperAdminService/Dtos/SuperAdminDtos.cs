@@ -106,6 +106,10 @@ public class SuperAdminMediaDto
     public required Guid Id { get; init; }
     public required string Surface { get; init; }
     public required string Status { get; init; }
+    /// <summary>Whether the club still draws this picture. Answered by the club's pointer, not by
+    /// <see cref="Status"/>: a picture that was replaced keeps its row and stays Active, because the row
+    /// is the record of what a picture replaced. A gallery row is in use while it is Active.</summary>
+    public required bool InUse { get; init; }
     public string? Url { get; init; }
     public required int Bytes { get; init; }
     public required int SortOrder { get; init; }
