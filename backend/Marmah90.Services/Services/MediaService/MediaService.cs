@@ -46,6 +46,10 @@ public class MediaService(
         string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
         => PresignAsync(MediaSurface.ClubCover, contentType, bytes, sha256, actorId, ct);
 
+    public Task<ServiceResult<MediaUploadTicketDto>> PresignClubGalleryAsync(
+        string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
+        => PresignAsync(MediaSurface.ClubGallery, contentType, bytes, sha256, actorId, ct);
+
     public Task<ServiceResult<MediaUploadTicketDto>> PresignAvatarAsync(
         string? contentType, long bytes, string? sha256, Guid userId, CancellationToken ct = default)
         => PresignAsync(MediaSurface.UserAvatar, contentType, bytes, sha256, userId, ct);
@@ -158,6 +162,34 @@ public class MediaService(
         return ServiceResult.Ok("Cover removed");
     }
 
+    public async Task<ServiceResult<MediaAssetDto>> CommitClubGalleryAsync(string key, Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult<MediaAssetDto>.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+        return await CommitAsync(MediaSurface.ClubGallery, key, clubId, clubId, actorId, ct);
+    }
+
+    /// <summary>Removes one gallery picture. The route takes the asset's id and the club comes from the
+    /// token, so an admin can only ever remove a picture of its own club.</summary>
+    public async Task<ServiceResult> RemoveClubGalleryAsync(Guid assetId, Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+
+        var repo = unitOfWork.Repository<MediaAsset, Guid>();
+        var asset = await repo.GetByIdAsync(assetId);
+        if (asset is null || asset.ClubId != clubId || asset.Surface != MediaSurface.ClubGallery || asset.Status != MediaStatus.Active)
+            return ServiceResult.NotFound("Picture not found.", ErrorCodes.NotFound);
+
+        asset.Status = MediaStatus.Removed;
+        asset.RemovedAt = clock.UtcNow;
+        asset.RemovedByUserId = actorId;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.gallery.removed", new { asset.Key });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Picture removed");
+    }
+
     public async Task<ServiceResult<MediaAssetDto>> CommitAvatarAsync(string key, Guid userId, CancellationToken ct = default)
     {
         var committed = await CommitAsync(MediaSurface.UserAvatar, key, userId, null, userId, ct);
@@ -235,6 +267,8 @@ public class MediaService(
             Bytes = (int)stored.Bytes,
             CreatedByUserId = actorId,
             CreatedAt = clock.UtcNow,
+            // The gallery is a sequence, so a new picture goes last. The single surfaces keep zero.
+            SortOrder = surface == MediaSurface.ClubGallery ? await NextGalleryOrderAsync(ownerId, ct) : 0,
         };
         await unitOfWork.Repository<MediaAsset, Guid>().AddAsync(asset);
         await unitOfWork.SaveChangesAsync();
@@ -245,6 +279,14 @@ public class MediaService(
         return ServiceResult<MediaAssetDto>.Ok(new MediaAssetDto(
             asset.Id, mediaStore.PublicUrl(key), surface.ToString(), asset.ContentType, asset.Bytes, asset.SortOrder),
             "Picture saved");
+    }
+
+    private async Task<int> NextGalleryOrderAsync(Guid clubId, CancellationToken ct)
+    {
+        var rows = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Where(a => a.ClubId == clubId && a.Surface == MediaSurface.ClubGallery && a.Status == MediaStatus.Active)
+            .ToList();
+        return rows.Count == 0 ? 1 : rows.Max(a => a.SortOrder) + 1;
     }
 
     private async Task RemoveAsync(MediaSurface surface, Guid ownerId, Guid? clubId, Guid actorId, CancellationToken ct)

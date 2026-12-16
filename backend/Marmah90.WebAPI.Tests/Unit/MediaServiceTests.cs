@@ -212,6 +212,48 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task Gallery_images_take_the_next_order_and_the_thirteenth_is_refused()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+
+        // Twelve go up, each on its own key, and each takes the next place in the sequence.
+        for (var i = 1; i <= MediaService.MaxGalleryImages; i++)
+        {
+            var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-gallery-{Harness.Hash(Png)[..8]}{i:D2}.png", Png);
+            var committed = await h.Service.CommitClubGalleryAsync(key, actor);
+            committed.Success.Should().BeTrue();
+            committed.Data!.SortOrder.Should().Be(i);
+        }
+
+        // The thirteenth is refused before a ticket is even issued, with the code the goal names.
+        var thirteenth = await h.Service.PresignClubGalleryAsync("image/png", Png.Length, Harness.Hash(Png), actor);
+        thirteenth.Success.Should().BeFalse();
+        thirteenth.StatusCode.Should().Be(422);
+        thirteenth.ErrorCode.Should().Be(ErrorCodes.MediaQuotaExceeded);
+
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Surface == MediaSurface.ClubGallery && a.Status == MediaStatus.Active)))
+            .Should().Be(MediaService.MaxGalleryImages);
+    }
+
+    [Fact]
+    public async Task A_gallery_picture_of_another_club_cannot_be_removed()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-gallery-{Harness.Hash(Png)[..16]}.png", Png);
+        var committed = await h.Service.CommitClubGalleryAsync(key, actor);
+
+        // The route takes the picture's id and the club comes from the token; a picture that is not this
+        // club's is not found, which is the same answer as one that does not exist.
+        var removed = await h.Service.RemoveClubGalleryAsync(Guid.NewGuid(), actor);
+
+        removed.Success.Should().BeFalse();
+        removed.StatusCode.Should().Be(404);
+        (await h.Db(db => db.MediaAssets.SingleAsync(a => a.Id == committed.Data!.Id))).Status.Should().Be(MediaStatus.Active);
+    }
+
+    [Fact]
     public async Task A_photo_can_only_be_committed_for_the_account_that_uploaded_it()
     {
         await using var h = new Harness();

@@ -43,6 +43,21 @@ public class AdminClubMediaController(IMediaService media) : ApiControllerBase
     [HttpDelete("cover")]
     public async Task<IActionResult> RemoveCover(CancellationToken ct)
         => new ResultActionResult(await media.RemoveClubCoverAsync(User.GetUserId(), ct));
+
+    [HttpPost("gallery/presign")]
+    public async Task<IActionResult> PresignGalleryImage([FromBody] PresignRequest request, CancellationToken ct)
+        => new ResultActionResult<MediaUploadTicketDto>(
+            await media.PresignClubGalleryAsync(request.ContentType, request.Bytes, request.Sha256, User.GetUserId(), ct));
+
+    [HttpPost("gallery/commit")]
+    public async Task<IActionResult> CommitGalleryImage([FromBody] CommitRequest request, CancellationToken ct)
+        => new ResultActionResult<MediaAssetDto>(
+            await media.CommitClubGalleryAsync(request.Key, User.GetUserId(), ct));
+
+    /// <summary>The id is the picture's own, never a club's, so the tenancy filter cannot be steered.</summary>
+    [HttpDelete("gallery/{assetId:guid}")]
+    public async Task<IActionResult> RemoveGalleryImage(Guid assetId, CancellationToken ct)
+        => new ResultActionResult(await media.RemoveClubGalleryAsync(assetId, User.GetUserId(), ct));
 }
 
 /// <summary>Your own photo, for a player or a staff account. The route takes no user id, which is the

@@ -9,6 +9,10 @@ public interface IMediaService
     Task<ServiceResult<MediaUploadTicketDto>> PresignClubCoverAsync(string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default);
     Task<ServiceResult<MediaAssetDto>> CommitClubCoverAsync(string key, Guid actorId, CancellationToken ct = default);
     Task<ServiceResult> RemoveClubCoverAsync(Guid actorId, CancellationToken ct = default);
+
+    Task<ServiceResult<MediaUploadTicketDto>> PresignClubGalleryAsync(string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default);
+    Task<ServiceResult<MediaAssetDto>> CommitClubGalleryAsync(string key, Guid actorId, CancellationToken ct = default);
+    Task<ServiceResult> RemoveClubGalleryAsync(Guid assetId, Guid actorId, CancellationToken ct = default);
     Task<ServiceResult> RemoveClubLogoAsync(Guid actorId, CancellationToken ct = default);
 
     Task<ServiceResult<MediaUploadTicketDto>> PresignAvatarAsync(string? contentType, long bytes, string? sha256, Guid userId, CancellationToken ct = default);

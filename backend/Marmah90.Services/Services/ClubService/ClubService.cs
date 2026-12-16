@@ -38,7 +38,7 @@ public class ClubService(
         var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubContext.ClubId);
         return club is null
             ? ServiceResult<ClubProfileDto>.Fail(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound, 404)
-            : ServiceResult<ClubProfileDto>.Ok(ToProfile(club));
+            : ServiceResult<ClubProfileDto>.Ok(await ToProfileAsync(club));
     }
 
     public async Task<ServiceResult<ClubProfileDto>> UpdateOwnAsync(UpdateClubDto dto)
@@ -68,7 +68,7 @@ public class ClubService(
         repo.Update(club);
         await unitOfWork.SaveChangesAsync();
 
-        return ServiceResult<ClubProfileDto>.Ok(ToProfile(club));
+        return ServiceResult<ClubProfileDto>.Ok(await ToProfileAsync(club));
     }
 
     public async Task<ServiceResult<ClubRequestResultDto>> SubmitRequestAsync(CreateClubRequestDto dto)
@@ -135,13 +135,32 @@ public class ClubService(
         return ServiceResult<ClubRequestResultDto>.Created(new ClubRequestResultDto { ClubId = club.Id, ResponseDays = 2 });
     }
 
-    private ClubProfileDto ToProfile(Club club) => new()
+    /// <summary>The gallery rows in order, resolved at read like every other media URL.</summary>
+    private async Task<IReadOnlyList<ClubGalleryImageDto>> GalleryAsync(Guid clubId)
+    {
+        var rows = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Where(a => a.ClubId == clubId
+                        && a.Surface == MediaSurface.ClubGallery
+                        && a.Status == MediaStatus.Active)
+            .OrderBy(a => a.SortOrder)
+            .Select(a => new ClubGalleryImageDto
+            {
+                Id = a.Id,
+                Url = mediaUrlResolver.Resolve(a.Key) ?? string.Empty,
+                SortOrder = a.SortOrder,
+            })
+            .ToList();
+        return rows;
+    }
+
+    private async Task<ClubProfileDto> ToProfileAsync(Club club) => new()
     {
         Id = club.Id,
         Name = club.Name,
         NameAr = club.NameAr,
         LogoUrl = mediaUrlResolver.Resolve(club.LogoUrl),
         CoverUrl = mediaUrlResolver.Resolve(club.CoverUrl),
+        GalleryImages = await GalleryAsync(club.Id),
         Description = club.Description,
         AddressLine = club.AddressLine,
         City = club.City,
