@@ -152,3 +152,33 @@ While fetching the avatar, the bucket's `r2.dev` URL answered **403** on the fir
 next one a few seconds later, with the object present in the bucket the whole time. That is the
 rate-limiting the design warns about: `r2.dev` is not meant for real traffic, and a burst gets refused.
 It is another argument for the custom domain, and it is the first time we have seen it happen.
+
+## Run 49897091154: the board card walked green
+
+The second half of G-MEDIA-03 is now walked: a second player, on the same club's board, sees the first
+player's photo on the slot they booked. `player_app/integration_test/goals/g_media_04_test.dart` runs it,
+six steps, `flutter drive` exit 0, and the player job is green with 19 of 19 walks. The run as a whole is
+red, and the only red in it is the admin job, which is G-ADMIN-10 and not a media goal.
+
+The steps, from the job log: the first player signs in (21:07:23Z), sets a photo (21:08:02Z), holds a slot
+and confirms it (21:08:06Z), signs out (21:08:12Z), a second account signs in (21:08:15Z), and the slot
+draws the first player's photo (21:08:27Z).
+
+Screenshots, from `emulator-player-49897091154`:
+
+- `G-MEDIA-04-01-first-account.png`, `G-MEDIA-04-02-first-photo.png`: the first account and the photo it set.
+- `G-MEDIA-04-03-hold.png`: the hold screen, which is where the earlier attempts stopped.
+- `G-MEDIA-04-04-sign-out.png`: the sign-out that `e30844e` made reachable by scrolling to the row first.
+- `G-MEDIA-04-05-second-account.png`, `G-MEDIA-04-06-board-card.png`: the second account's board, with the
+  booked slot drawing the first player's picture next to their name.
+
+Looked at, not just named: `G-MEDIA-04-06-board-card.png` shows the board on 16 December with two slots
+marked booked, `walk269911` and `walk751728`, each with a round picture beside the name. The picture is the
+bundled walk asset, a colour gradient, which is why it is a gradient and not a face. The card draws nothing
+when the image fails - its `errorBuilder` shrinks - so a picture on screen is the image having loaded, not a
+placeholder.
+
+What this run still does not prove: the system picker, as before, and the staff half of the photos work.
+G-MEDIA-04, a staff account setting its own photo, has no walk yet: the admin walk list carries G-MEDIA-01
+and G-MEDIA-02 only. The hold is left to expire on its own rather than cancelled, which costs the club
+nothing and is what the walk says it does.
