@@ -68,6 +68,12 @@ public class ClubCardDto
     public required string Name { get; init; }
     public string? NameAr { get; init; }
     public string? LogoUrl { get; init; }
+
+    /// <summary>The club's cover, the wide picture behind the header. Carried because the accepted goal
+    /// G-MEDIA-09 says a removed cover stops rendering in both apps, and a player app cannot fail that
+    /// goal without the field.</summary>
+    public string? CoverUrl { get; init; }
+
     public string? Description { get; init; }
     public string? City { get; init; }
 }

@@ -3,6 +3,7 @@ using Marmah90.Data.Enums;
 using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Services.ClubService.Dtos;
 using Marmah90.Services.Services.SlotService;
 using Marmah90.Services.Services.SlotService.Dtos;
@@ -18,7 +19,8 @@ namespace Marmah90.WebAPI.Controllers;
 public class ClubsController(
     IUnitOfWork unitOfWork,
     IClubContext clubContext,
-    ISlotService slotService) : ApiControllerBase
+    ISlotService slotService,
+    MediaUrlResolver mediaUrlResolver) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List()
@@ -32,7 +34,8 @@ public class ClubsController(
                 Id = c.Id,
                 Name = c.Name,
                 NameAr = c.NameAr,
-                LogoUrl = c.LogoUrl,
+                LogoUrl = mediaUrlResolver.Resolve(c.LogoUrl),
+                CoverUrl = mediaUrlResolver.Resolve(c.CoverUrl),
                 Description = c.Description,
                 City = c.City,
             })
@@ -54,7 +57,8 @@ public class ClubsController(
             Id = club.Id,
             Name = club.Name,
             NameAr = club.NameAr,
-            LogoUrl = club.LogoUrl,
+            LogoUrl = mediaUrlResolver.Resolve(club.LogoUrl),
+            CoverUrl = mediaUrlResolver.Resolve(club.CoverUrl),
             Description = club.Description,
             City = club.City,
         }));
