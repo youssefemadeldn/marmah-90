@@ -67,12 +67,18 @@ void main() {
     });
 
     await walk.step(tester, 'hold', 'The first player holds a slot', () async {
+      // The photo step left the player on Profile; the board is where a slot can be held.
       await tester.tap(find.byKey(ShellKeys.homeTab));
       await tester.pump(const Duration(milliseconds: 600));
+      await enterFirstClub(tester);
       slotId = await holdSlot(tester, await availableSlotCard(tester));
     });
 
     await walk.step(tester, 'sign-out', 'The first player signs out', () async {
+      // The hold leaves the player on the hold screen, which has no shell: leaving it first is what
+      // puts the profile tab back on screen.
+      await goBack(tester);
+      await pumpUntil(tester, () => onScreen(ShellKeys.navBar));
       await openProfile(tester);
       await tapVisible(tester, find.byKey(ProfileKeys.logoutButton));
       final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
