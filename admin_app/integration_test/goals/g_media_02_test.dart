@@ -136,6 +136,24 @@ void main() {
       for (var i = 1; i <= 3; i++) {
         await tester.ensureVisible(find.byKey(ClubMediaKeys.galleryAddButton));
         await tester.pump(const Duration(milliseconds: 200));
+        // The button is disabled while the block is working, and a tap on a disabled button starts nothing at
+        // all: run 49917272103 tapped it while the cover upload was still committing, no gallery request was
+        // ever made, and the step sat for two minutes waiting for a count that could not move. So the walk
+        // waits for the control to be usable and says which state it found.
+        final usable = await pumpUntil(
+          tester,
+          () {
+            final finder = find.byKey(ClubMediaKeys.galleryAddButton);
+            if (finder.evaluate().isEmpty) return false;
+            return tester.widget<ButtonStyleButton>(finder).onPressed != null;
+          },
+          timeout: const Duration(seconds: 60),
+        );
+        expect(
+          usable,
+          isTrue,
+          reason: 'the add button never became usable, so the block was still working when the walk tapped it',
+        );
         await tester.tap(find.byKey(ClubMediaKeys.galleryAddButton));
         // Each add has to settle: the block reloads from the server after a commit, and an add that is
         // still in flight would make the next tap a second one on a disabled button.
