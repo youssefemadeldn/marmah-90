@@ -1,0 +1,66 @@
+# Phase E4: player and staff photos
+
+Written 16 December 2026, before the code. Design: v3 sections 2 (S3, S4), 5.2 and 7.3. The API half
+already exists from E2 (`/me/avatar/presign|commit|DELETE`), so this phase is the payload and the
+screens.
+
+## What E4 delivers
+
+A player sets their own photo from the player app and sees it on their profile; other players see it on
+the board card next to the nickname the slot already carries. A staff account sets its own photo from
+the admin app and sees it in the account screen and the users list. Initials remain the fallback
+everywhere, which is what both apps draw today.
+
+Out of scope: the cover and gallery (E5), report and takedown (E6).
+
+## Payload
+
+Additive, so the apps can ship in either order:
+
+| DTO | Field | Where |
+| --- | --- | --- |
+| `UserProfileDto` | `avatarUrl` | player profile, login response |
+| `SuperAdminUserDto` (portal admins list) | `avatarUrl` | portal |
+| admin users list item | `avatarUrl` | admin app users screen |
+| `AdminBookingProfileDto` | `avatarUrl` | admin booking detail |
+| `SlotDto` | `avatarUrl` | the board card, next to `nickname` |
+
+The media service already writes `AppUser.AvatarUrl` on commit, so the DTOs read that column; no new
+query.
+
+## Screens
+
+**Player app.** `player_app/lib/core/media/` gains the same three pieces the admin app has: the
+downscale targets, the media client (presign/commit for the avatar) and the upload controller. The
+profile screen gains the photo above the name, with initials as the fallback and a tap to change it.
+The board card draws the photo at 24 dp next to the nickname.
+
+**Admin app.** The account screen's existing 40 dp circle becomes the staff photo when there is one, and
+tapping it uploads one through the same block E3 built with `avatarTarget` instead of `clubLogoTarget`.
+The users list draws each player's photo at 40 dp with initials as the fallback.
+
+## Keys
+
+`player_app/lib/core/keys.dart` gains `ProfileKeys.avatarButton` and `ProfileKeys.avatarProgress`, and
+`BoardKeys.playerAvatar`. `admin_app/lib/core/keys.dart` gains `AccountKeys.avatarUploadButton` and
+`UsersKeys.userAvatar`. Each is added with its widget, in the same commit, because a declared key
+without its widget fails `widget_keys_test.dart` in both apps.
+
+## Tests
+
+- Backend: `AvatarTests` in `Marmah90.WebAPI.Tests` — the avatar commit sets `AppUser.AvatarUrl` and is
+  audited; a key belonging to another account is refused (already covered by `MediaServiceTests`); the
+  profile payload carries the field.
+- Flutter: the keys guard gains the new keys; a widget test for the profile avatar block's states with a
+  fake media client.
+
+## The walk, and the limit E3 found
+
+G-MEDIA-03 and G-MEDIA-04. The same limit applies as in E3: the system photo picker is outside the
+Flutter tree, so an integration test cannot tap it. The walk covers the screen, the sheet and the
+refusal path; the bytes-to-bucket path is proven against the real bucket by the API walk. The question
+is with the owner.
+
+## Rollback
+
+Additive fields and additive screens. Reverting the app builds leaves the API and the rows untouched.

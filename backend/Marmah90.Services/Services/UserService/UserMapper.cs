@@ -14,6 +14,7 @@ public static class UserMapper
         Email = u.Email ?? string.Empty,
         Role = u.Role.ToString(),
         PreferredLanguage = u.PreferredLanguage.ToString(),
+        AvatarUrl = u.AvatarUrl,
     };
 
     public static UserProfileDto ToProfile(AppUser u, int bookingsCount = 0) => new()
@@ -25,5 +26,6 @@ public static class UserMapper
         Email = u.Email ?? string.Empty,
         IsBlocked = u.IsBlocked,
         BookingsCount = bookingsCount,
+        AvatarUrl = u.AvatarUrl,
     };
 }
