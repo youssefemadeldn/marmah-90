@@ -72,6 +72,83 @@ public class SuperAdminTests : IClassFixture<ApiShapeHost>
         return club.Id;
     }
 
+    /// <summary>A club with a cover, made straight in the database: this test is about the takedown, not
+    /// about how a picture got there.</summary>
+    private (Guid ClubId, Guid AssetId) AddClubWithCover(string name)
+    {
+        using var scope = _host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        var clubId = Guid.NewGuid();
+        db.Clubs.Add(new Club
+        {
+            Id = clubId, Name = name, City = "Cairo", ContactName = "Owner",
+            ContactEmail = "owner@example.test", Status = ClubStatus.ACTIVE,
+            CoverUrl = "https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/clubs/cover-test.webp",
+            CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+        });
+        var asset = new MediaAsset
+        {
+            Id = Guid.NewGuid(),
+            OwnerType = MediaOwnerType.Club,
+            OwnerId = clubId,
+            ClubId = clubId,
+            Surface = MediaSurface.ClubCover,
+            Key = $"clubs/{clubId:N}-cover-test.webp",
+            ContentType = "image/webp",
+            Bytes = 1234,
+            Status = MediaStatus.Active,
+            CreatedByUserId = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.MediaAssets.Add(asset);
+        db.SaveChanges();
+        return (clubId, asset.Id);
+    }
+
+    [Fact]
+    public async Task A_super_admin_takes_a_cover_down_and_the_club_stops_pointing_at_it()
+    {
+        var (clubId, assetId) = AddClubWithCover("Covered Club");
+        using var client = ClientWith(SuperAdminToken());
+
+        using var listed = await client.GetAsync($"/api/v1/super-admin/clubs/{clubId}/media");
+        listed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var media = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        media.RootElement.GetProperty("data").EnumerateArray()
+            .Should().Contain(e => e.GetProperty("id").GetGuid() == assetId);
+
+        using var removed = await client.DeleteAsync($"/api/v1/super-admin/clubs/{clubId}/media/{assetId}");
+        removed.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var scope = _host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90DbContext>();
+        db.Clubs.Single(c => c.Id == clubId).CoverUrl.Should().BeNull("the pointer is what the apps draw from");
+        var asset = db.MediaAssets.Single(a => a.Id == assetId);
+        asset.Status.Should().Be(MediaStatus.Removed);
+        asset.RemovedAt.Should().NotBeNull();
+        db.AuditLogs.Any(a => a.Action == "club.media.takedown" && a.ClubId == clubId).Should().BeTrue();
+
+        // The object is not deleted here: the grace period owns that.
+        asset.Key.Should().Be($"clubs/{clubId:N}-cover-test.webp");
+    }
+
+    [Fact]
+    public async Task Taking_the_same_picture_down_twice_is_refused_and_another_clubs_picture_is_not_found()
+    {
+        var (clubId, assetId) = AddClubWithCover("Twice Club");
+        var (_, otherAssetId) = AddClubWithCover("Other Club");
+        using var client = ClientWith(SuperAdminToken());
+
+        (await client.DeleteAsync($"/api/v1/super-admin/clubs/{clubId}/media/{assetId}"))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.DeleteAsync($"/api/v1/super-admin/clubs/{clubId}/media/{assetId}"))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await client.DeleteAsync($"/api/v1/super-admin/clubs/{clubId}/media/{otherAssetId}"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     [Fact]
     public async Task A_super_admin_creates_a_club_and_it_appears_in_the_list()
     {

@@ -98,3 +98,16 @@ public class ClubMetricsDto
     public required int SlotsAhead { get; init; }
     public DateTime? LastBookingAt { get; init; }
 }
+
+/// <summary>One of a club's pictures as the platform sees it: what it is, where it draws, and whether it
+/// is still in use.</summary>
+public class SuperAdminMediaDto
+{
+    public required Guid Id { get; init; }
+    public required string Surface { get; init; }
+    public required string Status { get; init; }
+    public string? Url { get; init; }
+    public required int Bytes { get; init; }
+    public required int SortOrder { get; init; }
+    public DateTime? RemovedAt { get; init; }
+}

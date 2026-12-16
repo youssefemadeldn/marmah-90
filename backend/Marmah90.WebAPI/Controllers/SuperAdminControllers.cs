@@ -45,6 +45,16 @@ public class SuperAdminClubsController(ISuperAdminService service) : ApiControll
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, UpdateClubBySuperAdminDto dto)
         => new ResultActionResult<SuperAdminClubDto>(await service.UpdateClubAsync(id, dto, User.GetUserId()));
+
+    /// <summary>The club's pictures with their state: logo, cover, gallery, and what has been taken down.</summary>
+    [HttpGet("{id:guid}/media")]
+    public async Task<IActionResult> Media(Guid id)
+        => new ResultActionResult<IReadOnlyList<SuperAdminMediaDto>>(await service.ListMediaAsync(id));
+
+    /// <summary>Takes one picture down. It takes the picture's own id: a gallery has many of one surface.</summary>
+    [HttpDelete("{id:guid}/media/{assetId:guid}")]
+    public async Task<IActionResult> TakeDown(Guid id, Guid assetId, CancellationToken ct)
+        => new ResultActionResult(await service.TakeDownAsync(id, assetId, User.GetUserId(), ct));
 }
 
 [Authorize(Policy = Policies.SuperAdmin)]

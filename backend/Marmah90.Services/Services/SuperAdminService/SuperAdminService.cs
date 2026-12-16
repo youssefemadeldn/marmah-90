@@ -27,6 +27,8 @@ public interface ISuperAdminService
     Task<ServiceResult<IReadOnlyList<ClubAdminDto>>> ListAdminsAsync(Guid clubId);
     Task<ServiceResult<SuperAdminMetricsDto>> GetMetricsAsync();
     Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default);
+    Task<ServiceResult<IReadOnlyList<SuperAdminMediaDto>>> ListMediaAsync(Guid clubId);
+    Task<ServiceResult> TakeDownAsync(Guid clubId, Guid assetId, Guid actorId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -292,6 +294,64 @@ public class SuperAdminService(
     ];
 
     public const int MaxLogoBytes = 2 * 1024 * 1024;
+
+    /// <summary>The club's pictures with their state, for the portal's pictures section.</summary>
+    public async Task<ServiceResult<IReadOnlyList<SuperAdminMediaDto>>> ListMediaAsync(Guid clubId)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult<IReadOnlyList<SuperAdminMediaDto>>.NotFound("Club not found.", ErrorCodes.NotFound);
+
+        var rows = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Where(a => a.ClubId == clubId)
+            .OrderBy(a => a.Surface)
+            .ThenBy(a => a.SortOrder)
+            .Select(a => new SuperAdminMediaDto
+            {
+                Id = a.Id,
+                Surface = a.Surface.ToString(),
+                Status = a.Status.ToString(),
+                Url = mediaUrlResolver.Resolve(a.Key),
+                Bytes = a.Bytes,
+                SortOrder = a.SortOrder,
+                RemovedAt = a.RemovedAt,
+            })
+            .ToList();
+        return ServiceResult<IReadOnlyList<SuperAdminMediaDto>>.Ok(rows);
+    }
+
+    /// <summary>
+    /// Takes one picture down. The object stays in the bucket for the grace period, the row is marked
+    /// Removed with who did it and when, and the pointer the apps draw from is cleared, which is what makes
+    /// the picture stop rendering on the next fetch. It takes the picture's own id, never a surface name,
+    /// because a gallery has many pictures of the same surface.
+    /// </summary>
+    public async Task<ServiceResult> TakeDownAsync(Guid clubId, Guid assetId, Guid actorId, CancellationToken ct = default)
+    {
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult.NotFound("Club not found.", ErrorCodes.NotFound);
+
+        var asset = await unitOfWork.Repository<MediaAsset, Guid>().GetByIdAsync(assetId);
+        if (asset is null || asset.ClubId != clubId)
+            return ServiceResult.NotFound("That picture is not this club's.", ErrorCodes.NotFound);
+
+        if (asset.Status == MediaStatus.Removed)
+            return ServiceResult.Fail("That picture is already down.", ErrorCodes.ValidationFailed, 409);
+
+        asset.Status = MediaStatus.Removed;
+        asset.RemovedAt = clock.UtcNow;
+        asset.RemovedByUserId = actorId;
+
+        // The pointer is what the apps draw from, so clearing it is the takedown. The gallery has no
+        // pointer: its list is built from the active rows, so marking the row is enough.
+        if (asset.Surface == MediaSurface.ClubCover) club.CoverUrl = null;
+        if (asset.Surface == MediaSurface.ClubLogo) club.LogoUrl = null;
+        club.UpdatedAt = clock.UtcNow;
+
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.media.takedown", new { asset.Key, Surface = asset.Surface.ToString() });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Picture taken down");
+    }
 
     public async Task<ServiceResult<SuperAdminClubDto>> SetLogoAsync(
         Guid id, Stream content, string contentType, Guid actorId, CancellationToken ct = default)
