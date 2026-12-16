@@ -83,7 +83,19 @@ jobs:
             else
               echo "no monitoring config ($env_name)"
             fi
-            flutter build apk --release --flavor "$env_name" --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT
+            # Three attempts for the failures that come from the network: a 429, a truncated SDK
+            # package ("Error reading Zip content"), or an sdkmanager that gave up mid-download.
+            # A real build error fails the same way on every attempt and still fails the job.
+            local_attempt=1
+            until flutter build apk --release --flavor "$env_name" --dart-define=ENVIRONMENT=$env_name --dart-define=GIT_SHA=$GIT_SHA $SPLIT; do
+              if [ "$local_attempt" -ge 3 ]; then
+                echo "== build: $env_name failed three times; the last attempt's reason is above" >&2
+                return 1
+              fi
+              local_attempt=$((local_attempt + 1))
+              echo "== build: $env_name failed; attempt $local_attempt of 3 in 30s" >&2
+              sleep 30
+            done
             cp "build/app/outputs/flutter-apk/app-$env_name-release.apk" "/tmp/$out.apk"
             if [ -n "$SPLIT" ] && [ -n "$json" ]; then
               mkdir -p "/tmp/symbols-$env_name" && cp -r build/symbols/. "/tmp/symbols-$env_name/"
@@ -102,7 +114,7 @@ jobs:
           set -uo pipefail
           # The build step pipes its output through tee; give it a moment to flush.
           sleep 1
-          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert'
+          infra='status code 429|Too Many Requests|Connection reset|Read timed out|Connect timed out|UnknownHost|Temporary failure in name resolution|EOFException|Received fatal alert|while preparing SDK package|Error reading Zip content|sdkmanager.*non-zero exit value'
           repos='plugins\.gradle\.org|repo\.maven\.apache\.org|repo1\.maven\.org|dl\.google\.com|maven\.google\.com'
           real='error: |Unresolved reference|Compilation failed|Execution failed for task|Some tests failed|Keystore|signingConfig|No key with alias'
           KIND=unclassified
