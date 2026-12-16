@@ -77,11 +77,20 @@ void main() {
     await walk.step(tester, 'sign-out', 'The first player signs out', () async {
       // The hold leaves the player on the hold screen, which has no shell, and leaving it lands on the
       // marketplace rather than the board - the board was pushed from the club list and the pop takes it
-      // with it (run 49856440149 found no profile tab at all). Opening the club again is what puts the
-      // shell back; enterFirstClub returns immediately when a board is already up.
+      // with it. Two runs failed here on a missing profile tab (49856440149, 49870194048) because the
+      // walk went on to tap Profile whether or not the shell had come back. So: leave the hold screen,
+      // open the club again until the shell is actually on screen, and fail on the shell rather than on
+      // the tab it would have tapped.
       await goBack(tester);
-      await enterFirstClub(tester);
-      await pumpUntil(tester, () => onScreen(ShellKeys.navBar));
+      for (var attempt = 0; attempt < 3 && !onScreen(ShellKeys.navBar); attempt++) {
+        await enterFirstClub(tester);
+        await pumpUntil(tester, () => onScreen(ShellKeys.navBar), timeout: const Duration(seconds: 15));
+      }
+      expect(
+        onScreen(ShellKeys.navBar),
+        isTrue,
+        reason: 'the shell never came back after the hold, so there was no Profile tab to open',
+      );
       await openProfile(tester);
       await tapVisible(tester, find.byKey(ProfileKeys.logoutButton));
       final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
