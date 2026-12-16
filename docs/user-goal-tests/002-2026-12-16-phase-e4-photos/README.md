@@ -126,6 +126,26 @@ screen that was drawing the photo.
 Fixed by anchoring on the block's `Stack` instead of the circle: the ancestor that contains both the button
 and the picture. Same commit keeps the fresh account and the "no picture first, then the picture" shape.
 
+## Run 49845610923: G-MEDIA-03 walked green
+
+Five steps, `flutter drive` exit 0, and 18 of 18 player walks green in the same job. The run is red overall,
+and the only red in it is the push goal on the Play-services image; the admin job was green too, 11 of 11
+with G-MEDIA-01 green again. Nothing in that run was cancelled.
+
+Screenshots, from `emulator-player-49845610923`:
+
+- `G-MEDIA-03-01-signed-in.png`, `G-MEDIA-03-02-profile.png`, `G-MEDIA-03-03-photo-control-still.png`
+- `G-MEDIA-03-04-upload-still.png`: the circle drawing the bundled walk picture, the camera button back.
+- `G-MEDIA-03-05-reload-still.png`: the same picture after leaving Profile and coming back, which is the
+  server's photo rather than the widget's own state.
+
+The two "-still" names are the harness saying the key set on the screen did not change between the step and
+the one before it, not that the step did nothing: the picture arrives in an `Image` that carries no key.
+
+What this run does not prove, and no run has: the system picker (a person picking a real photo on a device,
+which is his check), and the second player's view of the board card. The board card now has its own walk,
+`player_app/integration_test/goals/g_media_04_test.dart`, written and not yet run.
+
 ## One finding worth carrying to the domain decision
 
 While fetching the avatar, the bucket's `r2.dev` URL answered **403** on the first request and 200 on the
