@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216121827_AddMediaAssets";
+    public override string LastMigrationId => "20261216155409_AddClubCoverUrl";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -358,6 +358,10 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("ContactPhone")
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
+
+                b.Property<string>("CoverUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");

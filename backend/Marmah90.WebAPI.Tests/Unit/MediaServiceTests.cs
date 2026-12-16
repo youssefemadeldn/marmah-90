@@ -162,6 +162,56 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task A_committed_cover_sets_the_club_url_and_is_audited()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-cover-{Harness.Hash(Png)[..16]}.png", Png);
+
+        var result = await h.Service.CommitClubCoverAsync(key, actor);
+
+        result.Success.Should().BeTrue();
+        result.Data!.Url.Should().Be($"https://pub-test.r2.dev/{key}");
+        (await h.Db(db => db.Clubs.SingleAsync(c => c.Id == LaunchTenant.ClubId))).CoverUrl.Should().Be(result.Data.Url);
+        (await h.Db(db => db.AuditLogs.CountAsync(a => a.Action == "club.cover.changed"))).Should().Be(1);
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Key == key && a.Surface == MediaSurface.ClubCover && a.Status == MediaStatus.Active))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_cover_is_capped_at_sixteen_megabytes_and_a_logo_at_four()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+
+        // The caps he set, not ours: a cover may be 16 MB, a logo 4 MB.
+        var coverOver = await h.Service.PresignClubCoverAsync("image/png", MediaService.MaxCoverBytes + 1, Harness.Hash(Png), actor);
+        coverOver.Success.Should().BeFalse();
+        coverOver.ErrorCode.Should().Be(ErrorCodes.MediaTooLarge);
+
+        var coverAtCap = await h.Service.PresignClubCoverAsync("image/png", MediaService.MaxCoverBytes, Harness.Hash(Png), actor);
+        coverAtCap.Success.Should().BeTrue();
+
+        var logoOver = await h.Service.PresignClubLogoAsync("image/png", MediaService.MaxCoverBytes, Harness.Hash(Png), actor);
+        logoOver.Success.Should().BeFalse();
+        logoOver.ErrorCode.Should().Be(ErrorCodes.MediaTooLarge);
+    }
+
+    [Fact]
+    public async Task Removing_the_cover_clears_the_pointer_and_keeps_the_row_as_removed()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-cover-{Harness.Hash(Png)[..16]}.png", Png);
+        (await h.Service.CommitClubCoverAsync(key, actor)).Success.Should().BeTrue();
+
+        var removed = await h.Service.RemoveClubCoverAsync(actor);
+
+        removed.Success.Should().BeTrue();
+        (await h.Db(db => db.Clubs.SingleAsync(c => c.Id == LaunchTenant.ClubId))).CoverUrl.Should().BeNull();
+        (await h.Db(db => db.MediaAssets.SingleAsync(a => a.Key == key))).Status.Should().Be(MediaStatus.Removed);
+    }
+
+    [Fact]
     public async Task A_photo_can_only_be_committed_for_the_account_that_uploaded_it()
     {
         await using var h = new Harness();

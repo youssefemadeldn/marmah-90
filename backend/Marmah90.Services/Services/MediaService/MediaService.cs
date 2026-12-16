@@ -42,6 +42,10 @@ public class MediaService(
         string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
         => PresignAsync(MediaSurface.ClubLogo, contentType, bytes, sha256, actorId, ct);
 
+    public Task<ServiceResult<MediaUploadTicketDto>> PresignClubCoverAsync(
+        string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
+        => PresignAsync(MediaSurface.ClubCover, contentType, bytes, sha256, actorId, ct);
+
     public Task<ServiceResult<MediaUploadTicketDto>> PresignAvatarAsync(
         string? contentType, long bytes, string? sha256, Guid userId, CancellationToken ct = default)
         => PresignAsync(MediaSurface.UserAvatar, contentType, bytes, sha256, userId, ct);
@@ -119,6 +123,39 @@ public class MediaService(
         await AuditAsync(actorId, clubId, "club.logo.removed", new { });
         await unitOfWork.SaveChangesAsync();
         return ServiceResult.Ok("Logo removed");
+    }
+
+    public async Task<ServiceResult<MediaAssetDto>> CommitClubCoverAsync(string key, Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult<MediaAssetDto>.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+        var committed = await CommitAsync(MediaSurface.ClubCover, key, clubId, clubId, actorId, ct);
+        if (!committed.Success) return committed;
+
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult<MediaAssetDto>.NotFound("Club not found.", ErrorCodes.NotFound);
+        club.CoverUrl = committed.Data!.Url;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.cover.changed", new { Url = club.CoverUrl });
+        await unitOfWork.SaveChangesAsync();
+        return committed;
+    }
+
+    public async Task<ServiceResult> RemoveClubCoverAsync(Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult.NotFound("Club not found.", ErrorCodes.NotFound);
+
+        await RemoveAsync(MediaSurface.ClubCover, clubId, clubId, actorId, ct);
+        club.CoverUrl = null;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.cover.removed", new { });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Cover removed");
     }
 
     public async Task<ServiceResult<MediaAssetDto>> CommitAvatarAsync(string key, Guid userId, CancellationToken ct = default)
@@ -218,14 +255,19 @@ public class MediaService(
             .Where(a => a.OwnerId == ownerId && a.Surface == surface && a.Status == MediaStatus.Active)
             .ToList();
 
-        foreach (var asset in active)
+        foreach (var stale in active)
         {
+            // Loaded again through the tracked set: the list above is AsNoTracking, and the row may already
+            // be tracked in this scope by the commit that created it. Attaching a second copy of the same
+            // key threw "another instance with the same key value is already being tracked" - the logo and
+            // the photo had the same latent bug, and the cover test is what found it.
+            var asset = await repo.GetByIdAsync(stale.Id);
+            if (asset is null) continue;
             asset.Status = MediaStatus.Removed;
             asset.RemovedAt = clock.UtcNow;
             asset.RemovedByUserId = actorId;
             // The object stays for the grace period; a job deletes it after 30 days. Deleting here
             // would make "put it back" impossible.
-            repo.Update(asset);
         }
         await unitOfWork.SaveChangesAsync();
     }

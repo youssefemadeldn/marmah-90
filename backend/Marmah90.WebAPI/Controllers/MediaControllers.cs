@@ -29,6 +29,20 @@ public class AdminClubMediaController(IMediaService media) : ApiControllerBase
     [HttpDelete("logo")]
     public async Task<IActionResult> RemoveLogo(CancellationToken ct)
         => new ResultActionResult(await media.RemoveClubLogoAsync(User.GetUserId(), ct));
+
+    [HttpPost("cover/presign")]
+    public async Task<IActionResult> PresignCover([FromBody] PresignRequest request, CancellationToken ct)
+        => new ResultActionResult<MediaUploadTicketDto>(
+            await media.PresignClubCoverAsync(request.ContentType, request.Bytes, request.Sha256, User.GetUserId(), ct));
+
+    [HttpPost("cover/commit")]
+    public async Task<IActionResult> CommitCover([FromBody] CommitRequest request, CancellationToken ct)
+        => new ResultActionResult<MediaAssetDto>(
+            await media.CommitClubCoverAsync(request.Key, User.GetUserId(), ct));
+
+    [HttpDelete("cover")]
+    public async Task<IActionResult> RemoveCover(CancellationToken ct)
+        => new ResultActionResult(await media.RemoveClubCoverAsync(User.GetUserId(), ct));
 }
 
 /// <summary>Your own photo, for a player or a staff account. The route takes no user id, which is the

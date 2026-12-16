@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Marmah90.Data.Enums;
 
 namespace Marmah90.Data.Entities;
@@ -19,6 +20,12 @@ public class Club
 
     /// <summary>Absolute URL. Null renders the Marmah 90 mark as fallback.</summary>
     public string? LogoUrl { get; set; }
+
+    /// <summary>The club's cover picture, the wide one behind the header. Same shape and same limit as
+    /// LogoUrl: the public URL as it was written when the picture was committed, resolved at read by
+    /// MediaUrlResolver.</summary>
+    [MaxLength(500)]
+    public string? CoverUrl { get; set; }
 
     public string? Description { get; set; }
 

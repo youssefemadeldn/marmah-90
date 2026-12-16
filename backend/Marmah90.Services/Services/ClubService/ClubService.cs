@@ -5,6 +5,7 @@ using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Services.ClubService.Dtos;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -29,7 +30,8 @@ public class ClubService(
     IClubContext clubContext,
     IClock clock,
     ILogger<ClubService> logger,
-    IStringLocalizer<ClubService> localizer) : IClubService
+    IStringLocalizer<ClubService> localizer,
+    MediaUrlResolver mediaUrlResolver) : IClubService
 {
     public async Task<ServiceResult<ClubProfileDto>> GetOwnAsync()
     {
@@ -133,12 +135,13 @@ public class ClubService(
         return ServiceResult<ClubRequestResultDto>.Created(new ClubRequestResultDto { ClubId = club.Id, ResponseDays = 2 });
     }
 
-    private static ClubProfileDto ToProfile(Club club) => new()
+    private ClubProfileDto ToProfile(Club club) => new()
     {
         Id = club.Id,
         Name = club.Name,
         NameAr = club.NameAr,
-        LogoUrl = club.LogoUrl,
+        LogoUrl = mediaUrlResolver.Resolve(club.LogoUrl),
+        CoverUrl = mediaUrlResolver.Resolve(club.CoverUrl),
         Description = club.Description,
         AddressLine = club.AddressLine,
         City = club.City,
