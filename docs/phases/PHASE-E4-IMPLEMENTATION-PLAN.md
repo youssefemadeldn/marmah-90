@@ -75,3 +75,19 @@ Additive fields and additive screens. Reverting the app builds leaves the API an
   upload is still 512 px and still re-encoded, so the contract's size half holds; the square half is
   done by the slot rather than by a crop screen. If a real crop is wanted in this app, the way is a
   Gradle subproject override for the plugin's compileSdk, which is a build change and its own decision.
+
+## The public slot payload gains one field, on his instruction
+
+`GET /api/v1/slots` now answers `bookedByAvatarUrl` beside the `bookedByName` it already carried. This is
+the only change to the frozen public shape in this phase, and it was made deliberately rather than by
+loosening the guard:
+
+- **Who asked:** Emad, 16 December, answering the question this plan raised. A player's photo is visible
+  to every user type, and the board card is the one place a player sees another player, so without the
+  field the decision had no screen.
+- **How the guard was updated:** the fixture `backend/Marmah90.WebAPI.Tests/Fixtures/api-shape/slots.json`
+  was regenerated with `CAPTURE_API_SHAPE=1`, and the diff was inspected field by field before it was
+  committed: seven slots, one added key each, value `null`; nothing else changed except the response
+  timestamp, which the test normalises away. The comparison itself is unchanged and still byte for byte.
+- **What it costs:** a client that does not know the field ignores it, which is why this is additive and
+  not a version bump. The shipped player app keeps working.
