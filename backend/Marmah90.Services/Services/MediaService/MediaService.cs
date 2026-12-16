@@ -176,6 +176,16 @@ public class MediaService(
                 "The uploaded file is not a PNG, JPEG or WebP picture.", ErrorCodes.MediaUnsupportedType, 422);
         }
 
+        // The same picture uploaded again lands on the same key, because the key carries the hash of
+        // the bytes. Reuse the row rather than insert a second one: the key is unique, and a club admin
+        // pressing upload twice with the same crop is not an error.
+        var existing = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .FirstOrDefault(a => a.Key == key && a.Status == MediaStatus.Active);
+        if (existing is not null)
+            return ServiceResult<MediaAssetDto>.Ok(new MediaAssetDto(
+                existing.Id, mediaStore.PublicUrl(key), surface.ToString(), existing.ContentType, existing.Bytes, existing.SortOrder),
+                "Picture already saved");
+
         var asset = new MediaAsset
         {
             Id = Guid.NewGuid(),

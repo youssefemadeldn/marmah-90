@@ -208,3 +208,48 @@ public class MediaServiceTests
         result.ErrorCode.Should().Be(ErrorCodes.MediaRateLimited);
     }
 }
+
+// A second commit of the same picture is the same object and must not break on the unique key.
+public class MediaRecommitTests
+{
+    [Fact]
+    public async Task Committing_the_same_picture_twice_keeps_one_row()
+    {
+        await using var host = new TestHost();
+        var store = new FakeStoreForRecommit();
+        var service = new MediaService(
+            host.Root.GetRequiredService<Marmah90.Repository.Interfaces.IUnitOfWork>(),
+            host.Root.GetRequiredService<Marmah90.Data.Tenancy.IClubContext>(),
+            store, host.Clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaService>.Instance);
+
+        var bytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 9, 9 };
+        var key = $"clubs/{LaunchTenant.ClubId:N}-{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes))[..16].ToLowerInvariant()}.png";
+        store.Bytes[key] = bytes;
+
+        var first = await service.CommitClubLogoAsync(key, Guid.NewGuid());
+        var second = await service.CommitClubLogoAsync(key, Guid.NewGuid());
+
+        first.Success.Should().BeTrue();
+        second.Success.Should().BeTrue();
+        second.Data!.Id.Should().Be(first.Data!.Id);
+
+        await using var scope = host.Root.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Marmah90.Data.Tenancy.IClubContext>().SetCrossTenant(true);
+        var db = scope.ServiceProvider.GetRequiredService<Marmah90.Data.Contexts.Marmah90DbContext>();
+        (await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(db.MediaAssets)).Should().Be(1);
+    }
+
+    private sealed class FakeStoreForRecommit : Marmah90.Services.Abstractions.IMediaStore
+    {
+        public Dictionary<string, byte[]> Bytes { get; } = [];
+        public bool SupportsDirectUpload => true;
+        public string PublicUrl(string key) => $"https://pub-test.r2.dev/{key}";
+        public Marmah90.Services.Abstractions.PresignedUpload CreateUpload(string key, string contentType, TimeSpan lifetime)
+            => new($"https://upload.test/{key}", key, DateTime.UtcNow.Add(lifetime));
+        public Task<Marmah90.Services.Abstractions.StoredObject?> StatAsync(string key, CancellationToken ct = default)
+            => Task.FromResult(Bytes.TryGetValue(key, out var b)
+                ? new Marmah90.Services.Abstractions.StoredObject("image/png", b.Length, b.Take(16).ToArray())
+                : null);
+        public Task DeleteAsync(string key, CancellationToken ct = default) { Bytes.Remove(key); return Task.CompletedTask; }
+    }
+}
