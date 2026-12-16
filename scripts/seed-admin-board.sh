@@ -87,27 +87,60 @@ NEEDED=$((SLOTS_TO_ADD - AVAILABLE))
 PRICE=$(call GET /admin/settings "$TOKEN" | jq -er '.data.defaultPrice') || die "could not read the default price"
 say "adding $NEEDED slots at $PRICE each"
 
-# Slots go at the end of the working day, where an ordinary day's board has room, and
-# they are ordinary slots: the same price, the same length, nothing marked.
+# Opening a closed slot is the reliable way to give the walk something Available on the board it reads.
+# Appending after the last slot put the new ones past midnight, on the next business date, where the walk
+# never looks: run 49865380790 seeded slots and the walk still saw the same six (a club that closes at 02:00
+# has no room left on today's board). So a closed slot in the future is opened first.
+OPENED=0
+while [ "$OPENED" -lt "$NEEDED" ]; do
+  ID=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" |
+    jq -r --argjson now "$(date -u +%s)" '
+      [.data[]
+       | select(.status == "Closed")
+       | select((.startsAt | fromdateiso8601) > $now)]
+      | sort_by(.startsAt) | .[0].id // empty')
+  if [ -z "$ID" ]; then
+    break
+  fi
+  call PUT "/admin/slots/$ID" "$TOKEN" '{"isClosed":false}' >/dev/null ||
+    die "could not open closed slot $ID"
+  say "opened closed slot $ID so a walk has something Available"
+  OPENED=$((OPENED + 1))
+done
+
+if [ "$OPENED" -ge "$NEEDED" ]; then
+  say "done: opened $OPENED closed slot(s) on today's board"
+  exit 0
+fi
+
+# Nothing closed was left to open, so slots are added. They go at the earliest gap the board has, and if
+# the day is full to midnight the seed says so rather than inventing a time nobody can book.
+say "only $OPENED closed slot(s) could be opened; adding the rest"
 OPEN_TIME=$(call GET /admin/settings "$TOKEN" | jq -er '.data.openTime') || die "could not read the open time"
 SLOT_MINUTES=$(call GET /admin/settings "$TOKEN" | jq -er '.data.slotMinutes') || die "could not read the slot length"
-say "the venue opens at $OPEN_TIME in $SLOT_MINUTES-minute slots; new slots go after the last one on the board"
+PRICE=$(call GET /admin/settings "$TOKEN" | jq -er '.data.defaultPrice') || die "could not read the default price"
+say "the venue opens at $OPEN_TIME in $SLOT_MINUTES-minute slots"
 
-LAST_END=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" |
-  jq -r '[.data[].endsAt] | sort | last // empty')
-if [ -z "$LAST_END" ]; then
-  die "the board has no slots at all today, so there is no end to start from"
-fi
-say "the last slot on the board ends at $LAST_END"
-
-START="$LAST_END"
-for i in $(seq 1 "$NEEDED"); do
+# From now, not from opening time: a slot in the past is not a slot a walk can book, and this runs in
+# the evening as often as in the morning.
+OPEN_AT="$(date -u -d "$TODAY $OPEN_TIME" +%s)"
+NOW="$(date -u +%s)"
+START_EPOCH=$(( OPEN_AT > NOW ? OPEN_AT : NOW ))
+START="$(date -u -d "@$START_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
+ADDED=0
+for i in $(seq 1 40); do
+  [ $((OPENED + ADDED)) -ge "$NEEDED" ] && break
   END=$(date -u -d "$START + $SLOT_MINUTES minutes" +%Y-%m-%dT%H:%M:%SZ)
-  call POST /admin/slots "$TOKEN" \
-    "$(jq -cn --arg s "$START" --arg e "$END" --argjson p "$PRICE" '{startsAt:$s, endsAt:$e, price:$p}')" >/dev/null ||
-    die "could not add slot $i starting $START"
-  say "added a slot $START to $END"
+  if call POST /admin/slots "$TOKEN" \
+    "$(jq -cn --arg s "$START" --arg e "$END" --argjson p "$PRICE" '{startsAt:$s, endsAt:$e, price:$p}')" >/dev/null 2>&1; then
+    say "added a slot $START to $END"
+    ADDED=$((ADDED + 1))
+  fi
   START="$END"
 done
 
-say "done: the board now has $((AVAILABLE + NEEDED)) Available slots for $TODAY"
+if [ "$ADDED" -eq 0 ]; then
+  die "no closed slot could be opened and no free time could be found on $TODAY: G-ADMIN-10 will have nothing to book from"
+fi
+
+say "done: opened $OPENED and added $ADDED slot(s) on $TODAY"
