@@ -111,6 +111,21 @@ the photo" would have said nothing. It now asserts the circle draws no picture f
 picture, which can only come from the URL the commit returned.
 
 
+## Run 49831274074: the picture was on the screen, the walk looked in the wrong place
+
+The player walk failed at step 4 again, and this time the failure is mine twice over. Seventeen of eighteen
+player walks passed in that run; only G-MEDIA-03 failed.
+
+The screenshot `G-MEDIA-03-04-upload-failed.png` shows the circle drawing the bundled walk picture with the
+camera button back and no error text: the upload went through, the commit landed and the block drew the
+result. What failed was the assertion that looks for it. The avatar block is a `Stack` whose children are
+the circle and the button, so the button's `ClipOval` ancestor does not exist - the two are siblings - and
+`find.descendant` of nothing finds nothing. The walk reported "the circle still draws initials" about a
+screen that was drawing the photo.
+
+Fixed by anchoring on the block's `Stack` instead of the circle: the ancestor that contains both the button
+and the picture. Same commit keeps the fresh account and the "no picture first, then the picture" shape.
+
 ## One finding worth carrying to the domain decision
 
 While fetching the avatar, the bucket's `r2.dev` URL answered **403** on the first request and 200 on the

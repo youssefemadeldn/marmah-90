@@ -27,11 +27,12 @@ import 'lib.dart';
 
 const bool _seamBuilt = bool.hasEnvironment('WALK_PICKER_ASSET');
 
-/// The circle the photo is drawn in: the avatar button only exists inside it, so its ClipOval
-/// ancestor is the one place a photo can be.
-Finder get _avatarCircle => find.ancestor(
+/// The block the photo is drawn in. The button and the circle are siblings inside the block's Stack, not
+/// parent and child, so the Stack above the button is the anchor: an ancestor search for the ClipOval
+/// found nothing, and the walk failed on a picture that was on the screen (run 49831274074).
+Finder get _avatarBlock => find.ancestor(
       of: find.byKey(ProfileKeys.avatarButton),
-      matching: find.byType(ClipOval),
+      matching: find.byType(Stack),
     );
 
 void main() {
@@ -74,7 +75,7 @@ void main() {
       // The circle draws initials first. That is the state the goal starts in, and it is asserted rather
       // than assumed, because a photo that was already there would make the next check say nothing.
       expect(
-        find.descendant(of: _avatarCircle, matching: find.byType(Image)),
+        find.descendant(of: _avatarBlock, matching: find.byType(Image)),
         findsNothing,
         reason: 'the circle already draws a picture, so this account did not start with no photo',
       );
@@ -84,7 +85,7 @@ void main() {
       // go between two pumps.
       final drawn = await pumpUntil(
         tester,
-        () => find.descendant(of: _avatarCircle, matching: find.byType(Image)).evaluate().isNotEmpty,
+        () => find.descendant(of: _avatarBlock, matching: find.byType(Image)).evaluate().isNotEmpty,
         timeout: const Duration(seconds: 120),
       );
       expect(drawn, isTrue, reason: 'the circle still draws initials after the upload: the committed photo did not reach it');
@@ -99,7 +100,7 @@ void main() {
       final photo = await pumpUntil(
         tester,
         () => find.byKey(ProfileKeys.avatarButton).evaluate().isNotEmpty &&
-            find.descendant(of: _avatarCircle, matching: find.byType(Image)).evaluate().isNotEmpty,
+            find.descendant(of: _avatarBlock, matching: find.byType(Image)).evaluate().isNotEmpty,
         timeout: const Duration(seconds: 30),
       );
       expect(photo, isTrue, reason: 'the photo did not come back from the server after a reload');
