@@ -7,6 +7,7 @@ import '../../features/club/data/club_api.dart';
 import '../../features/club/domain/entities/club_summary.dart';
 import '../di/injection_container.dart';
 import '../keys.dart';
+import '../media/club_logo_controller.dart';
 import '../l10n/l10n_extension.dart';
 import '../network/api_manager.dart';
 import '../storage/secure_storage_helper.dart';
@@ -75,7 +76,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return Scaffold(
       body: Column(
         children: [
-          ClubHeader(club: _club),
+          AnimatedBuilder(
+            animation: clubLogoController,
+            builder: (_, _) => ClubHeader(club: _club, logoUrlOverride: clubLogoController.logoUrl),
+          ),
           Expanded(child: shell),
         ],
       ),

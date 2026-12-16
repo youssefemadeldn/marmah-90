@@ -128,6 +128,12 @@ class AppStrings {
   String get limitActiveHolds => 'limitActiveHolds'.tr();
   String get limitUpcoming => 'limitUpcoming'.tr();
   String get settingsSaved => 'settingsSaved'.tr();
+  String get clubLogoTitle => 'clubLogoTitle'.tr();
+  String get clubLogoUpload => 'clubLogoUpload'.tr();
+  String get clubLogoCamera => 'clubLogoCamera'.tr();
+  String get clubLogoLibrary => 'clubLogoLibrary'.tr();
+  String get clubLogoRetry => 'clubLogoRetry'.tr();
+  String get clubLogoFailed => 'clubLogoFailed'.tr();
   String get searchUsers => 'searchUsers'.tr();
   String get noUsers => 'noUsers'.tr();
   String get blocked => 'blocked'.tr();

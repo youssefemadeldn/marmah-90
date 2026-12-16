@@ -12,12 +12,17 @@ import 'brand_logo.dart';
 /// When the club has no logo yet the app's own tile stands in, which is what a new club sees.
 class ClubHeader extends StatelessWidget {
   final ClubSummary? club;
-  const ClubHeader({super.key, this.club});
+
+  /// The logo as the app currently knows it. Set right after an upload so the header shows the new
+  /// picture without waiting for the next server refresh.
+  final String? logoUrlOverride;
+
+  const ClubHeader({super.key, this.club, this.logoUrlOverride});
 
   @override
   Widget build(BuildContext context) {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final logo = absoluteMediaUrl(club?.logoUrl);
+    final logo = absoluteMediaUrl(logoUrlOverride ?? club?.logoUrl);
     final hasLogo = logo != null && logo.trim().isNotEmpty;
     return Container(
       decoration: BoxDecoration(

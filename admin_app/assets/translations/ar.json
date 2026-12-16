@@ -172,5 +172,11 @@
   "registerClubDoneBodyOne": "نرد خلال يوم عمل واحد. نتصل بالرقم الذي أدخلته.",
   "registerClubDoneBodyTwo": "نرد خلال يومَي عمل. نتصل بالرقم الذي أدخلته.",
   "registerClubDoneBodyFew": "نرد خلال {days} أيام عمل. نتصل بالرقم الذي أدخلته.",
-  "registerClubDoneBodyMany": "نرد خلال {days} يومًا. نتصل بالرقم الذي أدخلته."
+  "registerClubDoneBodyMany": "نرد خلال {days} يومًا. نتصل بالرقم الذي أدخلته.",
+  "clubLogoTitle": "شعار النادي",
+  "clubLogoUpload": "رفع شعار",
+  "clubLogoCamera": "التقاط صورة",
+  "clubLogoLibrary": "اختيار من الصور",
+  "clubLogoRetry": "المحاولة مرة أخرى",
+  "clubLogoFailed": "لم يتم رفع الشعار. حاول مرة أخرى."
 }

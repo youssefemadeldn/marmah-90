@@ -474,6 +474,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     _expectAll(AccountKeys.all, 'account');
+    // The club's pictures live on this screen: the upload button, and the two pick sources, which
+    // appear in the sheet it opens. A key declared without its widget fails here.
+    _expectAll(const [ClubMediaKeys.logoUploadButton], 'account');
   });
 
   testWidgets('announcement composer', (tester) async {

@@ -259,6 +259,23 @@ class SettingsKeys {
   ];
 }
 
+/// The club's own pictures, on the account tab.
+class ClubMediaKeys {
+  static const Key logoUploadButton = Key('clubMedia.logoUploadButton');
+  static const Key logoPickCamera = Key('clubMedia.logoPickCamera');
+  static const Key logoPickLibrary = Key('clubMedia.logoPickLibrary');
+  static const Key logoProgress = Key('clubMedia.logoProgress');
+  static const Key logoRetry = Key('clubMedia.logoRetry');
+
+  static const List<Key> all = [
+    logoUploadButton,
+    logoPickCamera,
+    logoPickLibrary,
+    logoProgress,
+    logoRetry,
+  ];
+}
+
 class AccountKeys {
   static const Key announcementsTile = Key('account.announcementsTile');
   static const Key languageSelector = Key('account.languageSelector');
