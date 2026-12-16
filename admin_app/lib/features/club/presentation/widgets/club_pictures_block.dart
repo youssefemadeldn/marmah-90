@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:dartz/dartz.dart';
+import 'package:dartz/dartz.dart' show Either;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -88,8 +88,8 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
     }
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: target.maxWidth.toInt(),
-      maxHeight: target.maxHeight.toInt(),
+      maxWidth: target.maxWidth.toDouble(),
+      maxHeight: target.maxHeight.toDouble(),
       imageQuality: 92,
     );
     if (picked == null) return null;
