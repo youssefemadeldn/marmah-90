@@ -84,8 +84,32 @@ library, so the screen layer is real again and the stub is the picker alone. The
 that failed in that run are not media: G-ADMIN-01 never returned from its driver inside 240 s, G-ADMIN-07
 failed at its own step 2, and G-ADMIN-10 found no slot offering "book" on the board it was given.
 
-**Run 49817364647, player app.** The player walk ran in the same run; its result is recorded below once the
-job reports.
+**Run 49824092549, admin app: G-MEDIA-01 walked green.** All five steps, `flutter drive` exit 0, and all
+eleven admin walks green in the same job (`Emulator: harness smoke test=success`). Screenshots, from
+`emulator-admin-49824092549-1`:
+
+- `G-MEDIA-01-01-sign-in.png`, `G-MEDIA-01-02-account-tab.png`, `G-MEDIA-01-03-logo-block-still.png`
+- `G-MEDIA-01-04-pick-sheet.png`: the sheet on screen, "التقاط صورة" and "اختيار من الصور", over the club
+  logo block and the account header.
+- `G-MEDIA-01-05-stub-upload.png`: the header and the block both draw the bundled walk picture, which is
+  the upload committed and the header updated without a reload.
+
+That run also settled the three admin walks that had failed in 49817364647: G-ADMIN-01, G-ADMIN-07 and
+G-ADMIN-10 all passed here with the same code, so their failures were the state the earlier cancelled runs
+left on the staging board and one driver timeout, not the media work.
+
+**Run 49824092549, player app: G-MEDIA-03 failed at its upload step, and the walk was wrong this time.**
+Steps 1 to 3 passed (`G-MEDIA-03-01-signed-in.png`, `-02-profile.png`, `-03-photo-control-still.png`), then
+step 4 threw a finder assertion: `'_found != null': No results have been found yet`. The walk built its
+"circle" finder as `find.ancestor(...).first` and then used it inside `find.descendant`, and a `.first`
+finder has no results until it is evaluated, so the descendant lookup asserted instead of searching.
+
+Two fixes in the same commit: the `.first` is gone, and the walk now registers its own account instead of
+signing in as the shared staging player. The goal starts with no photo and initials on screen, and the
+shared account keeps whatever photo the previous run gave it, so on the second run "initials replaced by
+the photo" would have said nothing. It now asserts the circle draws no picture first, then waits for the
+picture, which can only come from the URL the commit returned.
+
 
 ## One finding worth carrying to the domain decision
 

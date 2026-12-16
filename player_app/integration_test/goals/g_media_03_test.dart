@@ -29,20 +29,16 @@ const bool _seamBuilt = bool.hasEnvironment('WALK_PICKER_ASSET');
 
 /// The circle the photo is drawn in: the avatar button only exists inside it, so its ClipOval
 /// ancestor is the one place a photo can be.
-Finder get _avatarCircle => find
-    .ancestor(
+Finder get _avatarCircle => find.ancestor(
       of: find.byKey(ProfileKeys.avatarButton),
       matching: find.byType(ClipOval),
-    )
-    .first;
+    );
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('G-MEDIA-03 sets the player photo from the profile', (tester) async {
     assertStagingBuild();
-    final email = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
-    final password = requireAccount('PLAYER_PASSWORD', TestAccounts.playerPassword);
     await prepareScreenshots(binding);
 
     final walk = Walk(binding, 'G-MEDIA-03');
@@ -50,7 +46,9 @@ void main() {
     await walk.step(tester, 'signed-in', 'The player is signed in and the shell is up', () async {
       await launchApp();
       await enterFirstClub(tester);
-      await signInPlayer(tester, email: email, password: password);
+      // A fresh account, because the goal starts with no photo and initials on screen, and the shared
+      // staging player keeps whatever photo the last run gave it.
+      await registerWalkAccount(tester, 'G-MEDIA-03');
     });
 
     await walk.step(tester, 'profile', 'The player opens Profile', () async {
@@ -73,24 +71,23 @@ void main() {
     }
 
     await walk.step(tester, 'upload', 'The bundled picture goes up and the circle draws it', () async {
-      await tester.tap(find.byKey(ProfileKeys.avatarButton));
-      final started = await pumpUntil(
-        tester,
-        () => find.byKey(ProfileKeys.avatarProgress).evaluate().isNotEmpty,
-        timeout: const Duration(seconds: 20),
-      );
-      expect(started, isTrue, reason: 'the upload never started (no progress ring appeared)');
-      final finished = await pumpUntil(
-        tester,
-        () => find.byKey(ProfileKeys.avatarProgress).evaluate().isEmpty,
-        timeout: const Duration(seconds: 90),
-      );
-      expect(finished, isTrue, reason: 'the upload never finished (the progress ring stayed)');
+      // The circle draws initials first. That is the state the goal starts in, and it is asserted rather
+      // than assumed, because a photo that was already there would make the next check say nothing.
       expect(
         find.descendant(of: _avatarCircle, matching: find.byType(Image)),
-        findsWidgets,
-        reason: 'the circle still draws initials: the committed photo did not reach it',
+        findsNothing,
+        reason: 'the circle already draws a picture, so this account did not start with no photo',
       );
+      await tester.tap(find.byKey(ProfileKeys.avatarButton));
+      // The picture is the proof: it can only be drawn from a URL the commit returned, so waiting for it
+      // waits for the whole chain. The progress ring is not asserted because a 18 KB upload can come and
+      // go between two pumps.
+      final drawn = await pumpUntil(
+        tester,
+        () => find.descendant(of: _avatarCircle, matching: find.byType(Image)).evaluate().isNotEmpty,
+        timeout: const Duration(seconds: 120),
+      );
+      expect(drawn, isTrue, reason: 'the circle still draws initials after the upload: the committed photo did not reach it');
     });
 
     await walk.step(tester, 'reload', 'The photo survives leaving Profile and coming back', () async {
