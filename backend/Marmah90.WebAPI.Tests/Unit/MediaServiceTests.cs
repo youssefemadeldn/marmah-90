@@ -212,6 +212,27 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task A_picture_that_was_removed_can_be_uploaded_again_and_its_row_comes_back()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-cover-{Harness.Hash(Png)[..16]}.png", Png);
+        (await h.Service.CommitClubCoverAsync(key, actor)).Success.Should().BeTrue();
+        (await h.Service.RemoveClubCoverAsync(actor)).Success.Should().BeTrue();
+
+        var again = await h.Service.CommitClubCoverAsync(key, actor);
+
+        // The key is the hash of the bytes and it is unique across every row, removed ones included, so the
+        // second upload has to bring the same row back rather than insert a second one.
+        again.Success.Should().BeTrue();
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Key == key))).Should().Be(1);
+        var row = await h.Db(db => db.MediaAssets.SingleAsync(a => a.Key == key));
+        row.Status.Should().Be(MediaStatus.Active);
+        row.RemovedAt.Should().BeNull();
+        (await h.Db(db => db.Clubs.SingleAsync(c => c.Id == LaunchTenant.ClubId))).CoverUrl.Should().Be(again.Data!.Url);
+    }
+
+    [Fact]
     public async Task Gallery_images_take_the_next_order_and_the_thirteenth_is_refused()
     {
         await using var h = new Harness();

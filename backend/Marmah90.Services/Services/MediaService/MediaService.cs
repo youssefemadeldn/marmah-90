@@ -286,6 +286,30 @@ public class MediaService(
                 existing.Id, mediaStore.PublicUrl(key), surface.ToString(), existing.ContentType, existing.Bytes, existing.SortOrder),
                 "Picture already saved");
 
+        // A picture that was removed and then uploaded again lands on the same key, because the key is the
+        // hash of the bytes, and the key is unique across every row, removed ones included. Inserting a second
+        // row broke that index and the club admin got a server error for re-uploading a picture they had
+        // removed themselves. The removed row is put back instead: the object never left the bucket during the
+        // grace period, and putting it back is what the grace period is for.
+        var removed = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .FirstOrDefault(a => a.Key == key && a.Status == MediaStatus.Removed
+                                 && a.Surface == surface && a.OwnerId == ownerId);
+        if (removed is not null)
+        {
+            var back = await unitOfWork.Repository<MediaAsset, Guid>().GetByIdAsync(removed.Id);
+            if (back is not null)
+            {
+                back.Status = MediaStatus.Active;
+                back.RemovedAt = null;
+                back.RemovedByUserId = null;
+                await unitOfWork.SaveChangesAsync();
+                logger.LogInformation("Media {Surface} restored for {OwnerId} at {Key}", surface, ownerId, key);
+                return ServiceResult<MediaAssetDto>.Ok(new MediaAssetDto(
+                    back.Id, mediaStore.PublicUrl(key), surface.ToString(), back.ContentType, back.Bytes, back.SortOrder),
+                    "Picture saved");
+            }
+        }
+
         var asset = new MediaAsset
         {
             Id = Guid.NewGuid(),
