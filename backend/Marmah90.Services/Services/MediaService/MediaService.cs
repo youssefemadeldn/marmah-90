@@ -1,0 +1,301 @@
+using System.Security.Cryptography;
+using Marmah90.Data.Entities;
+using Marmah90.Data.Tenancy;
+using Marmah90.Repository.Interfaces;
+using Marmah90.Services.Abstractions;
+using Marmah90.Services.Helper;
+using Microsoft.Extensions.Logging;
+
+namespace Marmah90.Services.Services.MediaService;
+
+/// <summary>
+/// The media rules in one place: who may upload what, how big, how often, and what has to be true of
+/// the bytes before a row is written. Uploads go straight from the client to the bucket; the commit
+/// call is what turns an object into a published picture.
+/// </summary>
+public class MediaService(
+    IUnitOfWork unitOfWork,
+    IClubContext clubContext,
+    IMediaStore mediaStore,
+    IClock clock,
+    ILogger<MediaService> logger) : IMediaService
+{
+    /// <summary>The extensions a picture may have, decided by the bytes and never by the file name.</summary>
+    private static readonly (string Extension, string ContentType, byte[] Magic)[] Signatures =
+    [
+        (".png", "image/png", [0x89, 0x50, 0x4E, 0x47]),
+        (".jpg", "image/jpeg", [0xFF, 0xD8, 0xFF]),
+        (".webp", "image/webp", "RIFF"u8.ToArray()),
+    ];
+
+    private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(10);
+
+    // The caps he set, doubled from the first proposal: a logo, a cover or gallery image, a photo.
+    public const long MaxLogoBytes = 4L * 1024 * 1024;
+    public const long MaxCoverBytes = 16L * 1024 * 1024;
+    public const long MaxAvatarBytes = 8L * 1024 * 1024;
+    public const long MaxClubTotalBytes = 80L * 1024 * 1024;
+    public const int MaxGalleryImages = 12;
+    public const int MaxUploadsPerHour = 20;
+
+    public Task<ServiceResult<MediaUploadTicketDto>> PresignClubLogoAsync(
+        string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
+        => PresignAsync(MediaSurface.ClubLogo, contentType, bytes, sha256, actorId, ct);
+
+    public Task<ServiceResult<MediaUploadTicketDto>> PresignAvatarAsync(
+        string? contentType, long bytes, string? sha256, Guid userId, CancellationToken ct = default)
+        => PresignAsync(MediaSurface.UserAvatar, contentType, bytes, sha256, userId, ct);
+
+    private async Task<ServiceResult<MediaUploadTicketDto>> PresignAsync(
+        MediaSurface surface, string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct)
+    {
+        if (!mediaStore.SupportsDirectUpload)
+            return ServiceResult<MediaUploadTicketDto>.Fail(
+                "Direct upload is not available on this deployment.", ErrorCodes.MediaDirectUploadUnavailable, 503);
+
+        var normalised = Normalise(contentType);
+        if (normalised is null)
+            return ServiceResult<MediaUploadTicketDto>.Fail(
+                "Only PNG, JPEG and WebP pictures are accepted.", ErrorCodes.MediaUnsupportedType, 422);
+
+        var cap = CapFor(surface);
+        if (bytes <= 0 || bytes > cap)
+            return ServiceResult<MediaUploadTicketDto>.Fail(
+                $"A picture of this kind must be between 1 byte and {cap / (1024 * 1024)} MB.",
+                ErrorCodes.MediaTooLarge, 422);
+
+        // The key carries the hash of the bytes so the same picture is one object and a replaced one
+        // gets a new name. The client already computed it to compress the file, so it sends it.
+        if (sha256 is null || sha256.Length != 64 || !sha256.All(Uri.IsHexDigit))
+            return ServiceResult<MediaUploadTicketDto>.Fail(
+                "The upload needs the SHA-256 of the file, as 64 hex characters.", ErrorCodes.ValidationFailed, 422);
+
+        var owner = await ResolveOwnerAsync(surface, actorId, ct);
+        if (owner.Error is not null) return ServiceResult<MediaUploadTicketDto>.Fail(owner.Error, ErrorCodes.ValidationFailed, owner.Status);
+
+        var rate = await RateLimitAsync(actorId, ct);
+        if (rate is not null) return ServiceResult<MediaUploadTicketDto>.Fail(rate, ErrorCodes.MediaRateLimited, 429);
+
+        if (owner.ClubId is { } clubId)
+        {
+            var quota = await ClubQuotaAsync(clubId, surface, bytes, ct);
+            if (quota is not null) return ServiceResult<MediaUploadTicketDto>.Fail(quota, ErrorCodes.MediaQuotaExceeded, 422);
+        }
+
+        var key = KeyFor(surface, owner.OwnerId, sha256[..16].ToLowerInvariant(), normalised.Value.Extension);
+        var ticket = mediaStore.CreateUpload(key, normalised.Value.ContentType, UploadLifetime);
+        return ServiceResult<MediaUploadTicketDto>.Ok(
+            new MediaUploadTicketDto(ticket.Url, ticket.Key, ticket.ExpiresAt, (int)cap), "Upload ticket created");
+    }
+
+    public async Task<ServiceResult<MediaAssetDto>> CommitClubLogoAsync(string key, Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult<MediaAssetDto>.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+        var committed = await CommitAsync(MediaSurface.ClubLogo, key, clubId, clubId, actorId, ct);
+        if (!committed.Success) return committed;
+
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult<MediaAssetDto>.NotFound("Club not found.", ErrorCodes.NotFound);
+        club.LogoUrl = committed.Data!.Url;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.logo.changed", new { Url = club.LogoUrl });
+        await unitOfWork.SaveChangesAsync();
+        return committed;
+    }
+
+    public async Task<ServiceResult> RemoveClubLogoAsync(Guid actorId, CancellationToken ct = default)
+    {
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return ServiceResult.Forbidden("No club on this request.", ErrorCodes.ValidationFailed);
+        var club = await unitOfWork.Repository<Club, Guid>().GetByIdAsync(clubId);
+        if (club is null) return ServiceResult.NotFound("Club not found.", ErrorCodes.NotFound);
+
+        await RemoveAsync(MediaSurface.ClubLogo, clubId, clubId, actorId, ct);
+        club.LogoUrl = null;
+        club.UpdatedAt = clock.UtcNow;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(actorId, clubId, "club.logo.removed", new { });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Logo removed");
+    }
+
+    public async Task<ServiceResult<MediaAssetDto>> CommitAvatarAsync(string key, Guid userId, CancellationToken ct = default)
+    {
+        var committed = await CommitAsync(MediaSurface.UserAvatar, key, userId, null, userId, ct);
+        if (!committed.Success) return committed;
+
+        var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdAsync(userId);
+        if (user is null) return ServiceResult<MediaAssetDto>.NotFound("Account not found.", ErrorCodes.NotFound);
+        user.AvatarUrl = committed.Data!.Url;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(userId, null, "user.avatar.changed", new { Url = user.AvatarUrl });
+        await unitOfWork.SaveChangesAsync();
+        return committed;
+    }
+
+    public async Task<ServiceResult> RemoveAvatarAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdAsync(userId);
+        if (user is null) return ServiceResult.NotFound("Account not found.", ErrorCodes.NotFound);
+
+        await RemoveAsync(MediaSurface.UserAvatar, userId, null, userId, ct);
+        user.AvatarUrl = null;
+        await unitOfWork.SaveChangesAsync();
+        await AuditAsync(userId, null, "user.avatar.removed", new { });
+        await unitOfWork.SaveChangesAsync();
+        return ServiceResult.Ok("Photo removed");
+    }
+
+    /// <summary>
+    /// The call that keeps the check honest. The key has to be one this owner could have been given,
+    /// the object has to exist, and the bytes have to be a picture. Only then is a row written.
+    /// </summary>
+    private async Task<ServiceResult<MediaAssetDto>> CommitAsync(
+        MediaSurface surface, string key, Guid ownerId, Guid? clubId, Guid actorId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(key) || !key.StartsWith(PrefixFor(surface, ownerId), StringComparison.Ordinal))
+            return ServiceResult<MediaAssetDto>.Fail(
+                "That upload does not belong to this account.", ErrorCodes.MediaKeyNotOwned, 403);
+
+        var stored = await mediaStore.StatAsync(key, ct);
+        if (stored is null)
+            return ServiceResult<MediaAssetDto>.Fail("Nothing was uploaded to that key.", ErrorCodes.NotFound, 404);
+
+        if (stored.Bytes <= 0 || stored.Bytes > CapFor(surface))
+            return ServiceResult<MediaAssetDto>.Fail(
+                "The uploaded picture is not the size it claimed to be.", ErrorCodes.MediaTooLarge, 422);
+
+        // The type is what the bytes say, never what the client or the bucket says.
+        var signature = Signatures.FirstOrDefault(s => stored.Head.Length >= s.Magic.Length && stored.Head.AsSpan(0, s.Magic.Length).SequenceEqual(s.Magic));
+        if (signature.ContentType is null)
+        {
+            await mediaStore.DeleteAsync(key, ct);
+            return ServiceResult<MediaAssetDto>.Fail(
+                "The uploaded file is not a PNG, JPEG or WebP picture.", ErrorCodes.MediaUnsupportedType, 422);
+        }
+
+        var asset = new MediaAsset
+        {
+            Id = Guid.NewGuid(),
+            OwnerType = surface == MediaSurface.UserAvatar ? MediaOwnerType.User : MediaOwnerType.Club,
+            OwnerId = ownerId,
+            ClubId = clubId,
+            Surface = surface,
+            Key = key,
+            ContentType = signature.ContentType,
+            Bytes = (int)stored.Bytes,
+            CreatedByUserId = actorId,
+            CreatedAt = clock.UtcNow,
+        };
+        await unitOfWork.Repository<MediaAsset, Guid>().AddAsync(asset);
+        await unitOfWork.SaveChangesAsync();
+
+        logger.LogInformation("Media {Surface} committed for {OwnerId} at {Key} ({Bytes} bytes)",
+            surface, ownerId, key, stored.Bytes);
+
+        return ServiceResult<MediaAssetDto>.Ok(new MediaAssetDto(
+            asset.Id, mediaStore.PublicUrl(key), surface.ToString(), asset.ContentType, asset.Bytes, asset.SortOrder),
+            "Picture saved");
+    }
+
+    private async Task RemoveAsync(MediaSurface surface, Guid ownerId, Guid? clubId, Guid actorId, CancellationToken ct)
+    {
+        var repo = unitOfWork.Repository<MediaAsset, Guid>();
+        var active = (await repo.ListAllAsync())
+            .Where(a => a.OwnerType == (surface == MediaSurface.UserAvatar ? MediaOwnerType.User : MediaOwnerType.Club))
+            .Where(a => a.OwnerId == ownerId && a.Surface == surface && a.Status == MediaStatus.Active)
+            .ToList();
+
+        foreach (var asset in active)
+        {
+            asset.Status = MediaStatus.Removed;
+            asset.RemovedAt = clock.UtcNow;
+            asset.RemovedByUserId = actorId;
+            // The object stays for the grace period; a job deletes it after 30 days. Deleting here
+            // would make "put it back" impossible.
+            repo.Update(asset);
+        }
+        await unitOfWork.SaveChangesAsync();
+    }
+
+    private async Task<(Guid OwnerId, Guid? ClubId, string? Error, int Status)> ResolveOwnerAsync(
+        MediaSurface surface, Guid actorId, CancellationToken ct)
+    {
+        if (surface == MediaSurface.UserAvatar)
+            return (actorId, null, null, 200);
+
+        var clubId = clubContext.ClubId;
+        if (clubId == Guid.Empty) return (Guid.Empty, null, "No club on this request.", 403);
+        return (clubId, clubId, null, 200);
+    }
+
+    private async Task<string?> RateLimitAsync(Guid actorId, CancellationToken ct)
+    {
+        var since = clock.UtcNow.AddHours(-1);
+        var recent = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Count(a => a.CreatedByUserId == actorId && a.CreatedAt >= since);
+        return recent >= MaxUploadsPerHour
+            ? $"That is {MaxUploadsPerHour} uploads in the last hour. Try again later."
+            : null;
+    }
+
+    private async Task<string?> ClubQuotaAsync(Guid clubId, MediaSurface surface, long incoming, CancellationToken ct)
+    {
+        var rows = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Where(a => a.OwnerType == MediaOwnerType.Club && a.OwnerId == clubId && a.Status == MediaStatus.Active)
+            .ToList();
+
+        var total = rows.Sum(a => (long)a.Bytes);
+        if (total + incoming > MaxClubTotalBytes)
+            return $"This club has reached its {MaxClubTotalBytes / (1024 * 1024)} MB of pictures. Remove one first.";
+
+        if (surface == MediaSurface.ClubGallery && rows.Count(a => a.Surface == MediaSurface.ClubGallery) >= MaxGalleryImages)
+            return $"A club may hold {MaxGalleryImages} gallery pictures.";
+
+        return null;
+    }
+
+    private static (string Extension, string ContentType)? Normalise(string? contentType) => contentType?.Split(';')[0].Trim().ToLowerInvariant() switch
+    {
+        "image/png" => (".png", "image/png"),
+        "image/jpeg" or "image/jpg" => (".jpg", "image/jpeg"),
+        "image/webp" => (".webp", "image/webp"),
+        _ => null,
+    };
+
+    private static long CapFor(MediaSurface surface) => surface switch
+    {
+        MediaSurface.ClubLogo => MaxLogoBytes,
+        MediaSurface.UserAvatar => MaxAvatarBytes,
+        _ => MaxCoverBytes,
+    };
+
+    private static string PrefixFor(MediaSurface surface, Guid ownerId) => surface switch
+    {
+        MediaSurface.ClubLogo => $"clubs/{ownerId:N}-",
+        MediaSurface.ClubCover => $"clubs/{ownerId:N}-cover-",
+        MediaSurface.ClubGallery => $"clubs/{ownerId:N}-gallery-",
+        _ => $"users/{ownerId:N}-avatar-",
+    };
+
+    private static string KeyFor(MediaSurface surface, Guid ownerId, string hash16, string extension) => surface switch
+    {
+        MediaSurface.ClubLogo => $"clubs/{ownerId:N}-{hash16}{extension}",
+        MediaSurface.ClubCover => $"clubs/{ownerId:N}-cover-{hash16}{extension}",
+        MediaSurface.ClubGallery => $"clubs/{ownerId:N}-gallery-{hash16}{extension}",
+        _ => $"users/{ownerId:N}-avatar-{hash16}{extension}",
+    };
+
+    private async Task AuditAsync(Guid actorId, Guid? clubId, string action, object payload)
+        => await unitOfWork.Repository<AuditLog, Guid>().AddAsync(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actorId,
+            ClubId = clubId,
+            Action = action,
+            Payload = System.Text.Json.JsonSerializer.Serialize(payload),
+            CreatedAt = clock.UtcNow,
+        });
+}

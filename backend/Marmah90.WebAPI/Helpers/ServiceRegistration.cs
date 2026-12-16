@@ -15,6 +15,7 @@ using Marmah90.Services.Services.SuperAdminService;
 using Marmah90.Services.Services.SlotService;
 using Marmah90.Services.Services.UserService;
 using Marmah90.Services.Services.VenueHistoryService;
+using Marmah90.Services.Services.MediaService;
 using Marmah90.Services.Validators;
 
 namespace Marmah90.WebAPI.Helpers;
@@ -48,6 +49,7 @@ public static class ServiceRegistration
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IVenueHistoryService, VenueHistoryService>();
+        services.AddScoped<IMediaService, MediaService>();
 
         // Infrastructure
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
@@ -64,6 +66,7 @@ public static class ServiceRegistration
         // The configuration goes into the container too, because the store reads its settings from it
         // and a host that builds its own container (the test host) has no ambient one.
         services.AddSingleton(configuration);
+        // Media: the same provider switch decides both the logo store and the direct-upload store.
         var logoProvider = configuration["Storage:Provider"];
         if (string.IsNullOrWhiteSpace(logoProvider)
             || string.Equals(logoProvider, "disk", StringComparison.OrdinalIgnoreCase))
@@ -73,6 +76,11 @@ public static class ServiceRegistration
         else
             throw new InvalidOperationException(
                 $"Storage:Provider '{logoProvider}' is not a store this build knows. Use 'disk' or 'r2'.");
+
+        if (string.Equals(logoProvider, "r2", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IMediaStore, R2MediaStore>();
+        else
+            services.AddSingleton<IMediaStore, NoDirectUploadMediaStore>();
 
         var firebasePath = configuration[$"{FirebaseOptions.Section}:CredentialsPath"];
         var firebaseJson = configuration[$"{FirebaseOptions.Section}:CredentialsJson"];

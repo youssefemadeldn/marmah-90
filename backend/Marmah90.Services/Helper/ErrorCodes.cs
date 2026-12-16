@@ -18,6 +18,12 @@ public static class ErrorCodes
     public const string AnnouncementCooldown = "ANNOUNCEMENT_COOLDOWN";
     public const string AnnouncementNotCancellable = "ANNOUNCEMENT_NOT_CANCELLABLE";
     public const string NotFound = "NOT_FOUND";
+    public const string MediaUnsupportedType = "MEDIA_UNSUPPORTED_TYPE";
+    public const string MediaTooLarge = "MEDIA_TOO_LARGE";
+    public const string MediaKeyNotOwned = "MEDIA_KEY_NOT_OWNED";
+    public const string MediaQuotaExceeded = "MEDIA_QUOTA_EXCEEDED";
+    public const string MediaRateLimited = "MEDIA_RATE_LIMITED";
+    public const string MediaDirectUploadUnavailable = "MEDIA_DIRECT_UPLOAD_UNAVAILABLE";
     public const string ValidationFailed = "VALIDATION_FAILED";
     public const string InvalidCredentials = "AUTH_INVALID_CREDENTIALS";
     public const string AccountLocked = "AUTH_ACCOUNT_LOCKED";
