@@ -107,6 +107,8 @@ E2 landed the same day: one `MediaAssets` table that records which club or accou
 
 What is not built: the screens in both apps (club logo, cover and gallery, player and staff photos), the takedown and report surfaces, image resizing, and the approval step for club images. The proposal covering all of that, with costs and the decisions only he can make, is with him. Production has no bucket settings.
 
+The development workflow in the agents-workspace repo now applies to every phase, completely, on his ruling of 16 December. E1 was built before it was read, so it was retro-fitted afterwards: `PHASE-E1-IMPLEMENTATION-PLAN.md` is the plan as it was delivered, `PHASE-E1-RETROFIT.md` says what E1 had and what it did not, and `docs/user-goal-tests/001-2026-12-16-phase-e1-logo/` is the walk, with the two layers that were never captured reported as not checked rather than passed. The goals file he accepted on 16 December is the standard from E3 onward. His instruction also replaces the workflow's production pull request step: there is no production PR, work merges to staging and production waits for his word.
+
 One deliberate stopgap: the public route for images is the bucket's own Cloudflare URL, which is rate limited and not meant for real traffic, because he decided against buying a domain for now. Moving to a custom domain later is one setting.
 
 ---
