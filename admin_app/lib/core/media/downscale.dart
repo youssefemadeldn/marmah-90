@@ -38,3 +38,17 @@ Future<Uint8List> downscaleToWebp({required String path, required DownscaleTarge
   if (bytes == null) throw StateError('The picture could not be read.');
   return bytes;
 }
+
+/// The same contract for bytes already in memory. The walk seam uses it: an integration test cannot
+/// drive the system photo picker, so the picture comes from a bundled asset instead of a file.
+Future<Uint8List> downscaleBytesToWebp({required Uint8List bytes, required DownscaleTarget target}) async {
+  final out = await FlutterImageCompress.compressWithList(
+    bytes,
+    minWidth: target.maxWidth,
+    minHeight: target.maxHeight,
+    quality: target.quality,
+    format: CompressFormat.webp,
+    keepExif: false,
+  );
+  return out;
+}

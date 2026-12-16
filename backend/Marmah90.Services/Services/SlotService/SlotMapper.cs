@@ -41,6 +41,7 @@ public static class SlotMapper
             Status = StatusOf(slot, nowUtc),
             BookedByName = active is null ? null
                 : active.User?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
+            BookedByAvatarUrl = active?.User?.AvatarUrl,
         };
     }
 

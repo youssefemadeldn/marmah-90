@@ -253,3 +253,26 @@ public class MediaRecommitTests
         public Task DeleteAsync(string key, CancellationToken ct = default) { Bytes.Remove(key); return Task.CompletedTask; }
     }
 }
+
+// The photo reaches the payload the screens read, and initials stay the fallback when there is none.
+public class AvatarPayloadTests
+{
+    [Fact]
+    public void The_profile_payload_carries_the_photo_and_nulls_when_there_is_none()
+    {
+        var user = new Marmah90.Data.Entities.AppUser
+        {
+            Id = Guid.NewGuid(),
+            FullName = "Nour Test",
+            Email = "nour@example.test",
+            UserName = "nour@example.test",
+            PhoneNumber = "01000000000",
+        };
+
+        Marmah90.Services.Services.UserService.UserMapper.ToProfile(user).AvatarUrl.Should().BeNull();
+
+        user.AvatarUrl = "https://pub-test.r2.dev/users/x-avatar-abc.webp";
+        Marmah90.Services.Services.UserService.UserMapper.ToProfile(user).AvatarUrl
+            .Should().Be("https://pub-test.r2.dev/users/x-avatar-abc.webp");
+    }
+}

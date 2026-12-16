@@ -9,6 +9,7 @@ public class UserDetailsDto
     public required string Email { get; init; }
     public required string Role { get; init; }
     public required string PreferredLanguage { get; init; }
+    public string? AvatarUrl { get; init; }
 }
 
 public class UserProfileDto
@@ -20,6 +21,7 @@ public class UserProfileDto
     public required string Email { get; init; }
     public required bool IsBlocked { get; init; }
     public int BookingsCount { get; init; }
+    public string? AvatarUrl { get; init; }
 }
 
 public class UpdateProfileDto

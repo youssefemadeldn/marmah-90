@@ -44,6 +44,8 @@ class AppStrings {
   String get statusInProgress => 'statusInProgress'.tr();
   String get statusClosedForBooking => 'statusClosedForBooking'.tr();
   String get nickname => 'nickname'.tr();
+  String get profilePhotoTitle => 'profilePhotoTitle'.tr();
+  String get profilePhotoFailed => 'profilePhotoFailed'.tr();
   String get nicknameHint => 'nicknameHint'.tr();
   String get errorNickname => 'errorNickname'.tr();
   String get playerFallback => 'playerFallback'.tr();

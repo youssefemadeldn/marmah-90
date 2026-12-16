@@ -59,6 +59,10 @@ dependencies:
   firebase_analytics: ^13.1.0
   firebase_crashlytics: ^6.1.0
   signalr_netcore: ^1.4.4
+  # Media: pick, crop, downscale on the device, then upload straight to the bucket.
+  image_picker: ^1.2.0
+  flutter_image_compress: ^2.4.0
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
@@ -87,6 +91,9 @@ flutter:
   assets:
     - assets/translations/
     - assets/brand/
+    # Walk builds only: the picture the test seam uploads when the system picker
+    # cannot be driven by an integration test.
+    - assets/walk/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

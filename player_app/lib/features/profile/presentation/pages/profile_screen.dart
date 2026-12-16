@@ -18,6 +18,7 @@ import '../../../../core/widgets/app_loading_indicator.dart';
 import '../../../../core/widgets/error_state_widget.dart';
 import '../../../notifications/data/notifications_repository.dart';
 import '../cubit/profile_cubit/profile_cubit.dart';
+import '../widgets/avatar_block.dart';
 import '../../../../core/widgets/loading_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -109,7 +110,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: ListView(
                           padding: EdgeInsetsDirectional.all(AppSpacing.s16),
                           children: [
-                            Text(p.email, style: AppTextStyles.bodyMedium),
+                            Center(
+                              child: PlayerAvatarBlock(
+                                initials: _initials(p.fullName, p.email),
+                                initialAvatarUrl: p.avatarUrl,
+                              ),
+                            ),
+                            SizedBox(height: AppSpacing.v12),
+                            Text(p.email, style: AppTextStyles.bodyMedium, textAlign: TextAlign.center),
                             SizedBox(height: AppSpacing.v16),
                             TextFormField(
                               key: ProfileKeys.fullNameField,
@@ -245,4 +253,12 @@ class _UnreadBadge extends StatelessWidget {
           );
         },
       );
+}
+
+String _initials(String name, String email) {
+  final src = name.trim().isNotEmpty ? name.trim() : email.trim();
+  if (src.isEmpty) return '?';
+  final parts = src.split(RegExp(r'[\s@.]+')).where((e) => e.isNotEmpty).toList();
+  final first = parts.first.characters.first;
+  return (parts.length > 1 ? first + parts[1].characters.first : first).toUpperCase();
 }

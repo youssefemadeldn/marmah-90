@@ -11,6 +11,11 @@ public class SlotProfileDto
     public required SlotStatus Status { get; init; }
     /// <summary>Nickname of the player who booked, the admin-typed name for walk-ins, or null.</summary>
     public string? BookedByName { get; init; }
+
+    /// <summary>The booking player's photo, when they set one. Public, like the nickname beside it.
+    /// Added on his instruction of 16 December: a player's photo is visible to every user type, and the
+    /// board card is the one place a player sees another player.</summary>
+    public string? BookedByAvatarUrl { get; init; }
 }
 
 public class SlotDayDto

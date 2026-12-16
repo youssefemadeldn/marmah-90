@@ -143,6 +143,8 @@ class ProfileKeys {
   static const Key languageSelector = Key('profile.languageSelector');
   static const Key logoutButton = Key('profile.logoutButton');
   static const Key deleteAccountTile = Key('profile.deleteAccountTile');
+  static const Key avatarButton = Key('profile.avatarButton');
+  static const Key avatarProgress = Key('profile.avatarProgress');
 
   static const List<Key> all = [
     fullNameField,
@@ -155,6 +157,7 @@ class ProfileKeys {
     languageSelector,
     logoutButton,
     deleteAccountTile,
+    avatarButton,
   ];
 }
 
