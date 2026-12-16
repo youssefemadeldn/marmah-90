@@ -73,6 +73,10 @@ public sealed class R2ClubLogoStore : IClubLogoStore, IDisposable
                 Key = key,
                 InputStream = new MemoryStream(bytes),
                 ContentType = ContentTypeFor(extension),
+                // R2 does not implement streaming (aws-chunked) signature v4 payloads and answers
+                // STREAMING-AWS4-HMAC-SHA256-PAYLOAD not implemented. The SDK reaches for it on a
+                // PUT unless told otherwise; an unsigned payload over TLS is what R2 wants.
+                DisablePayloadSigning = true,
                 Headers = { CacheControl = "public, max-age=31536000, immutable" },
             }, ct);
         }
