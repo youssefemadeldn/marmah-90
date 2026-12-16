@@ -20,6 +20,7 @@ class Slot extends Equatable {
   final double price;
   final SlotStatus status;
   final String? bookedByName;
+  final String? bookedByAvatarUrl;
   const Slot({
     required this.id,
     required this.startsAt,
@@ -27,6 +28,7 @@ class Slot extends Equatable {
     required this.price,
     required this.status,
     this.bookedByName,
+    this.bookedByAvatarUrl,
   });
 
   /// Time-derived status between server refreshes: flips to inProgress / closedForBooking / past
@@ -44,5 +46,5 @@ class Slot extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, startsAt, endsAt, price, status, bookedByName];
+  List<Object?> get props => [id, startsAt, endsAt, price, status, bookedByName, bookedByAvatarUrl];
 }

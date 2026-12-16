@@ -47,6 +47,7 @@ while : ; do
   status=0
   flutter build apk --debug --flavor staging --target "$TARGET" \
     --dart-define=ENVIRONMENT=staging \
+    --dart-define=WALK_PICKER_ASSET=assets/walk/walk-photo.png \
     --dart-define=GIT_SHA="${GITHUB_SHA:-local}" \
     --dart-define=PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:-}" \
     --dart-define=PLAYER_PASSWORD="${MARMAH_STAGING_PLAYER_PASSWORD:-}" \

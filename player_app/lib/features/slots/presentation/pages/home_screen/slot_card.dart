@@ -1,7 +1,10 @@
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/constants/spacing_constants.dart';
 import '../../../../../core/helpers/format_helper.dart';
+import '../../../../../core/helpers/media_helper.dart';
+import '../../../../../core/keys.dart';
 import '../../../../../core/l10n/l10n_extension.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../domain/entities/slot.dart';
@@ -40,7 +43,27 @@ class SlotCard extends StatelessWidget {
                   if (slot.displayStatus(DateTime.now()) == SlotStatus.booked ||
                       slot.displayStatus(DateTime.now()) == SlotStatus.inProgress) ...[
                     SizedBox(height: AppSpacing.v4),
-                    Text(slot.bookedByName ?? l10n.playerFallback, style: AppTextStyles.labelSmall),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Who else is playing, the way he decided it: public, and the board card is the
+                        // one place a player sees another player.
+                        if (absoluteMediaUrl(slot.bookedByAvatarUrl) case final photo?) ...[
+                          ClipOval(
+                            child: Image.network(
+                              photo,
+                              key: BoardKeys.playerAvatar,
+                              width: 24.r,
+                              height: 24.r,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ),
+                          SizedBox(width: AppSpacing.s8),
+                        ],
+                        Text(slot.bookedByName ?? l10n.playerFallback, style: AppTextStyles.labelSmall),
+                      ],
+                    ),
                   ],
                 ],
               ),

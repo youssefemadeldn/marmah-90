@@ -95,6 +95,13 @@ class ShellKeys {
 }
 
 /// The slot details sheet that opens from a slot card.
+/// The board card's other-player photo, next to the nickname it already draws.
+class BoardKeys {
+  static const Key playerAvatar = Key('board.playerAvatar');
+
+  static const List<Key> all = [playerAvatar];
+}
+
 class SlotSheetKeys {
   static const Key bookButton = Key('slotSheet.bookButton');
 
