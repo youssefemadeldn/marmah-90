@@ -35,6 +35,10 @@ public static class ServiceRegistration
         // Validation: one assembly scan for every validator
         services.AddValidatorsFromAssemblyContaining<RegisterDtoValidator>();
 
+        // Media URLs: the host a picture draws from is configuration, not something frozen into the row
+        // when it was uploaded. One resolver at the read boundary; see MediaUrlResolver.
+        services.AddSingleton(MediaUrlResolver.FromConfiguration(configuration));
+
         // Feature services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ISlotService, SlotService>();

@@ -6,6 +6,7 @@ using Marmah90.Repository.Specifications.BookingSpecifications;
 using Marmah90.Repository.Specifications.SlotSpecifications;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Resources;
 using Marmah90.Services.Services.SlotService.Dtos;
 using Microsoft.Extensions.Localization;
@@ -19,7 +20,8 @@ public class SlotService(
     IClock clock,
     ISlotEvents slotEvents,
     ILogger<SlotService> logger,
-    IStringLocalizer<SharedResource> localizer) : ISlotService
+    IStringLocalizer<SharedResource> localizer,
+    MediaUrlResolver mediaUrlResolver) : ISlotService
 {
     private const int GenerateMarginDays = 7;
     private const int MaxGenerateRangeDays = 120;
@@ -37,7 +39,7 @@ public class SlotService(
         await EnsureWithinGeneratedWindowAsync(pitch.Id, settings, date, date, now);
 
         var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(date, date, pitch.Id));
-        IReadOnlyList<SlotProfileDto> result = slots.Select(s => SlotMapper.ToProfile(s, now)).ToList();
+        IReadOnlyList<SlotProfileDto> result = slots.Select(s => SlotMapper.ToProfile(s, now, mediaUrlResolver)).ToList();
         return ServiceResult<IReadOnlyList<SlotProfileDto>>.Ok(result);
     }
 

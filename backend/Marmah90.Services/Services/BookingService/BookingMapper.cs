@@ -1,6 +1,7 @@
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Services.BookingService.Dtos;
 
 namespace Marmah90.Services.Services.BookingService;
@@ -31,7 +32,7 @@ public static class BookingMapper
         EndsAt = PitchClock.Utc(b.Slot.EndsAt),
     };
 
-    public static BookingDetailsDto ToDetails(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null) => new()
+    public static BookingDetailsDto ToDetails(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null, MediaUrlResolver? media = null) => new()
     {
         Id = b.Id,
         Slot = SlotOf(b),
@@ -46,10 +47,10 @@ public static class BookingMapper
         CreatedAt = PitchClock.Utc(b.CreatedAt),
         ClubName = club?.Name,
         ClubNameAr = club?.NameAr,
-        ClubLogoUrl = club?.LogoUrl,
+        ClubLogoUrl = media is null ? club?.LogoUrl : media.Resolve(club?.LogoUrl),
     };
 
-    public static BookingProfileDto ToProfile(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null) => new()
+    public static BookingProfileDto ToProfile(Booking b, PitchSettings s, DateTime nowUtc, Club? club = null, MediaUrlResolver? media = null) => new()
     {
         Id = b.Id,
         Slot = SlotOf(b),
@@ -60,7 +61,7 @@ public static class BookingMapper
         CancelledBy = b.CancelledBy?.ToString(),
         ClubName = club?.Name,
         ClubNameAr = club?.NameAr,
-        ClubLogoUrl = club?.LogoUrl,
+        ClubLogoUrl = media is null ? club?.LogoUrl : media.Resolve(club?.LogoUrl),
     };
 
     public static AdminBookingDetailsDto ToAdminDetails(Booking b, DateTime nowUtc) => new()

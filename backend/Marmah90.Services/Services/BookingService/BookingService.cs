@@ -9,6 +9,7 @@ using Marmah90.Repository.Specifications.SlotSpecifications;
 using Marmah90.Repository.Specifications.TokenSpecifications;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Resources;
 using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.SlotService;
@@ -24,7 +25,8 @@ public class BookingService(
     IPushSender pushSender,
     Marmah90.Services.Services.SlotService.ISlotEvents slotEvents,
     ILogger<BookingService> logger,
-    IStringLocalizer<SharedResource> localizer) : IBookingService
+    IStringLocalizer<SharedResource> localizer,
+    MediaUrlResolver mediaUrlResolver) : IBookingService
 {
     // ---------- Player ----------
 
@@ -214,7 +216,7 @@ public class BookingService(
         var page = new PaginatedResultDto<BookingProfileDto>
         {
             Items = items.Select(b => BookingMapper.ToProfile(
-                b, settingsByClub[TenantClub.Of(b)], now, clubsById.GetValueOrDefault(TenantClub.Of(b)))).ToList(),
+                b, settingsByClub[TenantClub.Of(b)], now, clubsById.GetValueOrDefault(TenantClub.Of(b)), mediaUrlResolver)).ToList(),
             Page = paging.PageIndex,
             PageSize = paging.PageSize,
             Total = total,
@@ -404,6 +406,6 @@ public class BookingService(
         var club = booking.ClubId == Guid.Empty
             ? null
             : await unitOfWork.Repository<Club, Guid>().GetByIdAsync(booking.ClubId);
-        return BookingMapper.ToDetails(booking, settings, now, club);
+        return BookingMapper.ToDetails(booking, settings, now, club, mediaUrlResolver);
     }
 }

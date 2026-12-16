@@ -6,6 +6,7 @@ using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Services.SuperAdminService.Dtos;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Localization;
@@ -39,7 +40,8 @@ public class SuperAdminService(
     IClubLogoStore logoStore,
     IClock clock,
     ILogger<SuperAdminService> logger,
-    IStringLocalizer<SuperAdminService> localizer) : ISuperAdminService
+    IStringLocalizer<SuperAdminService> localizer,
+    MediaUrlResolver mediaUrlResolver) : ISuperAdminService
 {
     public async Task<ServiceResult<IReadOnlyList<SuperAdminClubDto>>> ListClubsAsync(string? status, string? city)
     {
@@ -362,12 +364,12 @@ public class SuperAdminService(
         IsBlocked = user.IsBlocked,
     };
 
-    private static SuperAdminClubDto ToDto(Club club) => new()
+    private SuperAdminClubDto ToDto(Club club) => new()
     {
         Id = club.Id,
         Name = club.Name,
         NameAr = club.NameAr,
-        LogoUrl = club.LogoUrl,
+        LogoUrl = mediaUrlResolver.Resolve(club.LogoUrl),
         Description = club.Description,
         AddressLine = club.AddressLine,
         City = club.City,

@@ -23,7 +23,8 @@ public class AuthService(
     IClock clock,
     IOptions<AppLinkOptions> links,
     ILogger<AuthService> logger,
-    IStringLocalizer<SharedResource> localizer) : IAuthService
+    IStringLocalizer<SharedResource> localizer,
+    MediaUrlResolver mediaUrlResolver) : IAuthService
 {
     private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromHours(1);
 
@@ -209,7 +210,7 @@ public class AuthService(
         {
             AccessToken = pair.AccessToken,
             RefreshToken = pair.RefreshToken,
-            User = UserMapper.ToDetails(user),
+            User = UserMapper.ToDetails(user, mediaUrlResolver),
             Club = await ClubOfAsync(user),
         };
     }
@@ -228,7 +229,7 @@ public class AuthService(
                 Id = club.Id,
                 Name = club.Name,
                 NameAr = club.NameAr,
-                LogoUrl = club.LogoUrl,
+                LogoUrl = mediaUrlResolver.Resolve(club.LogoUrl),
                 Status = club.Status.ToString(),
             };
     }

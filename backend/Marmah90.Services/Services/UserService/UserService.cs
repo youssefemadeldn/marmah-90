@@ -9,6 +9,7 @@ using Marmah90.Repository.Specifications.TokenSpecifications;
 using Marmah90.Repository.Specifications.UserSpecifications;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Resources;
 using Marmah90.Services.Services.UserService.Dtos;
 using Microsoft.AspNetCore.Identity;
@@ -23,14 +24,15 @@ public class UserService(
     IClock clock,
     ILogger<UserService> logger,
     IStringLocalizer<SharedResource> localizer,
-    UserManager<AppUser> userManager) : IUserService
+    UserManager<AppUser> userManager,
+    MediaUrlResolver mediaUrlResolver) : IUserService
 {
     public async Task<ServiceResult<UserDetailsDto>> GetMeAsync(Guid userId)
     {
         var user = await unitOfWork.Repository<AppUser, Guid>().GetByIdWithSpecAsync(new UserWithSpecs(userId));
         return user is null
             ? ServiceResult<UserDetailsDto>.NotFound(localizer[ErrorCodes.NotFound], ErrorCodes.NotFound)
-            : ServiceResult<UserDetailsDto>.Ok(UserMapper.ToDetails(user));
+            : ServiceResult<UserDetailsDto>.Ok(UserMapper.ToDetails(user, mediaUrlResolver));
     }
 
     public async Task<ServiceResult<UserDetailsDto>> UpdateMeAsync(Guid userId, UpdateProfileDto dto)
@@ -49,7 +51,7 @@ public class UserService(
         user.PreferredLanguage = Enum.Parse<AppLanguage>(dto.PreferredLanguage, ignoreCase: true);
         await unitOfWork.SaveChangesAsync();
 
-        return ServiceResult<UserDetailsDto>.Ok(UserMapper.ToDetails(user));
+        return ServiceResult<UserDetailsDto>.Ok(UserMapper.ToDetails(user, mediaUrlResolver));
     }
 
     public async Task<ServiceResult<PaginatedResultDto<UserProfileDto>>> ListAsync(
@@ -68,7 +70,7 @@ public class UserService(
 
         return ServiceResult<PaginatedResultDto<UserProfileDto>>.Ok(new PaginatedResultDto<UserProfileDto>
         {
-            Items = items.Select(u => UserMapper.ToProfile(u, counts.GetValueOrDefault(u.Id))).ToList(),
+            Items = items.Select(u => UserMapper.ToProfile(u, counts.GetValueOrDefault(u.Id), mediaUrlResolver)).ToList(),
             Page = paging.PageIndex,
             PageSize = paging.PageSize,
             Total = total,
@@ -96,7 +98,7 @@ public class UserService(
         }
 
         await unitOfWork.SaveChangesAsync();
-        return ServiceResult<UserProfileDto>.Ok(UserMapper.ToProfile(user));
+        return ServiceResult<UserProfileDto>.Ok(UserMapper.ToProfile(user, media: mediaUrlResolver));
     }
 
     /// <summary>

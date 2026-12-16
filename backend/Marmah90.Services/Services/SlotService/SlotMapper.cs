@@ -1,6 +1,7 @@
 using Marmah90.Data.Entities;
 using Marmah90.Data.Enums;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Services.SlotService.Dtos;
 
 namespace Marmah90.Services.Services.SlotService;
@@ -29,7 +30,7 @@ public static class SlotMapper
         };
     }
 
-    public static SlotProfileDto ToProfile(Slot slot, DateTime nowUtc)
+    public static SlotProfileDto ToProfile(Slot slot, DateTime nowUtc, MediaUrlResolver? media = null)
     {
         var active = ActiveBooking(slot, nowUtc);
         return new()
@@ -41,7 +42,7 @@ public static class SlotMapper
             Status = StatusOf(slot, nowUtc),
             BookedByName = active is null ? null
                 : active.User?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
-            BookedByAvatarUrl = active?.User?.AvatarUrl,
+            BookedByAvatarUrl = media is null ? active?.User?.AvatarUrl : media.Resolve(active?.User?.AvatarUrl),
         };
     }
 

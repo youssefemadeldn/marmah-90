@@ -113,3 +113,35 @@ walk APK runs. A build without the define says so in its own step instead of sil
 
 The picker itself is still unproven by any walk: the system picker is outside the Flutter tree. That layer
 is a person picking a real photo on a device, which is how it is recorded.
+
+## The host a picture draws from, and why it left the rows
+
+Decided 16 December, on the instruction that the bucket moves to `marmah-media-staging.vetlinkapp.com` and
+`marmah-media.vetlinkapp.com`: **resolve at read, do not rewrite rows.**
+
+The problem it solves is not the move itself, it is that `Clubs.LogoUrl` and `AppUser.AvatarUrl` store the
+whole public URL, written at commit time. The host was therefore frozen into every row, and every future
+domain change would be a data migration with a window in which some rows point at the old host.
+
+`MediaUrlResolver` (one class, `Storage:R2:PublicBaseUrl` as its only input, registered once) now sits at
+the read boundary and returns the URL a client should draw:
+
+- an object key (`clubs/...`, `users/...`) is composed against the current base;
+- an absolute URL whose path is a media key and whose host is a media host (any `*.r2.dev`, or the host
+  configured right now) is rebuilt on the current base, so a row written on `r2.dev` draws from the new
+  host without the row changing;
+- anything else - a path the disk store serves, a URL typed into the portal, a foreign host - is returned
+  untouched. A value the resolver does not recognise is stale at worst, never broken.
+
+It is applied where a stored URL becomes a response: `BookingMapper` (club logo on a booking),
+`SlotMapper` (`bookedByAvatarUrl` on the board), `UserMapper` (profile and user details), `AuthService`
+(the club summary in the auth payload) and `SuperAdminService` (the portal's club list).
+
+Proven on the real staging rows, with a new host as configuration and the rows left alone: both stored club
+logos and the stored avatar resolve to `https://marmah-media-staging.vetlinkapp.com/...` from the values in
+the database, and five unit tests cover the old host, the new host, a bare key, the pass-through shapes and
+no base configured at all.
+
+What this deliberately does not do: it does not flip `Storage__R2__PublicBaseUrl`. That waits until the
+hostname actually serves an object; both hostnames still answer 403 with Cloudflare error 1014, which means
+the zone and the bucket are in different Cloudflare accounts.
