@@ -92,7 +92,17 @@ void main() {
         reason: 'the shell never came back after confirming the booking, so there was no Profile tab to open',
       );
       await openProfile(tester);
-      await tapVisible(tester, find.byKey(ProfileKeys.logoutButton));
+      // The log out row is the last one on Profile and the list is lazy, so it is not in the tree until
+      // the list has been scrolled to it. Tapping a row the list has not built does nothing, and
+      // ensureVisible on an empty finder throws "Bad state: No element" (run 49888794865).
+      final logout = find.byKey(ProfileKeys.logoutButton);
+      final from = tester.getCenter(find.byKey(ProfileKeys.notificationsTile));
+      for (var attempt = 0; attempt < 8 && logout.evaluate().isEmpty; attempt++) {
+        await tester.dragFrom(from, const Offset(0, -240));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(logout, findsOneWidget, reason: 'Profile shows no log out row after scrolling to it');
+      await tapVisible(tester, logout);
       final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
       expect(asked, isTrue, reason: 'signing out did not ask for confirmation');
       await tester.tap(find.byKey(DialogKeys.confirmButton));
