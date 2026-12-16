@@ -1,0 +1,65 @@
+# Walk 003: the cover and the gallery, 16 December 2026
+
+The user-goal walk for E5's G-MEDIA-02, and the record of what it walked, what it could not, and what a
+green in it does and does not mean.
+
+## The goal, as he accepted it
+
+From `docs/phases/PHASE-E-GOALS.md`, G-MEDIA-02:
+
+> Start: a club admin signed in, club with no cover and no gallery.
+> Steps: upload a cover, then three gallery images, then try a thirteenth.
+> Pass: the cover and the three images are drawn in the app; the thirteenth is refused by the UI and, if
+> forced through the API, by the server with `MEDIA_QUOTA_EXCEEDED`.
+
+## The walk
+
+`admin_app/integration_test/goals/g_media_02_test.dart`, registered in `scripts/walk-list.sh`. Six steps:
+
+1. the club admin signs in;
+2. the account tab opens;
+3. the cover block offers an upload;
+4. the gallery block offers an add tile and shows a count;
+5. the bundled picture becomes the cover, and the remove control appears, which only exists when a cover
+   does;
+6. three adds, each waiting for the count to rise by one, then the count has risen by three and the grid
+   draws three more tiles than it did before.
+
+The seam carries three distinct pictures - a green, a blue and a pink square, generated deterministically -
+because the object key carries the hash of the bytes: the same file three times is one object and one row,
+and would prove nothing about a second picture.
+
+## What this walk cannot do
+
+- **The thirteenth refusal is not walked.** Twelve distinct pictures would be twelve uploads of minutes
+  each. The cap is proven where it lives: `MediaServiceTests` makes twelve pictures and forces the
+  thirteenth, and the block refuses at the cap in the UI.
+- **The system picker is not walked.** The seam replaces it on a walk build. A person picking a real photo
+  on a device is his check, and it stays his.
+- **The gallery is admin-side only.** No accepted goal draws it for a player, so the public payload does not
+  carry it.
+
+## Results
+
+**Run 49865380790, admin app: G-MEDIA-02 walked green.** Six steps, `flutter drive` exit 0. Screenshots:
+
+- `G-MEDIA-02-01-sign-in.png`, `G-MEDIA-02-02-account-tab.png`, `G-MEDIA-02-03-cover-block-still.png`
+- `G-MEDIA-02-04-gallery-block.png`: both blocks on the account tab, with the cover upload, the gallery add
+  tile and the count reading "0 of 12".
+- `G-MEDIA-02-05-cover-upload.png`: the cover strip drawn in the block with the upload button beside it, so
+  the cover went up and the block draws it.
+- `G-MEDIA-02-06-gallery-three.png`: taken after the three adds. The assertions for this step passed - the
+  count rose by three and the grid drew three more tiles - but the screenshot shows the list scrolled to the
+  add button rather than the grid, because the adds scrolled it. The step now brings the count into frame
+  before the picture is taken, so the next run's screenshot shows the three pictures themselves.
+
+The same run's other numbers: 12 of 12 admin walks ran, and the only failure was G-ADMIN-10, which is not
+media - it needs an Available slot at the moment it walks, and the seed that was meant to provide one is
+still not landing where that walk looks. The player job in the same run failed at its build on Gradle
+network errors after three attempts, so G-MEDIA-04 was not walked there.
+
+## Where the cover is drawn for a player
+
+`ClubCardDto` carries `coverUrl`, and the player app's club card draws it above the row when the club has
+one. A club with no pictures looks exactly as it did before this phase. That is the half of G-MEDIA-09 that
+needs the player app to draw a cover at all; the takedown itself is the next phase.

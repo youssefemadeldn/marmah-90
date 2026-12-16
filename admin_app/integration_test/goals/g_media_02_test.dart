@@ -125,6 +125,12 @@ void main() {
       // three more tiles than it did.
       expect(count(), greaterThanOrEqualTo(before + 3), reason: 'three uploads did not add three pictures');
       expect(tiles(), greaterThanOrEqualTo(tilesBefore + 3), reason: 'three uploads did not draw three more tiles');
+
+      // Bring the grid into frame before the picture is taken: the adds scrolled the list to the add
+      // button, and a screenshot of the button is not evidence of three pictures (run 49865380790).
+      await tester.ensureVisible(find.byKey(ClubMediaKeys.galleryCount));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tiles(), greaterThanOrEqualTo(3), reason: 'the grid draws fewer than three pictures');
     });
   });
 }
