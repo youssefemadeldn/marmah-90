@@ -126,16 +126,20 @@ app.Map("/error", () => Results.Json(new { success = false, errorCode = "SERVER_
     statusCode: StatusCodes.Status500InternalServerError));
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-// Club logos. The directory comes from the store, so a mounted volume and the static route always
-// agree on where the files are.
-var logoRoot = app.Services.GetRequiredService<Marmah90.Services.Abstractions.IClubLogoStore>().Root();
-Directory.CreateDirectory(logoRoot);
-app.UseStaticFiles(new StaticFileOptions
+// Club logos. On disk, the directory comes from the store, so a mounted volume and the static route
+// always agree on where the files are. In a bucket there is no local directory and nothing to serve:
+// the apps load the object from the bucket's public URL instead, and this route is not mounted.
+var logoLocalRoot = app.Services.GetRequiredService<Marmah90.Services.Abstractions.IClubLogoStore>().LocalRoot;
+if (logoLocalRoot is not null)
 {
-    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(logoRoot),
-    RequestPath = "/media/clubs",
-    ServeUnknownFileTypes = false,
-});
+    Directory.CreateDirectory(logoLocalRoot);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(logoLocalRoot),
+        RequestPath = "/media/clubs",
+        ServeUnknownFileTypes = false,
+    });
+}
 app.MapControllers();
 app.MapHub<Marmah90.WebAPI.Hubs.SlotsHub>("/hubs/slots");
 

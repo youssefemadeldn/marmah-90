@@ -46,13 +46,18 @@ public interface ISlotLiveBroadcaster
     Task BroadcastAsync(Guid clubId, DateOnly businessDate, CancellationToken ct = default);
 }
 
-/// <summary>Where a club's logo lives. The disk implementation is the one this phase ships; a
-/// bucket becomes a second implementation, and nothing that calls this changes.</summary>
+/// <summary>Where a club's logo lives. Two implementations: the disk, which this project started
+/// on, and an S3-compatible bucket. Nothing that calls this knows which one it got.</summary>
 public interface IClubLogoStore
 {
-    /// <summary>Stores the bytes and answers the public path the apps load, e.g. /media/clubs/x.png.</summary>
+    /// <summary>Stores the bytes and answers the URL the apps load: a path like /media/clubs/x.png
+    /// on disk, an absolute URL in a bucket.</summary>
     Task<string> SaveAsync(Guid clubId, Stream content, string extension, CancellationToken ct = default);
 
-    /// <summary>The directory the store writes to, so the host can serve it.</summary>
+    /// <summary>The directory the store writes to, so the host can serve it. Only meaningful on disk.</summary>
     string Root();
+
+    /// <summary>Where local files are served from, or null when the store keeps nothing on this
+    /// machine. The host mounts its static route only when this is not null.</summary>
+    string? LocalRoot { get; }
 }

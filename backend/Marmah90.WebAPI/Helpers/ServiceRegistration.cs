@@ -58,11 +58,21 @@ public static class ServiceRegistration
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddHttpClient<IEmailSender, ResendEmailSender>();
-        // Club logos on disk behind the interface; a bucket becomes a second implementation.
-        // The configuration goes into the container too, because the store reads its path from it
+        // Club logos behind the interface; which implementation is configuration, not code. Disk is
+        // the default so a container with no bucket settings behaves exactly as it did before, and
+        // the rollback is one variable rather than a revert.
+        // The configuration goes into the container too, because the store reads its settings from it
         // and a host that builds its own container (the test host) has no ambient one.
         services.AddSingleton(configuration);
-        services.AddSingleton<IClubLogoStore, DiskClubLogoStore>();
+        var logoProvider = configuration["Storage:Provider"];
+        if (string.IsNullOrWhiteSpace(logoProvider)
+            || string.Equals(logoProvider, "disk", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IClubLogoStore, DiskClubLogoStore>();
+        else if (string.Equals(logoProvider, "r2", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<IClubLogoStore, R2ClubLogoStore>();
+        else
+            throw new InvalidOperationException(
+                $"Storage:Provider '{logoProvider}' is not a store this build knows. Use 'disk' or 'r2'.");
 
         var firebasePath = configuration[$"{FirebaseOptions.Section}:CredentialsPath"];
         var firebaseJson = configuration[$"{FirebaseOptions.Section}:CredentialsJson"];
