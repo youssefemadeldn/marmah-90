@@ -47,6 +47,29 @@ bundled picture. When a media walk is written, that define proves the plumbing e
 presign, PUT, commit, screen update. **It proves nothing about the system picker.** The picker is proven
 only by a person picking a real photo on a device, and that check is his.
 
+## The walks, written
+
+The layers above that were "not walked" are walked by two goals now, and the outcome of their first run
+is recorded in the next section once it lands. They are written so that the picker layer can never hide
+inside a green run:
+
+| Goal | Walk | Screen layer (any build) | Upload layer (seam build only) |
+| --- | --- | --- | --- |
+| G-MEDIA-01, club logo | `admin_app/integration_test/goals/g_media_01_test.dart` | sign in, account tab, logo block present, the pick sheet offers camera and photos | the bundled picture goes up and the header takes it, and the retry button must be absent, because it only draws on a refusal |
+| G-MEDIA-03, player photo | `player_app/integration_test/goals/g_media_03_test.dart` | sign in, Profile, the photo control is there | the upload runs to the end, the circle draws the photo instead of initials, and the photo comes back after leaving Profile and returning |
+
+`scripts/build-staging-apk.sh` passes the seam define for every walk build, so the upload layer runs
+wherever a walk APK runs. A build without the define records "no seam" as its own step instead of passing
+quietly.
+
+Two things these walks do to shared staging state, said here so nobody is surprised by them: G-MEDIA-01
+leaves the staging club's logo as the bundled walk picture, and G-MEDIA-03 leaves the staging player
+account's photo as the same picture. Both converge on repeat runs because the key carries the file's hash,
+and both are the staging club and the staging account, not production.
+
+Still not walked by either, and not claimed: the real system picker, and the second player's view of the
+board card, which needs two accounts on one board while a walk holds one.
+
 ## One finding worth carrying to the domain decision
 
 While fetching the avatar, the bucket's `r2.dev` URL answered **403** on the first request and 200 on the
