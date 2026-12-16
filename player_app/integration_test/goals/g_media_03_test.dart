@@ -18,6 +18,7 @@
 // needs two accounts on one board, and this walk holds one. The card itself is drawn from
 // `bookedByAvatarUrl`, which the API shape guard pins and the admin board walk covers.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:player_app/core/keys.dart';
