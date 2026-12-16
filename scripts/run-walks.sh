@@ -70,6 +70,20 @@ while read -r app target run package_id <&3; do
     exit 1
   fi
   echo "== walks: $run"
+  # G-ADMIN-10 books from an Available slot on the next business date, and it runs near the end
+  # of the list, so its board is topped up here, immediately before it, rather than once at the
+  # top of the job: the walks before it book and hold slots from the same venue, and a count
+  # taken at the top is already wrong by the time this one looks (run 49897091154: six slots on
+  # its board, none of them offering "book"). The seed is idempotent and adds nothing when the
+  # board already has what it needs.
+  case "$run" in
+    admin-G-ADMIN-10)
+      echo "== walks: topping up the board G-ADMIN-10 reads"
+      SLOTS_TO_ADD="${G_ADMIN_10_SLOTS:-3}" \
+        bash "$REPO_ROOT/scripts/seed-admin-board.sh" --days-ahead 1 \
+        || echo "== walks: the seed could not top up G-ADMIN-10's board; the walk will say what it found" >&2
+      ;;
+  esac
   # The guest's own CPU, next to the host's: if the host is fine and the guest is
   # not, the problem is inside the emulator, not on the box.
   adb -s "$DEVICE" shell dumpsys cpuinfo 2>/dev/null | head -4 \

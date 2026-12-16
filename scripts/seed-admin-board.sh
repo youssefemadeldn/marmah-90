@@ -12,7 +12,11 @@
 #
 # Usage:
 #   MARMAH_STAGING_ADMIN_EMAIL=... MARMAH_STAGING_ADMIN_PASSWORD=... \
-#   scripts/seed-admin-board.sh
+#   scripts/seed-admin-board.sh [--days-ahead N]
+#
+# --days-ahead N seeds the board N days past the Cairo calendar date, which is the day the
+# walks read: G-ADMIN-10 opens FormatHelper.pitchNowDate() + 1 day. The default, 0, is the
+# board the other admin walks read.
 #
 # Needs curl and jq, both on the runner already.
 
@@ -25,6 +29,14 @@ ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:?admin password is not set}"
 # take one - so a board with three spare at the start has none left by the time the last walk looks
 # (run 49856440149: four Available at seed time, none offering "book" when G-ADMIN-10 walked).
 SLOTS_TO_ADD="${SLOTS_TO_ADD:-6}"
+
+DAYS_AHEAD=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --days-ahead) DAYS_AHEAD="${2:?--days-ahead needs a number of days}"; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
 
 case "$API" in
   *marmah-staging-api*) ;;
@@ -75,7 +87,15 @@ if [ -z "$TODAY" ]; then
 fi
 say "today's business date is $TODAY"
 
-AVAILABLE=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
+# The day the walk reads, not the day the API calls today. G-ADMIN-10 opens
+# FormatHelper.pitchNowDate() + 1 day, and pitchNowDate is the Cairo calendar date, so the
+# seed targets the same calendar date the walk will ask for. Seeding one day and walking
+# another is how run 49897091154 ended with six slots on the walk's board and none of them
+# bookable: the count was enforced on one day and the availability landed on the next.
+TARGET=$(date -u -d "$(TZ=Africa/Cairo date -u +%Y-%m-%d) + $DAYS_AHEAD days" +%Y-%m-%d)
+say "seeding $TARGET, which is $DAYS_AHEAD day(s) past the Cairo date"
+
+AVAILABLE=$(call GET "/admin/schedule?date=$TARGET" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
 say "the board has $AVAILABLE Available slots before seeding, and the walks need $SLOTS_TO_ADD"
 
 if [ "$AVAILABLE" -ge "$SLOTS_TO_ADD" ]; then
@@ -93,7 +113,7 @@ say "adding $NEEDED slots at $PRICE each"
 # has no room left on today's board). So a closed slot in the future is opened first.
 OPENED=0
 while [ "$OPENED" -lt "$NEEDED" ]; do
-  ID=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" |
+  ID=$(call GET "/admin/schedule?date=$TARGET" "$TOKEN" |
     jq -r --argjson now "$(date -u +%s)" '
       [.data[]
        | select(.status == "Closed")
@@ -109,7 +129,7 @@ while [ "$OPENED" -lt "$NEEDED" ]; do
 done
 
 if [ "$OPENED" -ge "$NEEDED" ]; then
-  say "done: opened $OPENED closed slot(s) on today's board"
+  say "done: opened $OPENED closed slot(s) on $TARGET's board"
   exit 0
 fi
 
@@ -123,7 +143,7 @@ say "the venue opens at $OPEN_TIME in $SLOT_MINUTES-minute slots"
 
 # From now, not from opening time: a slot in the past is not a slot a walk can book, and this runs in
 # the evening as often as in the morning.
-OPEN_AT="$(date -u -d "$TODAY $OPEN_TIME" +%s)"
+OPEN_AT="$(date -u -d "$TARGET $OPEN_TIME" +%s)"
 NOW="$(date -u +%s)"
 START_EPOCH=$(( OPEN_AT > NOW ? OPEN_AT : NOW ))
 START="$(date -u -d "@$START_EPOCH" +%Y-%m-%dT%H:%M:%SZ)"
@@ -143,10 +163,10 @@ done
 # What matters is the board a walk will read, not how the seed got there: an earlier run's slots are
 # already there, and a seed that treats its own output as a failure stops the job the second time it
 # runs. So the ending is a count, and the only failure is an empty board.
-FINAL=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
-say "the board has $FINAL Available slots after seeding (opened $OPENED closed, added $ADDED new)"
+FINAL=$(call GET "/admin/schedule?date=$TARGET" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
+say "the board on $TARGET has $FINAL Available slots after seeding (opened $OPENED closed, added $ADDED new)"
 if [ "$FINAL" -lt 1 ]; then
-  die "the board has no bookable slot on $TODAY: opened $OPENED closed slot(s) and added $ADDED new one(s), and it still shows none Available - G-ADMIN-10 has nothing to book from"
+  die "the board has no bookable slot on $TARGET: opened $OPENED closed slot(s) and added $ADDED new one(s), and it still shows none Available - G-ADMIN-10 has nothing to book from"
 fi
 if [ "$FINAL" -lt "$SLOTS_TO_ADD" ]; then
   say "note: $FINAL Available is fewer than the $SLOTS_TO_ADD asked for, but a walk has something to book, so this is not a failure"
