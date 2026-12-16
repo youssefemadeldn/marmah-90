@@ -71,6 +71,8 @@ public static class BootstrapSeeder
         foreach (var admin in admins.Where(a => !string.IsNullOrWhiteSpace(a.Email)))
         {
             var hasPassword = !string.IsNullOrWhiteSpace(admin.Password);
+            // A platform admin is a role, not a club: it is created with no club and never given one.
+            var wantsSuperAdmin = string.Equals(admin.Role, nameof(UserRole.SUPER_ADMIN), StringComparison.OrdinalIgnoreCase);
             var existing = await userManager.FindByEmailAsync(admin.Email);
 
             if (existing is not null)
@@ -80,7 +82,18 @@ public static class BootstrapSeeder
                 // is not a club admin and must keep no club: giving one a club breaks the role and
                 // club constraint, which took staging down on 2026-12-14 with the API in a restart
                 // loop over a seed entry for a super admin.
-                if (existing.Role == UserRole.CLUB_ADMIN && existing.ClubId != LaunchTenant.ClubId)
+                if (wantsSuperAdmin && existing.Role != UserRole.SUPER_ADMIN)
+                {
+                    // Configured as a platform admin but the row is not one: promote it, because a
+                    // login that the configuration promises and the database refuses is worse than
+                    // either state on its own.
+                    existing.Role = UserRole.SUPER_ADMIN;
+                    existing.ClubId = null;
+                    await context.SaveChangesAsync();
+                    logger.LogInformation("Admin {Name} promoted to SUPER_ADMIN by configuration", admin.FullName);
+                }
+
+                if (!wantsSuperAdmin && existing.Role == UserRole.CLUB_ADMIN && existing.ClubId != LaunchTenant.ClubId)
                 {
                     existing.ClubId = LaunchTenant.ClubId;
                     await context.SaveChangesAsync();
@@ -106,8 +119,8 @@ public static class BootstrapSeeder
                 EmailConfirmed = true,
                 FullName = admin.FullName,
                 PhoneNumber = PhoneNormalizer.Normalize(admin.Phone ?? string.Empty),
-                Role = UserRole.CLUB_ADMIN,
-                ClubId = LaunchTenant.ClubId,
+                Role = wantsSuperAdmin ? UserRole.SUPER_ADMIN : UserRole.CLUB_ADMIN,
+                ClubId = wantsSuperAdmin ? null : LaunchTenant.ClubId,
                 PreferredLanguage = AppLanguage.Ar,
             };
 
@@ -127,5 +140,8 @@ public static class BootstrapSeeder
         public string Email { get; set; } = string.Empty;
         public string? Phone { get; set; }
         public string? Password { get; set; }
+
+        /// "CLUB_ADMIN" (the default) or "SUPER_ADMIN". A platform admin belongs to no club.
+        public string? Role { get; set; }
     }
 }
