@@ -26,6 +26,10 @@ import 'package:admin_app/core/keys.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+// The app draws its buttons from this package, not from flutter/material, so the walk has to name the same
+// class the widget actually is: casting to flutter/material's ButtonStyleButton threw "type 'FilledButton'
+// is not a subtype of type 'ButtonStyleButton'" in run 49926016155.
+import 'package:material_ui/material_ui.dart' as ui;
 
 import 'lib.dart';
 
@@ -145,7 +149,8 @@ void main() {
           () {
             final finder = find.byKey(ClubMediaKeys.galleryAddButton);
             if (finder.evaluate().isEmpty) return false;
-            return tester.widget<ButtonStyleButton>(finder).onPressed != null;
+            final widget = tester.widget(finder);
+            return widget is ui.FilledButton && widget.onPressed != null;
           },
           timeout: const Duration(seconds: 60),
         );
