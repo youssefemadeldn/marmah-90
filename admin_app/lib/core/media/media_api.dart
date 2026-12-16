@@ -81,6 +81,58 @@ class MediaApi {
         fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
       );
 
+  Future<Either<Failure, MediaUploadTicket>> presignClubCover({
+    required String contentType,
+    required int bytes,
+    required String sha256,
+  }) =>
+      _api.post<MediaUploadTicket>(
+        path: '/admin/club/cover/presign',
+        body: {'contentType': contentType, 'bytes': bytes, 'sha256': sha256},
+        fromJson: (json) => unwrapServiceResult(
+          json,
+          (data) => MediaUploadTicket.fromJson(data as Map<String, dynamic>),
+        ),
+      );
+
+  Future<Either<Failure, MediaAsset>> commitClubCover(String key) => _api.post<MediaAsset>(
+        path: '/admin/club/cover/commit',
+        body: {'key': key},
+        fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
+      );
+
+  Future<Either<Failure, void>> removeClubCover() =>
+      _api.delete<void>(path: '/admin/club/cover', fromJson: (_) => null);
+
+  Future<Either<Failure, MediaUploadTicket>> presignClubGalleryImage({
+    required String contentType,
+    required int bytes,
+    required String sha256,
+  }) =>
+      _api.post<MediaUploadTicket>(
+        path: '/admin/club/gallery/presign',
+        body: {'contentType': contentType, 'bytes': bytes, 'sha256': sha256},
+        fromJson: (json) => unwrapServiceResult(
+          json,
+          (data) => MediaUploadTicket.fromJson(data as Map<String, dynamic>),
+        ),
+      );
+
+  Future<Either<Failure, MediaAsset>> commitClubGalleryImage(String key) => _api.post<MediaAsset>(
+        path: '/admin/club/gallery/commit',
+        body: {'key': key},
+        fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
+      );
+
+  Future<Either<Failure, void>> removeClubGalleryImage(String assetId) =>
+      _api.delete<void>(path: '/admin/club/gallery/$assetId', fromJson: (_) => null);
+
+  Future<Either<Failure, void>> reorderClubGallery(List<String> assetIds) => _api.put<void>(
+        path: '/admin/club/gallery/order',
+        body: {'assetIds': assetIds},
+        fromJson: (_) => null,
+      );
+
   Future<Either<Failure, MyProfile>> myProfile() => _api.get<MyProfile>(
         path: '/me',
         fromJson: (json) => unwrapServiceResult(json, (data) => MyProfile.fromJson(data as Map<String, dynamic>)),
