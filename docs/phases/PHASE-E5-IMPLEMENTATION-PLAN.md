@@ -81,8 +81,13 @@ carry them (the keys guard fails otherwise): `coverUploadButton`, `coverRemoveBu
 - the upload layer, on a seam build: a cover and three gallery images go up and are drawn, the add tile is
   refused at the cap, and the count reads "12 of 12" before the refusal.
 
+The walk carries three distinct bundled pictures, one per add, because the key carries the hash of the bytes
+and the same file twice would be the same object and the same row. Three adds are therefore three objects,
+and the walk asserts the count rose by three and the grid drew three more tiles.
+
 The thirteenth-image refusal is asserted in the walk only if the run's own uploads reach it; otherwise the
-walk says it stopped at three and the cap is proven by the API test. It does not claim what it did not do.
+walk says it stopped at three and the cap is proven by the API test and by the UI refusing at the cap. It
+does not claim what it did not do.
 
 ## Rollback
 

@@ -41,6 +41,16 @@ enum _Stage { idle, working, failed }
 class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
   static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
 
+  /// The gallery's pictures on a walk build. Three distinct files, in a fixed order, so each add is a
+  /// new object with a new hash and the walk can assert three different pictures are drawn - one picture
+  /// uploaded three times is the same object and the same row, which would prove nothing.
+  static const List<String> _walkGalleryAssets = [
+    'assets/walk/walk-photo-1.png',
+    'assets/walk/walk-photo-2.png',
+    'assets/walk/walk-photo-3.png',
+  ];
+  int _walkGalleryIndex = 0;
+
   MediaApi get _api => MediaApi(getIt<ApiManager>());
 
   String? _coverUrl;
@@ -71,9 +81,9 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
 
   /// The picker, with the walk seam behind it: the sheet and the button are real, only the system picker
   /// is replaced on a walk build.
-  Future<Uint8List?> _pick(DownscaleTarget target) async {
+  Future<Uint8List?> _pick(DownscaleTarget target, {String? asset}) async {
     if (_walkPickerAsset.isNotEmpty) {
-      final data = await rootBundle.load(_walkPickerAsset);
+      final data = await rootBundle.load(asset ?? _walkPickerAsset);
       return downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: target);
     }
     final picked = await ImagePicker().pickImage(
@@ -90,6 +100,7 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
     required Future<Either<Failure, MediaUploadTicket>> Function(String sha256, int bytes) presign,
     required Future<Either<Failure, MediaAsset>> Function(String key) commit,
     required DownscaleTarget target,
+    String? asset,
   }) async {
     setState(() {
       _stage = _Stage.working;
@@ -97,7 +108,7 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
       _message = null;
     });
     try {
-      final bytes = await _pick(target);
+      final bytes = await _pick(target, asset: asset);
       if (bytes == null) {
         if (mounted) setState(() => _stage = _Stage.idle);
         return;
@@ -142,11 +153,19 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
         target: coverTarget,
       );
 
-  Future<void> _addGalleryImage() => _upload(
-        presign: (sha256, bytes) => _api.presignClubGalleryImage(contentType: 'image/webp', bytes: bytes, sha256: sha256),
-        commit: _api.commitClubGalleryImage,
-        target: galleryTarget,
-      );
+  Future<void> _addGalleryImage() {
+    // On a walk build each add takes the next of the three pictures; on a real build there is no asset
+    // and the picker decides.
+    final asset = _walkPickerAsset.isEmpty
+        ? null
+        : _walkGalleryAssets[_walkGalleryIndex++ % _walkGalleryAssets.length];
+    return _upload(
+      presign: (sha256, bytes) => _api.presignClubGalleryImage(contentType: 'image/webp', bytes: bytes, sha256: sha256),
+      commit: _api.commitClubGalleryImage,
+      target: galleryTarget,
+      asset: asset,
+    );
+  }
 
   Future<void> _removeCover() async {
     final result = await _api.removeClubCover();

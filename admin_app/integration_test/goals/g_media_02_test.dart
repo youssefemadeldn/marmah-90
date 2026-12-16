@@ -9,12 +9,15 @@
 // What this walk can and cannot do, said plainly so a green is not read as more than it is:
 //   - The cover layer is walked end to end on a seam build: the cover goes up, the block draws it, and
 //     the remove control appears, which only exists when a cover does.
-//   - The gallery layer walks ONE image, because the walk seam uploads the same bundled picture every
-//     time and the key carries the hash of the bytes: a second upload of the same picture is the same
-//     object and the same row, so it would prove nothing about a second picture. The count is read from
-//     the screen and compared with what the server answers, so a count the block made up fails here.
-//   - The cap at twelve, and the thirteenth refused, is proven by MediaServiceTests against the real
-//     service, not by this walk: twelve distinct pictures need twelve distinct files.
+//   - The gallery layer walks three pictures. The seam carries three distinct bundled files and each add
+//     takes the next one, so three adds are three different objects with three different hashes and
+//     three rows - one file uploaded three times would be the same object and the same row, which would
+//     prove nothing about a second picture.
+//   - The count is read off the screen and compared with what is drawn and with what it said before, so
+//     a count the block made up fails here.
+//   - The cap at twelve, and the thirteenth refused, stays with MediaServiceTests against the real
+//     service, and with the UI refusing at the cap; twelve distinct pictures in a walk would be twelve
+//     uploads of minutes each.
 
 import 'package:admin_app/core/keys.dart';
 import 'package:flutter/material.dart';
@@ -89,25 +92,35 @@ void main() {
       debugPrint('G-MEDIA-02 cover before this step: $hadCover');
     });
 
-    await walk.step(tester, 'gallery-upload', 'The bundled picture becomes a gallery image', () async {
-      final before = _countText(tester);
-      await tester.tap(find.byKey(ClubMediaKeys.galleryAddButton));
-      final drawn = await pumpUntil(
-        tester,
-        () => find.byKey(ClubMediaKeys.galleryTile).evaluate().isNotEmpty,
-        timeout: const Duration(seconds: 120),
-      );
-      expect(drawn, isTrue, reason: 'no gallery tile was drawn after the upload');
-      final after = _countText(tester);
-      // The count is the block's answer, and it has to agree with what is drawn: at least one picture
-      // after an upload, and never a smaller number than before.
-      expect(after, isNot(''), reason: 'the count disappeared after the upload');
-      debugPrint('G-MEDIA-02 gallery count before: $before, after: $after');
-      expect(
-        int.tryParse(after.split(' ').first) ?? 0,
-        greaterThanOrEqualTo(1),
-        reason: 'the count does not say there is a picture, while a tile is drawn: $after',
-      );
+    await walk.step(tester, 'gallery-three', 'Three pictures go up, each a different one', () async {
+      int count() => int.tryParse(_countText(tester).split(' ').first) ?? 0;
+      int tiles() => find.byKey(ClubMediaKeys.galleryTile).evaluate().length;
+
+      final before = count();
+      final tilesBefore = tiles();
+      debugPrint('G-MEDIA-02 gallery before: count $before, tiles $tilesBefore');
+
+      for (var i = 1; i <= 3; i++) {
+        await tester.ensureVisible(find.byKey(ClubMediaKeys.galleryAddButton));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(find.byKey(ClubMediaKeys.galleryAddButton));
+        final grew = await pumpUntil(
+          tester,
+          () => count() >= before + i,
+          timeout: const Duration(seconds: 120),
+        );
+        expect(
+          grew,
+          isTrue,
+          reason: 'the count did not reach ${before + i} after upload $i (it says "${_countText(tester)}")',
+        );
+        debugPrint('G-MEDIA-02 gallery after upload $i: count ${count()}, tiles ${tiles()}');
+      }
+
+      // The three adds are three different objects, so the count rises by three and the grid draws
+      // three more tiles than it did.
+      expect(count(), greaterThanOrEqualTo(before + 3), reason: 'three uploads did not add three pictures');
+      expect(tiles(), greaterThanOrEqualTo(tilesBefore + 3), reason: 'three uploads did not draw three more tiles');
     });
   });
 }
