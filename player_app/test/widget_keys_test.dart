@@ -490,6 +490,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     _expectAll(ProfileKeys.all, 'profile');
+    // The player's own photo button lives on this screen.
+    _expectAll(const [ProfileKeys.avatarButton], 'profile');
   });
 
   testWidgets('notifications screen', (tester) async {
