@@ -64,3 +64,14 @@ is with the owner.
 ## Rollback
 
 Additive fields and additive screens. Reverting the app builds leaves the API and the rows untouched.
+
+## Deviations, as they happened
+
+- **The player app has no separate crop screen.** `image_cropper`'s Android module is compiled against
+  an older SDK than the player app's dependency graph allows and Gradle refuses the build
+  (`androidx.annotation:annotation-experimental:1.4.0 requires 34 or later`, `:image_cropper is
+  compiled against android-33`). The admin app's smaller graph builds with the same plugin, so the fix
+  is not a version bump for both. The player app picks at 512 px and the circle crops by drawing. The
+  upload is still 512 px and still re-encoded, so the contract's size half holds; the square half is
+  done by the slot rather than by a crop screen. If a real crop is wanted in this app, the way is a
+  Gradle subproject override for the plugin's compileSdk, which is a build change and its own decision.
