@@ -103,7 +103,9 @@ The **admin app** is a separate record and a separate story. Its 1.0.0 version i
 
 **Where it stands.** The bucket store is built and live on staging. The logo is stored in Cloudflare R2, and the round trip was checked byte for byte: the file uploaded through the portal, the public URL, and the object in the bucket are the same 10,362 bytes. Switching the store back to disk was rehearsed and also works, so the rollback is one variable. `PHASE-E-VERIFICATION.md` records it, including the first upload that failed because of how the AWS SDK signs a request and R2 does not accept that form.
 
-What is not built: the media table, uploads straight from a phone, player photos, club covers and galleries, image resizing, and the approval step for club images. The proposal covering all of that, with costs and the decisions only he can make, is with him. Production has no bucket settings.
+E2 landed the same day: one `MediaAssets` table that records which club or account owns each picture, which slot it fills, what the bytes actually are and who uploaded it; and a presigned upload path where the phone sends the file straight to the bucket and the API checks the bytes that landed before publishing them. Verified against the real bucket with a club admin account, including the refusals: a file that is not a picture, a picture over the cap, and a key belonging to another club are all refused, and the club's real logo went back through the new path so nothing was left half done.
+
+What is not built: the screens in both apps (club logo, cover and gallery, player and staff photos), the takedown and report surfaces, image resizing, and the approval step for club images. The proposal covering all of that, with costs and the decisions only he can make, is with him. Production has no bucket settings.
 
 One deliberate stopgap: the public route for images is the bucket's own Cloudflare URL, which is rate limited and not meant for real traffic, because he decided against buying a domain for now. Moving to a custom domain later is one setting.
 
