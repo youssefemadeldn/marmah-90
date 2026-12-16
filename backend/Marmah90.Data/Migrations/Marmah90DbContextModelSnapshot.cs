@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214070436_DropPitchSettingsVenueName";
+    public override string LastMigrationId => "20261216121827_AddMediaAssets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -111,6 +111,9 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("AccessFailedCount")
                     .HasColumnType("integer");
+
+                b.Property<string>("AvatarUrl")
+                    .HasColumnType("text");
 
                 b.Property<Guid?>("ClubId")
                     .HasColumnType("uuid");
@@ -437,6 +440,65 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("UserId");
 
                 b.ToTable("DeviceTokens");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.MediaAsset", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<int>("Bytes")
+                    .HasColumnType("integer");
+
+                b.Property<Guid?>("ClubId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Key")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)");
+
+                b.Property<Guid>("OwnerId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("OwnerType")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("RemovedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<int>("Surface")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Key")
+                    .IsUnique();
+
+                b.HasIndex("OwnerType", "OwnerId", "Surface", "Status");
+
+                b.ToTable("MediaAssets");
             });
 
         modelBuilder.Entity("Marmah90.Data.Entities.PasswordResetToken", b =>

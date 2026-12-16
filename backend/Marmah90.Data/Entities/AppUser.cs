@@ -19,6 +19,9 @@ public class AppUser : IdentityUser<Guid>
     /// Admin and Player at the end of phase B.
     /// </summary>
     public Guid? ClubId { get; set; }
+    /// <summary>The photo the account holder set for themselves. Null means draw initials.</summary>
+    public string? AvatarUrl { get; set; }
+
     public bool IsBlocked { get; set; }
     public AppLanguage PreferredLanguage { get; set; } = AppLanguage.Ar;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

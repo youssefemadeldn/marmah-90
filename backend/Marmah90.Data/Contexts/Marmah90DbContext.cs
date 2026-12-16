@@ -29,6 +29,7 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClu
     public DbSet<VenueBookingRecord> VenueBookingRecords => Set<VenueBookingRecord>();
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +52,16 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClu
         modelBuilder.Entity<Booking>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
         modelBuilder.Entity<Announcement>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
         modelBuilder.Entity<VenueBookingRecord>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == FilterClubId);
+        // A club's pictures are the club's rows; a person's photo has no club, the way AppUser has none.
+        modelBuilder.Entity<MediaAsset>().HasQueryFilter(e => FilterCrossTenant || e.ClubId == null || e.ClubId == FilterClubId);
+
+        modelBuilder.Entity<MediaAsset>(e =>
+        {
+            e.Property(x => x.Key).HasMaxLength(300);
+            e.Property(x => x.ContentType).HasMaxLength(40);
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasIndex(x => new { x.OwnerType, x.OwnerId, x.Surface, x.Status });
+        });
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
