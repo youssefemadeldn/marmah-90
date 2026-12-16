@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,8 +46,19 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
   /// Resolved on demand, so pumping this widget in a test needs no network stack.
   MediaApi get _api => MediaApi(getIt<ApiManager>());
 
+  /// Walk builds only. The system photo picker is outside the Flutter tree, so an integration test
+  /// cannot tap it; with `--dart-define=WALK_PICKER_ASSET=assets/walk/walk-photo.png` the flow runs on a
+  /// bundled picture instead. A build without the define has no seam at all, and a walk that uses it
+  /// proves the plumbing, never the picker.
+  static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
+
   Future<void> _choose() async {
     final l10n = context.l10n;
+    if (_walkPickerAsset.isNotEmpty) {
+      final data = await rootBundle.load(_walkPickerAsset);
+      await _uploadBytes(data.buffer.asUint8List());
+      return;
+    }
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (sheet) => SafeArea(
@@ -116,13 +128,18 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
   }
 
   Future<void> _upload(String path) async {
+    final Uint8List bytes = await downscaleToWebp(path: path, target: clubLogoTarget);
+    await _uploadBytes(bytes);
+  }
+
+  Future<void> _uploadBytes(Uint8List raw) async {
     final l10n = context.l10n;
     setState(() {
       _stage = _Stage.uploading;
       _progress = 0;
     });
     try {
-      final Uint8List bytes = await downscaleToWebp(path: path, target: clubLogoTarget);
+      final Uint8List bytes = await downscaleBytesToWebp(bytes: raw, target: clubLogoTarget);
 
       final ticket = await _api.presignClubLogo(
         contentType: 'image/webp',

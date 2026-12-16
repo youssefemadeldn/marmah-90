@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,8 +38,18 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
 
   MediaApi get _api => MediaApi(getIt<ApiManager>());
 
+  /// Walk builds only: the system picker cannot be driven by an integration test, so
+  /// `--dart-define=WALK_PICKER_ASSET=assets/walk/walk-photo.png` runs the flow on a bundled picture.
+  /// A build without the define has no seam, and a walk that uses it proves the plumbing, not the picker.
+  static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
+
   Future<void> _pick() async {
     final l10n = context.l10n;
+    if (_walkPickerAsset.isNotEmpty) {
+      final data = await rootBundle.load(_walkPickerAsset);
+      await _uploadBytes(data.buffer.asUint8List());
+      return;
+    }
     try {
       // No separate crop screen in this app: image_cropper's Android module is compiled against an
       // older SDK than the player app's dependency graph allows, so the picker resizes to 512 and the
@@ -57,6 +68,11 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
   }
 
   Future<void> _upload(String path) async {
+    final Uint8List bytes = await downscaleToWebp(path: path, target: avatarTarget);
+    await _uploadBytes(bytes);
+  }
+
+  Future<void> _uploadBytes(Uint8List raw) async {
     final l10n = context.l10n;
     setState(() {
       _uploading = true;
@@ -64,7 +80,7 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
       _message = null;
     });
     try {
-      final Uint8List bytes = await downscaleToWebp(path: path, target: avatarTarget);
+      final Uint8List bytes = await downscaleBytesToWebp(bytes: raw, target: avatarTarget);
       final ticket = await _api.presignAvatar(
         contentType: 'image/webp',
         bytes: bytes.length,
