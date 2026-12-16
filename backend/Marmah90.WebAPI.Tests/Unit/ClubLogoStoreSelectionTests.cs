@@ -71,12 +71,18 @@ public class ClubLogoStoreSelectionTests
     [Fact]
     public void The_bucket_store_names_the_missing_variable_rather_than_starting_half_configured()
     {
-        var act = () => Build(
-            ("Storage:Provider", "r2"),
-            ("Storage:R2:AccountId", "87e4371c73069a74b2c074980cb32ee0"),
-            ("Storage:R2:Bucket", "marmah90-media-staging"),
-            ("Storage:R2:PublicBaseUrl", "https://pub-test.r2.dev"),
-            ("Storage:R2:AccessKeyId", "test-access-key"));
+        // The store is a singleton, so the check lands when the host resolves it at startup - which
+        // Program.cs does, to decide whether to mount the static route.
+        var act = () =>
+        {
+            using var provider = Build(
+                ("Storage:Provider", "r2"),
+                ("Storage:R2:AccountId", "87e4371c73069a74b2c074980cb32ee0"),
+                ("Storage:R2:Bucket", "marmah90-media-staging"),
+                ("Storage:R2:PublicBaseUrl", "https://pub-test.r2.dev"),
+                ("Storage:R2:AccessKeyId", "test-access-key"));
+            provider.GetRequiredService<IClubLogoStore>();
+        };
 
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*Storage__R2__SecretAccessKey*");
