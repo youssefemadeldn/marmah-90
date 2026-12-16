@@ -23,6 +23,7 @@ import '../../../bookings/domain/repositories/bookings_repository.dart';
 import '../../../settings/domain/entities/pitch_settings.dart';
 import '../../../settings/domain/repositories/settings_repository.dart';
 import '../../../users/domain/repositories/users_repository.dart';
+import '../widgets/avatar_block.dart';
 import '../cubit/session_cubit/session_cubit.dart';
 import '../cubit/session_cubit/session_state.dart';
 
@@ -174,7 +175,7 @@ class _AccountScreenState extends State<AccountScreen> {
           child: ListView(
             padding: EdgeInsetsDirectional.all(AppSpacing.s16),
             children: [
-              _Header(name: _name, email: _email, role: l10n.accountRole),
+              _Header(name: _name, email: _email, role: l10n.accountRole, avatar: AvatarBlock(initials: _initials(_name, _email))),
               SizedBox(height: AppSpacing.v16),
               ClubLogoBlock(initialLogoUrl: _club?.logoUrl),
               SizedBox(height: AppSpacing.v16),
@@ -264,22 +265,24 @@ class _Header extends StatelessWidget {
   final String name;
   final String email;
   final String role;
-  const _Header({required this.name, required this.email, required this.role});
+  final Widget? avatar;
+  const _Header({required this.name, required this.email, required this.role, this.avatar});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        CircleAvatar(
-          radius: 40.r,
-          backgroundColor: AppColors.primaryContainer,
-          child: Text(
-            _initials(name, email),
-            style: AppTextStyles.headlineMedium.copyWith(
-              color: AppColors.onPrimaryContainer,
+        avatar ??
+            CircleAvatar(
+              radius: 40.r,
+              backgroundColor: AppColors.primaryContainer,
+              child: Text(
+                _initials(name, email),
+                style: AppTextStyles.headlineMedium.copyWith(
+                  color: AppColors.onPrimaryContainer,
+                ),
+              ),
             ),
-          ),
-        ),
         SizedBox(height: AppSpacing.v12),
         if (name.isNotEmpty) Text(name, style: AppTextStyles.headlineSmall),
         SizedBox(height: AppSpacing.v4),

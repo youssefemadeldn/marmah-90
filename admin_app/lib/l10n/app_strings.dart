@@ -134,6 +134,8 @@ class AppStrings {
   String get clubLogoLibrary => 'clubLogoLibrary'.tr();
   String get clubLogoRetry => 'clubLogoRetry'.tr();
   String get clubLogoFailed => 'clubLogoFailed'.tr();
+  String get accountPhotoTitle => 'accountPhotoTitle'.tr();
+  String get accountPhotoFailed => 'accountPhotoFailed'.tr();
   String get searchUsers => 'searchUsers'.tr();
   String get noUsers => 'noUsers'.tr();
   String get blocked => 'blocked'.tr();

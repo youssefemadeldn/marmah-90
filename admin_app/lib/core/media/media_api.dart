@@ -47,6 +47,13 @@ class MediaAsset {
       );
 }
 
+/// The signed-in account, as far as a photo needs to know: the current photo, if any.
+class MyProfile {
+  final String? avatarUrl;
+  const MyProfile({this.avatarUrl});
+  factory MyProfile.fromJson(Map<String, dynamic> json) => MyProfile(avatarUrl: json['avatarUrl'] as String?);
+}
+
 /// The media endpoints. Two calls per picture: a ticket, then a commit that publishes what landed.
 /// The upload itself never goes through the API, which is the point: a phone on mobile data does not
 /// hold an API request open for the length of the transfer.
@@ -72,6 +79,11 @@ class MediaApi {
         path: '/admin/club/logo/commit',
         body: {'key': key},
         fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
+      );
+
+  Future<Either<Failure, MyProfile>> myProfile() => _api.get<MyProfile>(
+        path: '/me',
+        fromJson: (json) => unwrapServiceResult(json, (data) => MyProfile.fromJson(data as Map<String, dynamic>)),
       );
 
   Future<Either<Failure, MediaAsset>> commitAvatar(String key) => _api.post<MediaAsset>(

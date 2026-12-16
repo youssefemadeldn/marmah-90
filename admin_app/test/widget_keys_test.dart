@@ -477,6 +477,8 @@ void main() {
     // The club's pictures live on this screen: the upload button, and the two pick sources, which
     // appear in the sheet it opens. A key declared without its widget fails here.
     _expectAll(const [ClubMediaKeys.logoUploadButton], 'account');
+    // The staff account's own photo: the button that changes it.
+    _expectAll(const [AccountKeys.avatarUploadButton], 'account');
   });
 
   testWidgets('announcement composer', (tester) async {

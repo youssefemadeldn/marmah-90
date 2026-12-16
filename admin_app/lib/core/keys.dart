@@ -278,11 +278,14 @@ class ClubMediaKeys {
 
 class AccountKeys {
   static const Key announcementsTile = Key('account.announcementsTile');
+  static const Key avatarUploadButton = Key('account.avatarUploadButton');
+  static const Key avatarProgress = Key('account.avatarProgress');
   static const Key languageSelector = Key('account.languageSelector');
   static const Key logoutButton = Key('account.logoutButton');
 
   static const List<Key> all = [
     announcementsTile,
+    avatarUploadButton,
     languageSelector,
     logoutButton,
   ];

@@ -178,5 +178,7 @@
   "clubLogoCamera": "التقاط صورة",
   "clubLogoLibrary": "اختيار من الصور",
   "clubLogoRetry": "المحاولة مرة أخرى",
-  "clubLogoFailed": "لم يتم رفع الشعار. حاول مرة أخرى."
+  "clubLogoFailed": "لم يتم رفع الشعار. حاول مرة أخرى.",
+  "accountPhotoTitle": "صورتك",
+  "accountPhotoFailed": "لم يتم رفع الصورة. حاول مرة أخرى."
 }

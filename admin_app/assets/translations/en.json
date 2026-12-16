@@ -178,5 +178,7 @@
   "clubLogoCamera": "Take a photo",
   "clubLogoLibrary": "Choose from photos",
   "clubLogoRetry": "Try again",
-  "clubLogoFailed": "The logo was not uploaded. Please try again."
+  "clubLogoFailed": "The logo was not uploaded. Please try again.",
+  "accountPhotoTitle": "Your photo",
+  "accountPhotoFailed": "The photo was not uploaded. Please try again."
 }
