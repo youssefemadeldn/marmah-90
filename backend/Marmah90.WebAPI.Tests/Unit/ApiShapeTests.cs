@@ -73,6 +73,10 @@ public class ApiShapeTests : IAsyncLifetime
         // One host and one data set for all six, so the comparison is against exactly the same
         // state every time.
         await AssertUnchangedAsync("pitch", "/api/v1/pitch", _host.PlayerToken);
+        // Added 16 December 2026, with the cover field already in the payload. The clubs endpoint was
+        // unpinned until now, so its baseline starts at this commit and not at the pre-phase-B one; that
+        // is said plainly rather than dressed up as a comparison.
+        await AssertUnchangedAsync("clubs", "/api/v1/clubs", _host.PlayerToken);
         await AssertUnchangedAsync("slots-days",
             $"/api/v1/slots/days?from={ApiShapeHost.TodayDate:yyyy-MM-dd}&to={ApiShapeHost.TodayDate.AddDays(13):yyyy-MM-dd}",
             _host.PlayerToken);
