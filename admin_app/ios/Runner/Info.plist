@@ -68,5 +68,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your pitch to show players what the venue looks like.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose a picture from your photos to use as your club's logo, cover or gallery image.</string>
 </dict>
 </plist>

@@ -172,5 +172,11 @@
   "registerClubDoneBodyOne": "We answer within 1 business day. We call the phone number you gave us.",
   "registerClubDoneBodyTwo": "We answer within 2 business days. We call the phone number you gave us.",
   "registerClubDoneBodyFew": "We answer within {days} business days. We call the phone number you gave us.",
-  "registerClubDoneBodyMany": "We answer within {days} business days. We call the phone number you gave us."
+  "registerClubDoneBodyMany": "We answer within {days} business days. We call the phone number you gave us.",
+  "clubLogoTitle": "Club logo",
+  "clubLogoUpload": "Upload a logo",
+  "clubLogoCamera": "Take a photo",
+  "clubLogoLibrary": "Choose from photos",
+  "clubLogoRetry": "Try again",
+  "clubLogoFailed": "The logo was not uploaded. Please try again."
 }
