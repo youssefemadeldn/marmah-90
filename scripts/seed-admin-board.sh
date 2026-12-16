@@ -139,8 +139,15 @@ for i in $(seq 1 40); do
   START="$END"
 done
 
-if [ "$ADDED" -eq 0 ]; then
-  die "no closed slot could be opened and no free time could be found on $TODAY: G-ADMIN-10 will have nothing to book from"
-fi
 
-say "done: opened $OPENED and added $ADDED slot(s) on $TODAY"
+# What matters is the board a walk will read, not how the seed got there: an earlier run's slots are
+# already there, and a seed that treats its own output as a failure stops the job the second time it
+# runs. So the ending is a count, and the only failure is an empty board.
+FINAL=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
+say "the board has $FINAL Available slots after seeding (opened $OPENED closed, added $ADDED new)"
+if [ "$FINAL" -lt 1 ]; then
+  die "the board has no bookable slot on $TODAY: opened $OPENED closed slot(s) and added $ADDED new one(s), and it still shows none Available - G-ADMIN-10 has nothing to book from"
+fi
+if [ "$FINAL" -lt "$SLOTS_TO_ADD" ]; then
+  say "note: $FINAL Available is fewer than the $SLOTS_TO_ADD asked for, but a walk has something to book, so this is not a failure"
+fi

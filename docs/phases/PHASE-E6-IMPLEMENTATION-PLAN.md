@@ -55,16 +55,44 @@ immediately and is deleted after 30 days. Arabic first, English too, in the port
   pins that a club with a removed cover answers `coverUrl: null` on the public card.
 - The grace-period job: a row removed 31 days ago is deleted from the store, a row removed yesterday is not.
 
-## The walk
+## The walks, and the portal step
 
-The portal has no emulator harness, so G-MEDIA-09 is walked in two layers rather than one:
+G-MEDIA-09 says the cover stops rendering **in both apps**. Both apps have an emulator harness, so both are
+walked; the portal is the one part without a harness, and it is driven in a browser rather than replaced by
+an API call.
 
-- **The portal layer**: an Angular component test that removes a picture and asserts the section redraws
-  without it, and a Cypress-style end-to-end run against staging if the portal's CI already has one. If it
-  does not, this phase does not invent one; the component test plus the API test is what is claimed.
-- **The apps layer**: the existing player and admin walks already draw a cover only when the payload carries
-  one, so the honest check is a `curl` against staging before and after the takedown, recorded in the walk
-  document with both payloads. That is evidence, and it is labelled as a payload check rather than a walk.
+**Two walks per app, and one ordering rule.** Each app gets a pair:
+
+- `g_media_09_present` - the club card (player app) or the cover block (admin app) draws the cover. The
+  assertion is the picture itself: a key on the drawn image, not a placeholder.
+- `g_media_09_absent` - the same screen, after the takedown, draws no cover at all, and the club with no
+  pictures looks exactly as it does today.
+
+The pair is ordered by the takedown, not by the run: the present walks run against a board where the cover
+is set, the takedown happens in the portal, and the absent walks run after it. `scripts/walk-list.sh` gains
+a `media-takedown-before` and a `media-takedown-after` group so the ordering is a property of the workflow
+rather than of a person remembering, and the workflow gains the step between them that drives the portal.
+
+**The portal step.** The portal is an Angular app on staging with a real sign-in, and there is a cloud
+browser available, so the takedown is driven the way a person does it: sign in as the staging super admin,
+open the club, find the picture, press remove, confirm, and see the section redraw without it. That browser
+session is the portal's layer. If the browser route is blocked - a sign-in that cannot be completed, a
+portal that will not load - the phase stops there and says which step is unwalked and why, rather than
+calling an API request the portal.
+
+**What the walks assert, and what they do not.** They assert that each app stops drawing the cover after
+the takedown. They do not assert the thirty-day deletion, which is a job and is tested as one, and they do
+not assert the audit row, which is the API test.
+
+## Tests
+
+- `SuperAdminMediaTests`: removing a cover clears `Clubs.CoverUrl`, sets the row `Removed`, writes the audit
+  row, and leaves the object (the store's fake records no delete); a second removal is `409`; another club's
+  asset is `404`; a club admin's token is refused by the policy.
+- `MediaUrlResolver` already returns null for a cleared pointer, so the payloads need no change; one test
+  pins that a club with a removed cover answers `coverUrl: null` on the public card.
+- The grace-period job: a row removed 31 days ago is deleted from the store, a row removed yesterday is not.
+- The portal component test: the pictures section redraws without the removed picture.
 
 ## What this phase does not do
 
