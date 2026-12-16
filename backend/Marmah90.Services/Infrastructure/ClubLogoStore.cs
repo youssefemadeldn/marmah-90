@@ -44,4 +44,7 @@ public class DiskClubLogoStore(IConfiguration configuration, ILogger<DiskClubLog
             ? Path.Combine(AppContext.BaseDirectory, DefaultRelativePath)
             : configured;
     }
+
+    /// <summary>The host serves this directory, so the store is the one that says where it is.</summary>
+    public string? LocalRoot => Root();
 }
