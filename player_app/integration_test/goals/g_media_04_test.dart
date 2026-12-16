@@ -75,9 +75,12 @@ void main() {
     });
 
     await walk.step(tester, 'sign-out', 'The first player signs out', () async {
-      // The hold leaves the player on the hold screen, which has no shell: leaving it first is what
-      // puts the profile tab back on screen.
+      // The hold leaves the player on the hold screen, which has no shell, and leaving it lands on the
+      // marketplace rather than the board - the board was pushed from the club list and the pop takes it
+      // with it (run 49856440149 found no profile tab at all). Opening the club again is what puts the
+      // shell back; enterFirstClub returns immediately when a board is already up.
       await goBack(tester);
+      await enterFirstClub(tester);
       await pumpUntil(tester, () => onScreen(ShellKeys.navBar));
       await openProfile(tester);
       await tapVisible(tester, find.byKey(ProfileKeys.logoutButton));
