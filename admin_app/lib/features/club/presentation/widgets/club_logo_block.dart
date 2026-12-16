@@ -15,6 +15,7 @@ import '../../../../core/media/club_logo_controller.dart';
 import '../../../../core/media/downscale.dart';
 import '../../../../core/media/media_api.dart';
 import '../../../../core/network/api_manager.dart';
+import '../../../../core/network/failure_messages.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/brand_logo.dart';
@@ -128,7 +129,7 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
         bytes: bytes.length,
         sha256: MediaApi.sha256Of(bytes),
       );
-      final ticketError = ticket.fold<String?>((f) => f.message, (_) => null);
+      final ticketError = ticket.fold<String?>((f) => failureToMessage(f), (_) => null);
       if (ticketError != null) {
         if (mounted) {
           setState(() {
@@ -151,7 +152,7 @@ class _ClubLogoBlockState extends State<ClubLogoBlock> {
       );
 
       final committed = await _api.commitClubLogo(upload.key);
-      final url = committed.fold<String?>((f) => f.message, (a) => a.url);
+      final url = committed.fold<String?>((f) => failureToMessage(f), (a) => a.url);
       if (url == null || committed.isLeft()) {
         if (mounted) {
           setState(() {
