@@ -55,74 +55,94 @@ class _ClubsListScreenState extends State<ClubsListScreen> {
                 ),
               ClubsListLoaded(:final clubs) => ListView.separated(
                   key: ClubsKeys.list,
-                  padding: EdgeInsetsDirectional.all(AppSpacing.s16),
-                  itemCount: clubs.length,
-                  separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v12),
-                  itemBuilder: (context, i) {
-                    final club = clubs[i];
-                    return _ClubTile(
-                      club: club,
-                      name: club.displayName(arabic),
-                      onTap: () => context.push(AppRoutes.clubSlotsPath(club.id)),
-                    );
-                  },
-                ),
-            };
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _ClubTile extends StatelessWidget {
-  final ClubCard club;
-  final String name;
-  final VoidCallback onTap;
-  const _ClubTile({required this.club, required this.name, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final logo = absoluteMediaUrl(club.logoUrl);
-    final hasLogo = logo != null && logo.trim().isNotEmpty;
-    return Card(
-      key: ClubsKeys.clubCard(club.id),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsetsDirectional.all(AppSpacing.s16),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12.r),
-                child: hasLogo
-                    ? Image.network(
-                        logo,
-                        width: 56.w,
-                        height: 56.w,
-                        fit: BoxFit.cover,
-                        semanticLabel: name,
-                        errorBuilder: (_, _, _) => const _LogoPlaceholder(),
-                      )
-                    : const _LogoPlaceholder(),
-              ),
-              SizedBox(width: AppSpacing.s16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: AppTextStyles.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    if (club.city != null && club.city!.trim().isNotEmpty) ...[
-                      SizedBox(height: AppSpacing.v4),
-                      Text(club.city!, style: AppTextStyles.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
-                  ],
-                ),
-              ),
-              Icon(LucideIcons.chevronRight, color: AppColors.textSecondary, size: 20.r),
+                      padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+                      itemCount: clubs.length,
+                      separatorBuilder: (_, _) => SizedBox(height: AppSpacing.v12),
+                      itemBuilder: (context, i) {
+                        final club = clubs[i];
+                        return _ClubTile(
+                          club: club,
+                          name: club.displayName(arabic),
+                          onTap: () => context.push(AppRoutes.clubSlotsPath(club.id)),
+                        );
+                      },
+                    ),
+                };
+              },
+            ),
+          ),
+        );
+      }
+    }
+    
+    class _ClubTile extends StatelessWidget {
+      final ClubCard club;
+      final String name;
+      final VoidCallback onTap;
+      const _ClubTile({required this.club, required this.name, required this.onTap});
+    
+      @override
+      Widget build(BuildContext context) {
+        final logo = absoluteMediaUrl(club.logoUrl);
+        final hasLogo = logo != null && logo.trim().isNotEmpty;
+        final cover = absoluteMediaUrl(club.coverUrl);
+        final hasCover = cover != null && cover.trim().isNotEmpty;
+        return Card(
+          key: ClubsKeys.clubCard(club.id),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // The cover sits above the card's row, and only when the club has one: a club with no
+                // pictures looks exactly as it did before this phase.
+                if (hasCover)
+                  AspectRatio(
+                    aspectRatio: 16 / 7,
+                    child: Image.network(
+                      cover,
+                      key: ClubsKeys.coverImage,
+                      fit: BoxFit.cover,
+                      semanticLabel: name,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                Padding(
+              padding: EdgeInsetsDirectional.all(AppSpacing.s16),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: hasLogo
+                        ? Image.network(
+                            logo,
+                            width: 56.w,
+                            height: 56.w,
+                            fit: BoxFit.cover,
+                            semanticLabel: name,
+                            errorBuilder: (_, _, _) => const _LogoPlaceholder(),
+                          )
+                        : const _LogoPlaceholder(),
+                  ),
+                  SizedBox(width: AppSpacing.s16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: AppTextStyles.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (club.city != null && club.city!.trim().isNotEmpty) ...[
+                          SizedBox(height: AppSpacing.v4),
+                          Text(club.city!, style: AppTextStyles.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Icon(LucideIcons.chevronRight, color: AppColors.textSecondary, size: 20.r),
             ],
           ),
+            ),
+          ],
         ),
       ),
     );

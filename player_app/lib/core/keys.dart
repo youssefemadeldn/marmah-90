@@ -60,6 +60,9 @@ class ClubsKeys {
 
   /// One per club card: `clubs.clubCard.<club id>`.
   static ValueKey<String> clubCard(String clubId) => ValueKey('clubs.clubCard.$clubId');
+
+  /// The club's cover on its card. Only drawn when the club has one.
+  static const Key coverImage = Key('clubs.coverImage');
 }
 
 class HomeKeys {

@@ -8,6 +8,7 @@ class ClubCardResponse {
         name: json['name'] as String,
         nameAr: json['nameAr'] as String?,
         logoUrl: json['logoUrl'] as String?,
+        coverUrl: json['coverUrl'] as String?,
         description: json['description'] as String?,
         city: json['city'] as String?,
       );
