@@ -91,3 +91,25 @@ loosening the guard:
   timestamp, which the test normalises away. The comparison itself is unchanged and still byte for byte.
 - **What it costs:** a client that does not know the field ignores it, which is why this is additive and
   not a version bump. The shipped player app keeps working.
+
+## The walks, and what the seam build proves
+
+Two goals from `PHASE-E-GOALS.md` are walks now: `G-MEDIA-01` (club logo, admin app) and `G-MEDIA-03`
+(player photo, player app), in `admin_app/integration_test/goals/g_media_01_test.dart` and
+`player_app/integration_test/goals/g_media_03_test.dart`, both registered in `scripts/walk-list.sh`.
+
+Each is written as two layers, and the walk document keeps them apart so a green stub is never read as a
+proven picker:
+
+- **The screen layer** runs on any build: the control is where the goal says it is, and tapping it starts
+  the flow.
+- **The upload layer** runs only on a build compiled with
+  `--dart-define=WALK_PICKER_ASSET=assets/walk/walk-photo.png`. It walks downscale, presign, PUT, commit,
+  the picture landing on screen, and (player) the picture coming back after leaving Profile and returning,
+  which is what makes it the server's photo rather than widget state.
+
+`scripts/build-staging-apk.sh` now passes that define for every walk build, so the layer runs wherever a
+walk APK runs. A build without the define says so in its own step instead of silently skipping.
+
+The picker itself is still unproven by any walk: the system picker is outside the Flutter tree. That layer
+is a person picking a real photo on a device, which is how it is recorded.
