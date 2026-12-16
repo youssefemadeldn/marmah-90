@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Gives the admin board an Available slot to work with, on staging and over the API.
 #
-# Why: G-ADMIN-10 picks "Book" from an Available slot's menu, and the admin walks before
-# it create bookings as they go. Late in the day the board has nothing Available left,
-# so that walk goes red on an empty board and teaches nothing (run 49831274074,
-# "no slot on this board offers book"). The seed adds the slots the walks need instead
-# of asking a walk to make its own.
+# Why: G-ADMIN-10 picks "Book" from an Available slot's menu, and it reads the next business
+# date. Late in the day the board has nothing Available left, so that walk goes red on an empty
+# board and teaches nothing (run 49831274074, "no slot on this board offers book"). run-walks.sh
+# calls this immediately before that walk, with --days-ahead 1, so what the walks before it
+# consumed cannot reach its setup. It is the only caller: G-ADMIN-01 only signs in, and
+# G-ADMIN-07 opens a day 84 days out and creates its own slot there.
 #
 # It adds slots only: nothing is deleted, no booking is touched, and the slots it adds
 # carry the venue's own default price. Staging only, and it never prints a credential.
@@ -25,10 +26,11 @@ set -euo pipefail
 API="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
 ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:?admin email is not set}"
 ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:?admin password is not set}"
-# Six, not three: the admin walks in the same job book slots as they go - G-ADMIN-01, 07 and 10 each
-# take one - so a board with three spare at the start has none left by the time the last walk looks
-# (run 49856440149: four Available at seed time, none offering "book" when G-ADMIN-10 walked).
-SLOTS_TO_ADD="${SLOTS_TO_ADD:-6}"
+# Three by default, and the caller passes its own count: G-ADMIN-10 books one and cancels it at the end, so
+# one would do, and the spares are there for a player walk holding a slot on the same board at the same time.
+# The old six assumed G-ADMIN-01, 07 and 10 each took one, which is not what those walks do (run 49906408340
+# added six slots to a day nobody reads).
+SLOTS_TO_ADD="${SLOTS_TO_ADD:-3}"
 
 DAYS_AHEAD=0
 while [ $# -gt 0 ]; do

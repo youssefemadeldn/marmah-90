@@ -454,16 +454,14 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         run: bash scripts/build-walk-apks.sh admin "${WALK_LOCALE:-}"
-      - name: Seed the board G-ADMIN-10 needs
-        # It runs here, after the build and just before the walks, because the admin walks in
-        # this job book the slots it counts: a count taken ten minutes earlier was already
-        # wrong by the time G-ADMIN-10 walked (run 49856440149 seeded four Available slots
-        # and the walk then found none that offered "book"). It adds slots; it deletes
-        # nothing and prints no credential.
-        env:
-          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
-          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/seed-admin-board.sh
+      # The board G-ADMIN-10 books from is seeded inside scripts/run-walks.sh, immediately before that
+      # walk, and on the day the walk reads. A seed at this point in the job cannot do it: it counts the
+      # board it is seeding and the slots it adds past midnight land on the next business date (run
+      # 49906408340 seeded 2026-12-16 at 23:23 Cairo, added six slots, and every one of them landed on the
+      # 17th or 18th), and when it cannot reach its count it exits non-zero, which stopped this job before
+      # a single walk ran. A setup step must never be able to blank the evidence the job exists to produce.
+      # The other admin walks do not need it either: G-ADMIN-01 only signs in, and G-ADMIN-07 opens a day
+      # 84 days out and creates its own slot there.
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:
