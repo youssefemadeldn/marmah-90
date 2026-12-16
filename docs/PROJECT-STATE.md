@@ -38,6 +38,7 @@ The order is fixed: A, then B, then C, then D. Build work for a phase happens on
 | B | Backend tenancy foundation: clubs, pitches, club on every operational row, per-club settings, public API unchanged | Built, tested and running on staging. Not on main. Production not migrated. Cannot close without his go |
 | C | Multi-tenant API, role rename, club claim and isolation, super-admin API, Register Your Club, player app 2.2, admin app 1.1 | Backend and admin app built on their branches, tests and CI green. Player app 2.2 and the staging verification are left. The five design questions were settled and the design corrected before code started |
 | D | Angular super-admin portal, logo upload, approval queue, cross-club metrics | Built and running on staging, with its plan and its screen spec. Nine work items, portal CI green, the portal live on its own host. Not on main, and production untouched |
+| E | Media in a bucket: club logos on Cloudflare R2, then uploads from both apps | Started 16 December. The bucket store is built, tested and live on staging with the logo verified byte for byte; the proposal for the rest (club admin logos, player photos, covers) is with him for approval. Production has no bucket settings and is untouched |
 
 ### Phase A: player app submitted and held at manual release
 
@@ -92,7 +93,19 @@ The **admin app** is a separate record and a separate story. Its 1.0.0 version i
 
 **Delivers:** the super-admin portal on the super-admin API, club logo upload with object storage, the approval queue with applicant details, cross-club metrics, the club edit screen.
 
-**Where it stands.** Intent only. No plan document, nothing built. Its screens are a new application and go through the same written spec and screenshot sign-off as any other screen before anything is built.
+**Where it stands.** Built and running on staging: nine work items, portal CI green, the portal live on its own host, the approval queue and the metrics working. `PHASE-D-VERIFICATION.md` records the ten steps.
+
+---
+
+### Phase E: media in a bucket
+
+**Delivers:** club logos in object storage instead of on the server's disk, then the capability he asked for on 16 December: club admins uploading their own logo from the admin app, and players uploading a profile photo. The first slice is only the storage half.
+
+**Where it stands.** The bucket store is built and live on staging. The logo is stored in Cloudflare R2, and the round trip was checked byte for byte: the file uploaded through the portal, the public URL, and the object in the bucket are the same 10,362 bytes. Switching the store back to disk was rehearsed and also works, so the rollback is one variable. `PHASE-E-VERIFICATION.md` records it, including the first upload that failed because of how the AWS SDK signs a request and R2 does not accept that form.
+
+What is not built: the media table, uploads straight from a phone, player photos, club covers and galleries, image resizing, and the approval step for club images. The proposal covering all of that, with costs and the decisions only he can make, is with him. Production has no bucket settings.
+
+One deliberate stopgap: the public route for images is the bucket's own Cloudflare URL, which is rate limited and not meant for real traffic, because he decided against buying a domain for now. Moving to a custom domain later is one setting.
 
 ---
 
