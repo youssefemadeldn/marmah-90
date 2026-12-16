@@ -57,6 +57,36 @@ class MyProfile {
 /// The media endpoints. Two calls per picture: a ticket, then a commit that publishes what landed.
 /// The upload itself never goes through the API, which is the point: a phone on mobile data does not
 /// hold an API request open for the length of the transfer.
+/// One picture in the club's gallery.
+class ClubPicture {
+  final String id;
+  final String url;
+  final int sortOrder;
+
+  const ClubPicture({required this.id, required this.url, required this.sortOrder});
+
+  factory ClubPicture.fromJson(Map<String, dynamic> json) => ClubPicture(
+        id: json['id'] as String,
+        url: json['url'] as String,
+        sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// The club's cover and its gallery, as the admin's own club profile answers them.
+class ClubPictures {
+  final String? coverUrl;
+  final List<ClubPicture> gallery;
+
+  const ClubPictures({this.coverUrl, this.gallery = const []});
+
+  factory ClubPictures.fromJson(Map<String, dynamic> json) => ClubPictures(
+        coverUrl: json['coverUrl'] as String?,
+        gallery: ((json['galleryImages'] as List<dynamic>?) ?? const [])
+            .map((e) => ClubPicture.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
 class MediaApi {
   final ApiManager _api;
   MediaApi(this._api);
@@ -79,6 +109,12 @@ class MediaApi {
         path: '/admin/club/logo/commit',
         body: {'key': key},
         fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
+      );
+
+  /// The club's own pictures, read once when the block appears: the cover and the gallery in order.
+  Future<Either<Failure, ClubPictures>> clubPictures() => _api.get<ClubPictures>(
+        path: '/admin/club',
+        fromJson: (json) => unwrapServiceResult(json, (data) => ClubPictures.fromJson(data as Map<String, dynamic>)),
       );
 
   Future<Either<Failure, MediaUploadTicket>> presignClubCover({

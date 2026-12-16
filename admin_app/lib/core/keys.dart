@@ -266,6 +266,13 @@ class ClubMediaKeys {
   static const Key logoPickLibrary = Key('clubMedia.logoPickLibrary');
   static const Key logoProgress = Key('clubMedia.logoProgress');
   static const Key logoRetry = Key('clubMedia.logoRetry');
+  static const Key coverUploadButton = Key('clubMedia.coverUploadButton');
+  static const Key coverRemoveButton = Key('clubMedia.coverRemoveButton');
+  static const Key coverProgress = Key('clubMedia.coverProgress');
+  static const Key galleryAddButton = Key('clubMedia.galleryAddButton');
+  static const Key galleryCount = Key('clubMedia.galleryCount');
+  static const Key galleryTile = Key('clubMedia.galleryTile');
+  static const Key galleryRemoveButton = Key('clubMedia.galleryRemoveButton');
 
   static const List<Key> all = [
     logoUploadButton,
@@ -273,6 +280,13 @@ class ClubMediaKeys {
     logoPickLibrary,
     logoProgress,
     logoRetry,
+    coverUploadButton,
+    coverRemoveButton,
+    coverProgress,
+    galleryAddButton,
+    galleryCount,
+    galleryTile,
+    galleryRemoveButton,
   ];
 }
 

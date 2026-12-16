@@ -1,0 +1,313 @@
+import 'dart:typed_data';
+
+import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/constants/spacing_constants.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/helpers/media_helper.dart';
+import '../../../../core/keys.dart';
+import '../../../../core/l10n/l10n_extension.dart';
+import '../../../../core/media/downscale.dart';
+import '../../../../core/media/media_api.dart';
+import '../../../../core/network/api_manager.dart';
+import '../../../../core/network/failure.dart';
+import '../../../../core/network/failure_messages.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
+
+/// The club's cover and gallery: the two pictures the admin app owns besides the logo.
+///
+/// Same rules as the logo block, because they are the same contract: the picture is downscaled on the
+/// device before it leaves, the phone uploads straight to the bucket with a ticket, and the API commits
+/// what actually landed. The count under the grid is the server's answer, not a local tally, because the
+/// twelve-image cap is the server's to enforce.
+///
+/// Walk builds only: with `--dart-define=WALK_PICKER_ASSET=...` the system picker is replaced by a
+/// bundled picture, so a walk can drive the whole chain. The sheet itself is real UI and stays.
+class ClubPicturesBlock extends StatefulWidget {
+  const ClubPicturesBlock({super.key});
+
+  @override
+  State<ClubPicturesBlock> createState() => _ClubPicturesBlockState();
+}
+
+enum _Stage { idle, working, failed }
+
+class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
+  static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
+
+  MediaApi get _api => MediaApi(getIt<ApiManager>());
+
+  String? _coverUrl;
+  List<ClubPicture> _gallery = const [];
+  _Stage _stage = _Stage.idle;
+  double _progress = 0;
+  String? _message;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final result = await _api.clubPictures();
+    if (!mounted) return;
+    result.fold(
+      (failure) => setState(() => _loaded = true),
+      (pictures) => setState(() {
+        _coverUrl = pictures.coverUrl;
+        _gallery = pictures.gallery;
+        _loaded = true;
+      }),
+    );
+  }
+
+  /// The picker, with the walk seam behind it: the sheet and the button are real, only the system picker
+  /// is replaced on a walk build.
+  Future<Uint8List?> _pick(DownscaleTarget target) async {
+    if (_walkPickerAsset.isNotEmpty) {
+      final data = await rootBundle.load(_walkPickerAsset);
+      return downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: target);
+    }
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: target.maxWidth.toInt(),
+      maxHeight: target.maxHeight.toInt(),
+      imageQuality: 92,
+    );
+    if (picked == null) return null;
+    return downscaleToWebp(path: picked.path, target: target);
+  }
+
+  Future<void> _upload({
+    required Future<Either<Failure, MediaUploadTicket>> Function(String sha256, int bytes) presign,
+    required Future<Either<Failure, MediaAsset>> Function(String key) commit,
+    required DownscaleTarget target,
+  }) async {
+    setState(() {
+      _stage = _Stage.working;
+      _progress = 0;
+      _message = null;
+    });
+    try {
+      final bytes = await _pick(target);
+      if (bytes == null) {
+        if (mounted) setState(() => _stage = _Stage.idle);
+        return;
+      }
+      final ticket = await presign(MediaApi.sha256Of(bytes), bytes.length);
+      final ticketFailure = ticket.fold<String?>((f) => failureToMessage(f), (_) => null);
+      if (ticketFailure != null) {
+        if (mounted) setState(() { _stage = _Stage.failed; _message = ticketFailure; });
+        return;
+      }
+      final issued = ticket.getOrElse(() => throw StateError('no ticket'));
+      await _api.putToBucket(
+        uploadUrl: issued.uploadUrl,
+        bytes: bytes,
+        contentType: 'image/webp',
+        cancelToken: CancelToken(),
+        onProgress: (sent, total) {
+          if (mounted && total > 0) setState(() => _progress = sent / total);
+        },
+      );
+      final committed = await commit(issued.key);
+      final url = committed.fold<String?>((f) => failureToMessage(f), (a) => a.url);
+      if (url == null || committed.isLeft()) {
+        if (mounted) setState(() { _stage = _Stage.failed; _message = url; });
+        return;
+      }
+      if (mounted) setState(() => _stage = _Stage.idle);
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _stage = _Stage.failed;
+          _message = context.l10n.clubGalleryFailed;
+        });
+      }
+    }
+  }
+
+  Future<void> _addCover() => _upload(
+        presign: (sha256, bytes) => _api.presignClubCover(contentType: 'image/webp', bytes: bytes, sha256: sha256),
+        commit: _api.commitClubCover,
+        target: coverTarget,
+      );
+
+  Future<void> _addGalleryImage() => _upload(
+        presign: (sha256, bytes) => _api.presignClubGalleryImage(contentType: 'image/webp', bytes: bytes, sha256: sha256),
+        commit: _api.commitClubGalleryImage,
+        target: galleryTarget,
+      );
+
+  Future<void> _removeCover() async {
+    final result = await _api.removeClubCover();
+    if (!mounted) return;
+    result.fold((failure) => setState(() => _message = failureToMessage(failure)), (_) async => _load());
+  }
+
+  Future<void> _removeGalleryImage(ClubPicture picture) async {
+    final result = await _api.removeClubGalleryImage(picture.id);
+    if (!mounted) return;
+    result.fold((failure) => setState(() => _message = failureToMessage(failure)), (_) async => _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (!_loaded) {
+      return Padding(
+        padding: EdgeInsetsDirectional.symmetric(vertical: AppSpacing.v12),
+        child: Center(child: SizedBox(width: 20.r, height: 20.r, child: const CircularProgressIndicator())),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Section(
+          title: l10n.clubCoverTitle,
+          trailing: _coverUrl == null
+              ? null
+              : TextButton(
+                  key: ClubMediaKeys.coverRemoveButton,
+                  onPressed: _stage == _Stage.working ? null : _removeCover,
+                  child: Text(l10n.clubCoverRemove, style: AppTextStyles.labelSmall.copyWith(color: AppColors.error)),
+                ),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12.r),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_coverUrl == null)
+                    Container(
+                      color: AppColors.primaryContainer,
+                      alignment: Alignment.center,
+                      child: Icon(Icons.photo_size_select_actual_outlined, size: 28.r, color: AppColors.onPrimaryContainer),
+                    )
+                  else
+                    Image.network(absoluteMediaUrl(_coverUrl) ?? '', fit: BoxFit.cover),
+                  if (_stage == _Stage.working)
+                    ColoredBox(
+                      color: Colors.black45,
+                      child: Center(
+                        child: SizedBox(
+                          width: 28.r,
+                          height: 28.r,
+                          child: CircularProgressIndicator(key: ClubMediaKeys.coverProgress, value: _progress),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          action: FilledButton.tonalIcon(
+            key: ClubMediaKeys.coverUploadButton,
+            onPressed: _stage == _Stage.working ? null : _addCover,
+            icon: Icon(Icons.upload_outlined, size: 16.r),
+            label: Text(l10n.clubCoverUpload),
+          ),
+        ),
+        SizedBox(height: AppSpacing.v16),
+        _Section(
+          title: l10n.clubGalleryTitle,
+          trailing: Text(
+            l10n.clubGalleryCount.replaceAll('{n}', '${_gallery.length}').replaceAll('{max}', '12'),
+            key: ClubMediaKeys.galleryCount,
+            style: AppTextStyles.labelSmall,
+          ),
+          child: Wrap(
+            spacing: AppSpacing.s8,
+            runSpacing: AppSpacing.s8,
+            children: [
+              for (final picture in _gallery)
+                SizedBox(
+                  width: 88.r,
+                  height: 88.r,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        key: ClubMediaKeys.galleryTile,
+                        borderRadius: BorderRadius.circular(10.r),
+                        child: Image.network(absoluteMediaUrl(picture.url) ?? '', fit: BoxFit.cover),
+                      ),
+                      PositionedDirectional(
+                        top: 2,
+                        end: 2,
+                        child: IconButton.filledTonal(
+                          key: ClubMediaKeys.galleryRemoveButton,
+                          iconSize: 14.r,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _stage == _Stage.working ? null : () => _removeGalleryImage(picture),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          action: FilledButton.tonalIcon(
+            key: ClubMediaKeys.galleryAddButton,
+            onPressed: _stage == _Stage.working ? null : _addGalleryImage,
+            icon: Icon(Icons.add_photo_alternate_outlined, size: 16.r),
+            label: Text(l10n.clubGalleryAdd),
+          ),
+        ),
+        if (_message != null) ...[
+          SizedBox(height: AppSpacing.v8),
+          Text(_message!, style: AppTextStyles.labelSmall.copyWith(color: AppColors.error)),
+        ],
+      ],
+    );
+  }
+}
+
+/// One titled block with an optional action under it, so the cover and the gallery read the same way.
+class _Section extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+  final Widget? action;
+
+  const _Section({required this.title, required this.child, this.trailing, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsetsDirectional.all(AppSpacing.s12),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(16.r),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: AppTextStyles.labelLarge)),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          SizedBox(height: AppSpacing.v8),
+          child,
+          if (action != null) ...[
+            SizedBox(height: AppSpacing.v12),
+            Align(alignment: AlignmentDirectional.centerEnd, child: action!),
+          ],
+        ],
+      ),
+    );
+  }
+}

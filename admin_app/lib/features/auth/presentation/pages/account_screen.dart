@@ -19,6 +19,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/storage/secure_storage_helper.dart';
 import '../../../club/domain/entities/club_summary.dart';
 import '../../../club/presentation/widgets/club_logo_block.dart';
+import '../../club/presentation/widgets/club_pictures_block.dart';
 import '../../../bookings/domain/repositories/bookings_repository.dart';
 import '../../../settings/domain/entities/pitch_settings.dart';
 import '../../../settings/domain/repositories/settings_repository.dart';
@@ -178,6 +179,8 @@ class _AccountScreenState extends State<AccountScreen> {
               _Header(name: _name, email: _email, role: l10n.accountRole, avatar: AvatarBlock(initials: _initials(_name, _email))),
               SizedBox(height: AppSpacing.v16),
               ClubLogoBlock(initialLogoUrl: _club?.logoUrl),
+              SizedBox(height: AppSpacing.v16),
+              const ClubPicturesBlock(),
               SizedBox(height: AppSpacing.v16),
               if (_venue != null)
                 _VenueCard(venue: _venue!, club: _club, ar: locale == 'ar'),
