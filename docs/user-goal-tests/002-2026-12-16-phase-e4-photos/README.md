@@ -70,6 +70,23 @@ and both are the staging club and the staging account, not production.
 Still not walked by either, and not claimed: the real system picker, and the second player's view of the
 board card, which needs two accounts on one board while a walk holds one.
 
+## The first runs, and what they found
+
+**Run 49817364647, admin app.** G-MEDIA-01 walked steps 1 to 3 and failed at step 4, "Upload offers the
+camera and the photos": the pick sheet never appeared. The walk was right and the app was wrong. The seam
+was checked at the top of the choose step, so on a walk build the sheet was skipped entirely and the
+bundled picture went straight up. That made the one media screen a walk can actually drive invisible on the
+only build that walks the upload, and it would have let a green upload hide a sheet that never opened.
+
+Fixed in `29b0411`: the sheet always opens, and the seam now replaces only the system picker behind it.
+Tapping camera or library on a walk build uploads the bundled picture instead of opening the camera or the
+library, so the screen layer is real again and the stub is the picker alone. The three other admin walks
+that failed in that run are not media: G-ADMIN-01 never returned from its driver inside 240 s, G-ADMIN-07
+failed at its own step 2, and G-ADMIN-10 found no slot offering "book" on the board it was given.
+
+**Run 49817364647, player app.** The player walk ran in the same run; its result is recorded below once the
+job reports.
+
 ## One finding worth carrying to the domain decision
 
 While fetching the avatar, the bucket's `r2.dev` URL answered **403** on the first request and 200 on the
