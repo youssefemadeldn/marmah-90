@@ -433,15 +433,6 @@ jobs:
         run: |
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh admin_app staging com.marmah90.admin.staging
-      - name: Seed the board G-ADMIN-10 needs
-        # G-ADMIN-10 books from an Available slot's menu, and the admin walks before it
-        # book as they go. Late in the day the board has nothing Available left and the
-        # walk goes red on an empty board (run 49831274074). This adds slots; it deletes
-        # nothing and prints no credential.
-        env:
-          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
-          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/seed-admin-board.sh
       - name: Build every walk's APK before the emulator boots
         # Every build happens here, with no emulator running. A walk used to
         # build its own APK with the emulator already up, and on this runner's
@@ -457,6 +448,16 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         run: bash scripts/build-walk-apks.sh admin "${WALK_LOCALE:-}"
+      - name: Seed the board G-ADMIN-10 needs
+        # It runs here, after the build and just before the walks, because the admin walks in
+        # this job book the slots it counts: a count taken ten minutes earlier was already
+        # wrong by the time G-ADMIN-10 walked (run 49856440149 seeded four Available slots
+        # and the walk then found none that offered "book"). It adds slots; it deletes
+        # nothing and prints no credential.
+        env:
+          MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
+          MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
+        run: bash scripts/seed-admin-board.sh
       - name: "Emulator: harness smoke test"
         uses: reactivecircus/android-emulator-runner@v2
         env:

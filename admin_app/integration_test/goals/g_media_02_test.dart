@@ -79,6 +79,10 @@ void main() {
 
     await walk.step(tester, 'cover-upload', 'The bundled picture becomes the cover', () async {
       final hadCover = find.byKey(ClubMediaKeys.coverRemoveButton).evaluate().isNotEmpty;
+      // The gallery step scrolled the list, so the cover button is above the fold again. Tapping a
+      // control the list has not built does nothing at all (run 49856440149 tapped empty space).
+      await tester.ensureVisible(find.byKey(ClubMediaKeys.coverUploadButton));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(ClubMediaKeys.coverUploadButton));
       // The remove control only draws when there is a cover, so it is the screen's own answer that the
       // cover exists - true on a repeat run too, when the cover was already there.

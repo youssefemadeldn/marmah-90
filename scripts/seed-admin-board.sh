@@ -21,7 +21,10 @@ set -euo pipefail
 API="${STAGING_API_URL:-https://marmah-staging-api.169.58.64.110.sslip.io/api/v1}"
 ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:?admin email is not set}"
 ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:?admin password is not set}"
-SLOTS_TO_ADD="${SLOTS_TO_ADD:-3}"
+# Six, not three: the admin walks in the same job book slots as they go - G-ADMIN-01, 07 and 10 each
+# take one - so a board with three spare at the start has none left by the time the last walk looks
+# (run 49856440149: four Available at seed time, none offering "book" when G-ADMIN-10 walked).
+SLOTS_TO_ADD="${SLOTS_TO_ADD:-6}"
 
 case "$API" in
   *marmah-staging-api*) ;;
@@ -73,7 +76,7 @@ fi
 say "today's business date is $TODAY"
 
 AVAILABLE=$(call GET "/admin/schedule?date=$TODAY" "$TOKEN" | jq '[.data[] | select(.status == "Available")] | length')
-say "the board has $AVAILABLE Available slots before seeding"
+say "the board has $AVAILABLE Available slots before seeding, and the walks need $SLOTS_TO_ADD"
 
 if [ "$AVAILABLE" -ge "$SLOTS_TO_ADD" ]; then
   say "nothing to add: the walks have the slots they need"
