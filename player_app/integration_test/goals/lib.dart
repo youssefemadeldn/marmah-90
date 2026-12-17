@@ -576,11 +576,27 @@ Future<Finder> availableSlotCard(WidgetTester tester, {void Function(DateTime da
     if (offset > 0) {
       final tab = find.byKey(HomeKeys.dayTab(day));
       if (tab.evaluate().isEmpty) break;
+      // The day being left keeps its cards on screen while the new day is fetched - the cubit emits the
+      // old list with refreshingSlots set - so "a card is on the board" is true immediately and means
+      // nothing. Reading the cards then reads yesterday's list, and the walk ends up holding a slot from
+      // one day while telling itself it is on another: G-MEDIA-04 asked for the 19th and booked a slot
+      // from the 18th, and G-MEDIA-10 tapped a card that had gone (run 50097512503). Wait until the
+      // board's cards are a different set from the ones it showed before the tap.
+      final before = byKeyPrefix('home.slotCard.')
+          .evaluate()
+          .map((e) => (e.widget.key as ValueKey<String>).value)
+          .toSet();
       await tester.tap(tab);
       await tester.pump();
       final arrived = await pumpUntil(
         tester,
-        () => byKeyPrefix('home.slotCard.').evaluate().isNotEmpty,
+        () {
+          final now = byKeyPrefix('home.slotCard.')
+              .evaluate()
+              .map((e) => (e.widget.key as ValueKey<String>).value)
+              .toSet();
+          return now.isNotEmpty && now.intersection(before).isEmpty;
+        },
         timeout: const Duration(seconds: 30),
       );
       if (!arrived) {
