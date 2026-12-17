@@ -7,6 +7,12 @@
 //
 // The staging board has one club with pictures, so "a card draws a cover" is the club the takedown is
 // about; the walk prints the card ids it found so the two halves can be read against each other.
+//
+// This half does not create state and cannot: a player has no way to give a club a cover. The admin app's
+// present half is what restores one after a takedown, and the two jobs start together, so this half waits
+// for that cover to reach its own fetch - re-entering the list once if the first load came before the
+// upload landed - and says which of the two happened in its log. If the cover never appears, the reason
+// names that dependency instead of blaming the card.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,14 +66,30 @@ void main() {
     });
 
     await walk.step(tester, 'cover-drawn', 'A club card draws its cover', () async {
-      final drawn = await pumpUntil(
+      var drawn = await pumpUntil(
         tester,
         () => find.byKey(ClubsKeys.coverImage).evaluate().isNotEmpty,
-        timeout: const Duration(seconds: 45),
+        timeout: const Duration(seconds: 90),
       );
+      if (!drawn) {
+        // The first load may have been fetched before the admin present half's restore landed. Leaving the
+        // list and coming back asks the server again, which is what a person does.
+        debugPrint('G-MEDIA-09 present: no cover on the first load, re-entering the list once');
+        await enterFirstClub(tester);
+        await goBack(tester);
+        await pumpUntil(tester, () => onScreen(ClubsKeys.list), timeout: const Duration(seconds: 20));
+        drawn = await pumpUntil(
+          tester,
+          () => find.byKey(ClubsKeys.coverImage).evaluate().isNotEmpty,
+          timeout: const Duration(seconds: 60),
+        );
+      }
       final ids = cardsWithCover(tester);
       debugPrint('G-MEDIA-09 present: ${ids.length} club card(s) draw a cover: $ids');
-      expect(drawn, isTrue, reason: 'no club card drew a cover before the takedown (no ${ClubsKeys.coverImage})');
+      expect(drawn, isTrue,
+          reason: 'no club card drew a cover before the takedown (no ${ClubsKeys.coverImage}); the admin '
+              'present half restores one, so this is either that upload failing or this fetch never '
+              'seeing it');
       expect(ids, isNotEmpty, reason: 'the cover is drawn somewhere other than a club card, so it is not the card the goal means');
     });
   });
