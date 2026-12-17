@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
@@ -44,6 +45,62 @@ Future<Uint8List> downscaleToWebp({required String path, required DownscaleTarge
 Future<Uint8List> downscaleBytesToWebp({required Uint8List bytes, required DownscaleTarget target}) async {
   final out = await FlutterImageCompress.compressWithList(
     bytes,
+    minWidth: target.maxWidth,
+    minHeight: target.maxHeight,
+    quality: target.quality,
+    format: CompressFormat.webp,
+    keepExif: false,
+  );
+  return out;
+}
+
+/// A number that is the same for one run id and different for the next. The walk seam stamps it into the
+/// picture so a later run cannot upload the same bytes as an earlier one.
+int nonceFromRunId(String runId) {
+  var hash = 7;
+  for (final unit in runId.codeUnits) {
+    hash = (hash * 31 + unit) % 1000003;
+  }
+  return hash;
+}
+
+/// The same picture with a few pixels in its top-left corner carrying [nonce].
+///
+/// The walk seam needs this. An upload's key is the hash of the bytes, so two runs that upload the same
+/// picture land on the same object and the second run's adds are no-ops - which is what made the gallery walk
+/// pass while changing nothing. Varying the encode quality was the first attempt and it collided about one run
+/// in twenty (run 50013669024 uploaded bytes a removed row already held and the commit broke the unique key).
+/// A stamped nonce makes the bytes differ by construction, so no run can repeat another's picture by accident.
+///
+/// The stamp is a four-pixel strip, one channel of [nonce] per pixel, drawn over the corner of the downscaled
+/// picture. It survives the WebP encode, and it is invisible at any size a person sees.
+Future<Uint8List> stampNonce({
+  required Uint8List bytes,
+  required int nonce,
+  required DownscaleTarget target,
+}) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  final frame = await codec.getNextFrame();
+  final picture = frame.image;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawImage(picture, Offset.zero, Paint());
+  for (var i = 0; i < 4; i++) {
+    final shift = i * 5;
+    final red = ((nonce >> shift) & 0x1F) * 8;
+    final green = (nonce >> (shift + 1)) & 0xFF;
+    final blue = (nonce >> (shift + 2)) & 0xFF;
+    canvas.drawRect(
+      Rect.fromLTWH(i * 2.0, 0, 2, 2),
+      Paint()..color = Color.fromARGB(255, red % 256, green % 256, blue % 256),
+    );
+  }
+  final stamped = await recorder.endRecording().toImage(picture.width, picture.height);
+  final png = await stamped.toByteData(format: ui.ImageByteFormat.png);
+  picture.dispose();
+  stamped.dispose();
+  final out = await FlutterImageCompress.compressWithList(
+    png!.buffer.asUint8List(),
     minWidth: target.maxWidth,
     minHeight: target.maxHeight,
     quality: target.quality,

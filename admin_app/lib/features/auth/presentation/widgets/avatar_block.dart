@@ -37,6 +37,10 @@ class _AvatarBlockState extends State<AvatarBlock> {
   /// and the upload are real, so a walk proves the plumbing and the screen, never the picker itself.
   static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
 
+  /// The same per-run nonce the gallery uses: the upload key is the hash of the bytes, so a repeat run has to
+  /// send different bytes or it lands on the picture it already uploaded.
+  static const String _walkRunNonce = String.fromEnvironment('WALK_RUN_NONCE');
+
   late String? _avatarUrl = widget.initialAvatarUrl;
   bool _uploading = false;
   double _progress = 0;
@@ -69,7 +73,8 @@ class _AvatarBlockState extends State<AvatarBlock> {
       // The bundled picture goes through the same downscale and the same presign, upload and commit as a
       // picked one; only the picking is stubbed.
       final data = await rootBundle.load(_walkPickerAsset);
-      final bytes = await downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: avatarTarget);
+      final downscaled = await downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: avatarTarget);
+      final bytes = await stampNonce(bytes: downscaled, nonce: nonceFromRunId(_walkRunNonce), target: avatarTarget);
       await _uploadBytes(bytes);
       return;
     }
