@@ -275,6 +275,9 @@ class ClubMediaKeys {
   static const Key logoProgress = Key('clubMedia.logoProgress');
   static const Key logoRetry = Key('clubMedia.logoRetry');
   static const Key coverUploadButton = Key('clubMedia.coverUploadButton');
+  /// The cover the block draws. Only present when the club has one, which is what the takedown
+  /// walks assert on: drawn before, absent after.
+  static const Key coverImage = Key('clubMedia.coverImage');
   static const Key coverRemoveButton = Key('clubMedia.coverRemoveButton');
   static const Key coverProgress = Key('clubMedia.coverProgress');
   static const Key galleryAddButton = Key('clubMedia.galleryAddButton');
@@ -289,6 +292,7 @@ class ClubMediaKeys {
     logoProgress,
     logoRetry,
     coverUploadButton,
+    coverImage,
     coverRemoveButton,
     coverProgress,
     galleryAddButton,

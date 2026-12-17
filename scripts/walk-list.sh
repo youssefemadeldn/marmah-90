@@ -11,10 +11,17 @@
 # Order matters. A walk that signs out goes last, because a failed walk stops the
 # ones after it.
 #
+# The media-takedown groups are a pair per app, ordered by the takedown rather than by
+# the run: `*-media-before` walks the app with the cover set, the cover is taken down in
+# the portal, and `*-media-after` walks the same screen afterwards. They are not part of
+# the player or admin list, because no job can put the portal step between two walks.
+#
 # Usage:
 #   scripts/walk-list.sh player
 #   scripts/walk-list.sh player-push
 #   scripts/walk-list.sh admin
+#   scripts/walk-list.sh player-media-before | player-media-after
+#   scripts/walk-list.sh admin-media-before  | admin-media-after
 
 set -euo pipefail
 
@@ -45,6 +52,22 @@ case "$ROLE" in
       "player_app integration_test/goals/g_player_34_test.dart player-G-PLAYER-34 $PLAYER_PKG" \
       "player_app integration_test/goals/g_media_03_test.dart player-G-MEDIA-03 $PLAYER_PKG" \
       "player_app integration_test/goals/g_media_04_test.dart player-G-MEDIA-04 $PLAYER_PKG"
+    ;;
+  player-media-before)
+    printf '%s\n' \
+      "player_app integration_test/goals/g_media_09_present_test.dart player-G-MEDIA-09-present $PLAYER_PKG"
+    ;;
+  player-media-after)
+    printf '%s\n' \
+      "player_app integration_test/goals/g_media_09_absent_test.dart player-G-MEDIA-09-absent $PLAYER_PKG"
+    ;;
+  admin-media-before)
+    printf '%s\n' \
+      "admin_app integration_test/goals/g_media_09_present_test.dart admin-G-MEDIA-09-present $ADMIN_PKG"
+    ;;
+  admin-media-after)
+    printf '%s\n' \
+      "admin_app integration_test/goals/g_media_09_absent_test.dart admin-G-MEDIA-09-absent $ADMIN_PKG"
     ;;
   player-push)
     # Its own job: the notification needs an image that can deliver a push.

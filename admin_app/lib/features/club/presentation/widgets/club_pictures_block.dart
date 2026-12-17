@@ -232,7 +232,11 @@ class _ClubPicturesBlockState extends State<ClubPicturesBlock> {
                       child: Icon(Icons.photo_size_select_actual_outlined, size: 28.r, color: AppColors.onPrimaryContainer),
                     )
                   else
-                    Image.network(absoluteMediaUrl(_coverUrl) ?? '', fit: BoxFit.cover),
+                    Image.network(
+                      absoluteMediaUrl(_coverUrl) ?? '',
+                      key: ClubMediaKeys.coverImage,
+                      fit: BoxFit.cover,
+                    ),
                   if (_stage == _Stage.working)
                     ColoredBox(
                       color: AppColors.shadow.withValues(alpha: 0.45),

@@ -75,6 +75,14 @@ on:
         description: 'Locale the walk apps start in (en, or empty for Arabic)'
         required: false
         default: ''
+      # G-MEDIA-09 needs two walks with the portal takedown between them, and no job can
+      # hold a browser step between two walks. "before" walks the cover drawn on both apps,
+      # the takedown is driven in the portal, then "after" walks the same screens with no
+      # cover. Empty runs the ordinary lists, which do not carry the takedown walks.
+      media_phase:
+        description: 'Run the takedown pair instead of the ordinary lists: before, after, or empty'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -206,7 +214,11 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-walk-apks.sh player "${WALK_LOCALE:-}"
+        run: |
+          role=player
+          if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=player-media-before; fi
+          if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=player-media-after; fi
+          bash scripts/build-walk-apks.sh "$role" "${WALK_LOCALE:-}"
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -226,7 +238,10 @@ jobs:
           # scripts/run-walks.sh walks the role's whole list and fails the job at
           # the end if any walk failed, so one red walk no longer hides the rest.
           script: |
-            bash scripts/run-walks.sh player
+            role=player
+            if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=player-media-before; fi
+            if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=player-media-after; fi
+            bash scripts/run-walks.sh "$role"
       - name: Check monitoring and push initialised
         if: always()
         run: |
@@ -356,6 +371,8 @@ jobs:
             -no-snapshot -no-window -gpu swiftshader_indirect -noaudio
             -no-boot-anim -camera-back none
           script: |
+            # The push goal is not part of the takedown pair, so it walks its own list whatever
+            # media_phase says.
             bash scripts/run-walks.sh player-push
       - name: Check monitoring and push initialised
         if: always()
@@ -453,7 +470,11 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: bash scripts/build-walk-apks.sh admin "${WALK_LOCALE:-}"
+        run: |
+          role=admin
+          if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=admin-media-before; fi
+          if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=admin-media-after; fi
+          bash scripts/build-walk-apks.sh "$role" "${WALK_LOCALE:-}"
       # The board G-ADMIN-10 books from is seeded inside scripts/run-walks.sh, immediately before that
       # walk, and on the day the walk reads. A seed at this point in the job cannot do it: it counts the
       # board it is seeding and the slots it adds past midnight land on the next business date (run
@@ -481,7 +502,10 @@ jobs:
           # The emulator action runs each line of `script` as its own shell
           # command, so every walk is one line and a failed line stops the rest.
           script: |
-            bash scripts/run-walks.sh admin
+            role=admin
+            if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=admin-media-before; fi
+            if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=admin-media-after; fi
+            bash scripts/run-walks.sh "$role"
       - name: Check monitoring initialised
         if: always()
         run: |
