@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
 
 import 'package:player_app/core/di/injection_container.dart';
 import 'package:player_app/core/helpers/snack_bar_helper.dart';
@@ -76,6 +77,10 @@ void main() {
     // plugin has no implementation in a widget test (Build APKs on 63a7aca: MissingPluginException on
     // plugins.flutter.io/shared_preferences, in this file's setUpAll).
     SharedPreferences.setMockInitialValues({});
+    // A slot card formats its time range, and the formatter needs the timezone database before it will
+    // answer (Build APKs on f41c7e7: LocationNotFoundException, "Tried to get location before
+    // initializing timezone database").
+    tzdata.initializeTimeZones();
     await EasyLocalization.ensureInitialized();
     await rootBundle.loadString('assets/translations/en.json');
     await initializeDateFormatting('en');
@@ -147,7 +152,7 @@ void main() {
     expect(sent.single['note'], 'that is not him');
   });
 
-  testWidgets('nothing is sent before a reason is picked', (tester) async {
+  testWidgets('nothing can be sent before a reason is picked', (tester) async {
     var calls = 0;
     await _pump(
       tester,
@@ -159,11 +164,23 @@ void main() {
       ),
     );
 
+    // The sheet makes the mistake impossible rather than explaining it: Report is disabled until a
+    // reason is chosen. A tap on a disabled button reaches nothing.
+    final submit = tester.widget<ElevatedButton>(
+      find.descendant(of: find.byKey(ReportKeys.submit), matching: find.byType(ElevatedButton)),
+    );
+    expect(submit.onPressed, isNull, reason: 'Report is tappable before a reason is picked');
     await tester.tap(find.byKey(ReportKeys.submit));
     await tester.pump();
 
     expect(calls, 0);
-    expect(find.text('Pick a reason first.'), findsOneWidget);
+
+    await tester.tap(find.byKey(ReportKeys.reason('Other')));
+    await tester.pump();
+    final enabled = tester.widget<ElevatedButton>(
+      find.descendant(of: find.byKey(ReportKeys.submit), matching: find.byType(ElevatedButton)),
+    );
+    expect(enabled.onPressed, isNotNull, reason: 'Report stayed disabled after a reason was picked');
   });
 
   testWidgets('a failed report keeps the sheet open and says so', (tester) async {

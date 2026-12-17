@@ -76,10 +76,9 @@ class _ReportPhotoSheetState extends State<ReportPhotoSheet> {
 
   Future<void> _submit() async {
     final l10n = context.l10n;
-    if (_reason == null) {
-      setState(() => _error = l10n.reportPickReason);
-      return;
-    }
+    // The button is disabled until a reason is picked, so this is a guard and not a message: there is
+    // nothing to explain to someone who cannot tap it.
+    if (_reason == null) return;
     setState(() {
       _sending = true;
       _error = null;

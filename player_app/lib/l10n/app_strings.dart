@@ -54,7 +54,6 @@ class AppStrings {
   String get reportNoteHint => 'reportNoteHint'.tr();
   String get reportSend => 'reportSend'.tr();
   String get reportSent => 'reportSent'.tr();
-  String get reportPickReason => 'reportPickReason'.tr();
   String get nicknameHint => 'nicknameHint'.tr();
   String get errorNickname => 'errorNickname'.tr();
   String get playerFallback => 'playerFallback'.tr();

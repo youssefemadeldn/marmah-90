@@ -206,6 +206,5 @@
   "reportReasonOther": "Something else",
   "reportNoteHint": "Anything else we should know? (optional)",
   "reportSend": "Report",
-  "reportSent": "Thanks. That photo will not show on your board.",
-  "reportPickReason": "Pick a reason first."
+  "reportSent": "Thanks. That photo will not show on your board."
 }
