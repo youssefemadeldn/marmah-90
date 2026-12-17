@@ -43,6 +43,12 @@ class ScheduleActionCubit extends Cubit<ScheduleActionState> {
   Future<void> _run(Future<Either<Failure, SlotBatchResult?>> Function() action) async {
     emit(const ScheduleActionLoading());
     final result = await action();
+    // The screen that owns this cubit closes on success, and it closes before the answer lands when the
+    // call is slow enough: deleting a slot pops the editor while the request is still in flight. An emit
+    // into a closed cubit throws "Cannot emit new states after calling close", which the walk caught as
+    // an exception raised after its last step (G-ADMIN-09, run 50081476957). The answer is no longer
+    // anyone's to read once the screen is gone.
+    if (isClosed) return;
     result.fold(
       (failure) => emit(ScheduleActionError(core.failureToMessage(failure), errorCode: failure.errorCode)),
       (data) => emit(ScheduleActionSuccess(data)),
