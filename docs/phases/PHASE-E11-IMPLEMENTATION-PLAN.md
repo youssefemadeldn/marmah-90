@@ -32,9 +32,9 @@ square true if it is not.
 
 ## The fixture
 
-One bundled picture, `player_app/assets/walk/walk-photo-4000.jpg`: 4,000 px on the long edge, 4:3, with an
-EXIF block that carries a GPS location. It has to be a real 4,000 px photo with real EXIF, or the walk
-proves nothing: the point is a picture straight out of a phone camera.
+One bundled picture, `player_app/assets/walk/walk-photo-4000.jpg`: 4,000 px on the long edge, 4:3, with a valid
+EXIF GPS directory containing a synthetic location. The fixture contains no real location or person. The
+input dimensions and the GPS directory must be checked on the fixture itself before the walk.
 
 It is committed as a test asset, not generated at run time: a generated picture could be produced by the
 same code that is under test, which is the one thing a fixture must never do.
@@ -63,8 +63,8 @@ fetch the URL the walk printed, then answer four questions from the bytes.
 | --- | --- |
 | WebP | the `RIFF....WEBP` header |
 | 512 px square | the canvas size in the `VP8X` chunk (or `VP8 ` / `VP8L` when there is no extended header) |
-| under 120 KB | the byte count of the object, and `Content-Length` from the fetch |
-| no EXIF location | no `EXIF` chunk in the RIFF, and no `GPS` block anywhere in the bytes |
+| under 120 KB | the byte count of the object, strictly under 120,000 bytes |
+| no EXIF location | no EXIF or XMP metadata chunk or corresponding WebP flags; no byte substring heuristic |
 
 It exits non-zero and names the condition that failed. A second script runs it after the walks job with the
 URL the walk printed, in the same `if: always()` spirit as the cleanup: it reports, and it fails the job
