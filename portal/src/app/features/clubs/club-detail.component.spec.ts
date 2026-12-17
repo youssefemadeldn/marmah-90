@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { ClubAdmin, ClubSummary, NewClubAdmin, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
+import { ClubAdmin, ClubMedia, ClubSummary, NewClubAdmin, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { ClubDetailComponent } from './club-detail.component';
 
@@ -33,6 +33,22 @@ class FakeApi {
     { id: 'a1', clubId: 'c1', fullName: 'Ashraf', email: 'ashraf@example.com', phone: '01000000000', isBlocked: false },
   ];
   createAdminCalls: NewClubAdmin[] = [];
+  mediaReply: ClubMedia[] = [
+    { id: 'm-cover', surface: 'ClubCover', status: 'Active', inUse: true, url: '/media/clubs/c1-cover.png', bytes: 1200, sortOrder: 0, removedAt: null },
+    { id: 'm-logo-old', surface: 'ClubLogo', status: 'Active', inUse: false, url: '/media/clubs/c1-logo-old.png', bytes: 900, sortOrder: 0, removedAt: null },
+  ];
+  takeDownCalls: Array<{ clubId: string; assetId: string }> = [];
+  takeDownReply: 'ok' | 'error' = 'ok';
+
+  media(clubId: string): Observable<ClubMedia[]> {
+    return of(this.mediaReply);
+  }
+
+  takeDown(clubId: string, assetId: string): Observable<void> {
+    this.takeDownCalls.push({ clubId, assetId });
+    return this.takeDownReply === 'error' ? throwError(() => new Error('boom')) : of(undefined);
+  }
+
   createAdminReply: ClubAdmin | 'error' = {
     id: 'a2', clubId: 'c1', fullName: 'Mona', email: 'mona@example.com', phone: null, isBlocked: false,
   };
@@ -168,6 +184,47 @@ describe('ClubDetailComponent', () => {
     expect(component.adminError()).toBe(true);
     expect(component.adminForm().email).toBe('taken@example.com');
     expect(component.admins().length).toBe(1);
+  });
+
+  it('lists the club pictures and tells a drawn one from one that was replaced', () => {
+    expect(component.pictures().map((p) => p.surface)).toEqual(['ClubCover', 'ClubLogo']);
+    const cover = component.pictures()[0];
+    const replaced = component.pictures()[1];
+
+    // "Drawn" is the API's inUse, which reads the club's pointer. The replaced logo is still Active and
+    // is still listed; it is simply not the one the club draws.
+    expect(component.pictureStateKey(cover)).toBe('pictureInUse');
+    expect(component.pictureStateKey(replaced)).toBe('pictureReplaced');
+    expect(replaced.status).toBe('Active');
+  });
+
+  it('redraws the pictures section without the picture that was taken down', () => {
+    const cover = component.pictures()[0];
+    component.askRemove(cover);
+    expect(component.confirming()?.id).toBe('m-cover');
+
+    component.removePicture(cover);
+
+    expect(api.takeDownCalls).toEqual([{ clubId: 'c1', assetId: 'm-cover' }]);
+    const after = component.pictures().find((p) => p.id === 'm-cover');
+    expect(after?.status).toBe('Removed');
+    expect(after?.inUse).toBe(false);
+    expect(component.pictureStateKey(after!)).toBe('pictureRemoved');
+    expect(component.confirming()).toBeNull();
+    expect(component.pictureRemoved()).toBe(true);
+    // The other picture is untouched, and the head stops drawing a logo that was taken down.
+    expect(component.pictures().find((p) => p.id === 'm-logo-old')?.status).toBe('Active');
+  });
+
+  it('keeps the picture and says so when the takedown is refused', () => {
+    api.takeDownReply = 'error';
+    const cover = component.pictures()[0];
+    component.askRemove(cover);
+    component.removePicture(cover);
+
+    expect(component.pictureError()).toBe(true);
+    expect(component.pictures().find((p) => p.id === 'm-cover')?.status).toBe('Active');
+    expect(component.takingDown()).toBe(false);
   });
 
   it('asks before leaving unsaved work, and does not when there is none', () => {

@@ -1,6 +1,6 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ClubAdmin, ClubSummary, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
+import { ClubAdmin, ClubMedia, ClubSummary, SuperAdminApi, UpdateClub } from '../../core/api/super-admin.api';
 import { LanguageService } from '../../core/i18n/language.service';
 import { TPipe } from '../../core/i18n/t.pipe';
 
@@ -117,6 +117,46 @@ const toForm = (club: Partial<ClubSummary>): ClubForm => ({
         </div>
       </form>
 
+      <section class="m90-card detail__pictures">
+        <h2>{{ 'pictures' | t }}</h2>
+        @if (picturesLoading()) {
+          <p class="m90-hint">{{ 'loading' | t }}</p>
+        } @else if (pictures().length === 0) {
+          <p class="m90-hint">{{ 'picturesEmpty' | t }}</p>
+        } @else {
+          <ul class="detail__picture-list">
+            @for (picture of pictures(); track picture.id) {
+              <li class="detail__picture" [attr.data-surface]="picture.surface" [attr.data-state]="pictureState(picture)">
+                <span class="detail__picture-thumb">
+                  @if (picture.url) { <img [src]="picture.url" [alt]="surfaceKey(picture.surface) | t" /> }
+                </span>
+                <span class="detail__picture-name">{{ surfaceKey(picture.surface) | t }}</span>
+                <span class="detail__picture-state">{{ pictureStateKey(picture) | t }}</span>
+                @if (picture.status === 'Active') {
+                  <button class="m90-button m90-button--ghost detail__picture-remove" type="button" (click)="askRemove(picture)">
+                    {{ 'removePicture' | t }}
+                  </button>
+                }
+                @if (confirming()?.id === picture.id) {
+                  <div class="detail__confirm" role="alertdialog" aria-live="assertive">
+                    <p class="detail__confirm-name">{{ surfaceKey(picture.surface) | t }}</p>
+                    <p>{{ 'removePictureBody' | t }}</p>
+                    <div class="detail__actions">
+                      <button class="m90-button detail__confirm-yes" type="button" [disabled]="takingDown()" (click)="removePicture(picture)">
+                        {{ takingDown() ? ('saving' | t) : ('removePictureConfirm' | t) }}
+                      </button>
+                      <button class="m90-button m90-button--ghost" type="button" (click)="cancelRemove()">{{ 'cancel' | t }}</button>
+                    </div>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+          @if (pictureError()) { <p class="m90-error" role="alert">{{ 'errorRemovePicture' | t }}</p> }
+          @if (pictureRemoved()) { <p class="detail__saved" role="status">{{ 'pictureRemovedOk' | t }}</p> }
+        }
+      </section>
+
       <section class="m90-card detail__admins">
         <h2>{{ 'admins' | t }}</h2>
         @if (adminsLoading()) {
@@ -196,6 +236,18 @@ const toForm = (club: Partial<ClubSummary>): ClubForm => ({
       .detail__file { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
       .detail__actions { display: flex; align-items: center; gap: var(--m90-space-3); }
       .detail__saved { color: var(--m90-primary); margin: 0; }
+      .detail__pictures { margin-bottom: var(--m90-space-4); }
+      .detail__picture-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--m90-space-2); }
+      .detail__picture { display: flex; align-items: center; gap: var(--m90-space-3); flex-wrap: wrap; }
+      .detail__picture-thumb { width: 44px; height: 44px; border-radius: var(--m90-radius); overflow: hidden; background: var(--m90-card); border: 1px solid var(--m90-divider); display: grid; place-items: center; flex: none; }
+      .detail__picture-thumb img { width: 100%; height: 100%; object-fit: cover; }
+      .detail__picture-name { font-weight: 600; }
+      .detail__picture-state { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--m90-primary-container); color: var(--m90-on-primary-container); }
+      .detail__picture[data-state='replaced'] .detail__picture-state { background: #1b2620; color: var(--m90-text-hint); }
+      .detail__picture[data-state='removed'] .detail__picture-state { background: #3a2f12; color: var(--m90-warning); }
+      .detail__confirm { flex-basis: 100%; border-top: 1px solid var(--m90-divider); padding-top: var(--m90-space-2); display: grid; gap: 6px; }
+      .detail__confirm p { margin: 0; }
+      .detail__confirm-name { font-weight: 600; }
       .detail__admins { margin-bottom: var(--m90-space-4); }
       .detail__admin-list { list-style: none; padding: 0; margin: 0 0 var(--m90-space-4); display: grid; gap: var(--m90-space-2); }
       .detail__admin-list li { display: flex; align-items: center; gap: var(--m90-space-3); flex-wrap: wrap; }
@@ -224,6 +276,13 @@ export class ClubDetailComponent {
   readonly uploading = signal(false);
   readonly logoError = signal(false);
 
+  readonly pictures = signal<ClubMedia[]>([]);
+  readonly picturesLoading = signal(true);
+  readonly confirming = signal<ClubMedia | null>(null);
+  readonly takingDown = signal(false);
+  readonly pictureError = signal(false);
+  readonly pictureRemoved = signal(false);
+
   readonly admins = signal<ClubAdmin[]>([]);
   readonly adminsLoading = signal(true);
   readonly adminForm = signal({ fullName: '', email: '', phone: '' });
@@ -238,6 +297,7 @@ export class ClubDetailComponent {
   constructor() {
     this.load();
     this.loadAdmins();
+    this.loadPictures();
   }
 
   loadAdmins(): void {
@@ -286,6 +346,70 @@ export class ClubDetailComponent {
           this.adminError.set(true);
         },
       });
+  }
+
+  /// The club's pictures and what is drawn. "In use" comes from the API, which reads the club's own
+  /// pointer: a replaced picture keeps its row and stays Active, so a reader that filtered on status
+  /// would show every logo the club ever had as equally drawn.
+  loadPictures(): void {
+    this.picturesLoading.set(true);
+    this.api.media(this.id).subscribe({
+      next: (pictures) => {
+        this.pictures.set(pictures);
+        this.picturesLoading.set(false);
+      },
+      error: () => this.picturesLoading.set(false),
+    });
+  }
+
+  surfaceKey(surface: string): string {
+    return surface === 'ClubCover' ? 'pictureCover' : surface === 'ClubGallery' ? 'pictureGallery' : 'pictureLogo';
+  }
+
+  pictureState(picture: ClubMedia): string {
+    if (picture.status === 'Removed') return 'removed';
+    return picture.inUse ? 'in-use' : 'replaced';
+  }
+
+  pictureStateKey(picture: ClubMedia): string {
+    const state = this.pictureState(picture);
+    return state === 'removed' ? 'pictureRemoved' : state === 'in-use' ? 'pictureInUse' : 'pictureReplaced';
+  }
+
+  /// Nothing is taken down on one click: the confirm names the picture and says what happens to it.
+  askRemove(picture: ClubMedia): void {
+    this.pictureError.set(false);
+    this.pictureRemoved.set(false);
+    this.confirming.set(picture);
+  }
+
+  cancelRemove(): void {
+    this.confirming.set(null);
+  }
+
+  /// The takedown is the pointer being cleared on the API side, so the list is redrawn from the answer
+  /// rather than from hope: the row goes to Removed and stops claiming to be drawn.
+  removePicture(picture: ClubMedia): void {
+    if (this.takingDown()) return;
+    this.takingDown.set(true);
+    this.pictureError.set(false);
+    this.api.takeDown(this.id, picture.id).subscribe({
+      next: () => {
+        this.pictures.update((pictures) =>
+          pictures.map((p) =>
+            p.id === picture.id ? { ...p, status: 'Removed', inUse: false, removedAt: new Date().toISOString() } : p,
+          ),
+        );
+        if (picture.surface === 'ClubLogo') this.club.update((c) => (c ? { ...c, logoUrl: null } : c));
+        this.confirming.set(null);
+        this.takingDown.set(false);
+        this.pictureRemoved.set(true);
+      },
+      error: () => {
+        this.takingDown.set(false);
+        this.pictureError.set(true);
+      },
+    });
   }
 
   load(): void {

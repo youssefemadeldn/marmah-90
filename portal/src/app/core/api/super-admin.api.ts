@@ -65,6 +65,20 @@ export interface Metrics {
   clubs: ClubMetrics[];
 }
 
+/// One of a club's pictures as the platform sees it. `inUse` is answered by the club's own pointer,
+/// never by `status`: a picture that was replaced keeps its row and stays Active, because the row is
+/// the record of what a picture replaced.
+export interface ClubMedia {
+  id: string;
+  surface: string;
+  status: string;
+  inUse: boolean;
+  url: string | null;
+  bytes: number;
+  sortOrder: number;
+  removedAt: string | null;
+}
+
 /// What the portal may change about a club. Contact name and email are the applicant's, not the
 /// club's, so they are shown but not edited here; the club's own phone is.
 export interface UpdateClub {
@@ -115,6 +129,21 @@ export class SuperAdminApi {
     return this.http
       .post<ApiEnvelope<ClubSummary>>(`${this.base}/clubs/${id}/logo`, form)
       .pipe(map((b) => b.data));
+  }
+
+  /// The club's pictures: cover, gallery and logo, with what is drawn and what was taken down.
+  media(clubId: string): Observable<ClubMedia[]> {
+    return this.http
+      .get<ApiEnvelope<ClubMedia[]>>(`${this.base}/clubs/${clubId}/media`)
+      .pipe(map((b) => b.data));
+  }
+
+  /// Takes one picture down. The API clears the pointer the apps draw from, marks the row Removed and
+  /// keeps the object in the bucket for the grace period, so the removal can be undone.
+  takeDown(clubId: string, assetId: string): Observable<void> {
+    return this.http
+      .delete<ApiEnvelope<unknown>>(`${this.base}/clubs/${clubId}/media/${assetId}`)
+      .pipe(map(() => undefined));
   }
 
   approve(id: string): Observable<ClubSummary> {
