@@ -182,3 +182,37 @@ What this run still does not prove: the system picker, as before, and the staff 
 G-MEDIA-04, a staff account setting its own photo, has no walk yet: the admin walk list carries G-MEDIA-01
 and G-MEDIA-02 only. The hold is left to expire on its own rather than cancelled, which costs the club
 nothing and is what the walk says it does.
+
+## Run 50041987291: the staff half of G-MEDIA-04 is walked
+
+The gap the section above records is closed. `admin_app/integration_test/goals/g_media_04_test.dart` is in
+the admin walk list, and run `50041987291` (job "Admin app on the emulator", job id 154266446732, head
+`3426ae8`) walked it green: four steps, `flutter drive` exit 0, 4 screenshots, and the job ended
+`walks: every admin walk passed (13 of 13)`, which includes G-ADMIN-10 that had gone red in the run before.
+
+From the job log, in order:
+
+- `G-MEDIA-04 account circle before the upload: photo 0, initials 1` - the account circle drew exactly one
+  of the two, the initials, on an account with no photo.
+- The seam upload ran: `POST /me/avatar/commit` answered 200 OK, and the walk then required the circle to
+  draw the photo **and** the initials to be gone. Both held.
+- `G-MEDIA-04 users list, unfiltered: 4 of 4 draw initials` - every member card drew exactly one of the two,
+  and the fallback is proven on a list that has no photos on it.
+- The list searches on submit, so the walk types the player account into the search field and sends
+  `TextInputAction.search`; `GET /admin/users?q=...` answered 200 and the walk then required exactly one
+  member card, that card drawing `UsersKeys.avatarPhoto(id)` and not `UsersKeys.avatarInitials(id)`.
+
+Screenshots, from `emulator-admin-50041987291-1`:
+
+- `G-MEDIA-04-01-sign-in.png`, `G-MEDIA-04-02-account-circle.png`: the sign-in and the account circle.
+- `G-MEDIA-04-03-photo-up-still.png`: the circle after the seam upload.
+- `G-MEDIA-04-04-users-list.png`: the users list filtered to the player account.
+
+Looked at, not only named: `G-MEDIA-04-04-users-list.png` shows the search field holding
+`staging.player@marmah90.com` and one member card, "Staging Player", with the round gradient picture at the
+right of the name and no initials under it. `G-MEDIA-04-02-account-circle.png` shows the account tab with
+the circle drawn from the same bundled picture. The picture is a colour gradient because the bundled walk
+asset is one; that is the seam's picture, not a person's.
+
+What this run does not prove: the system picker and the cropper, exactly as before - the seam replaces only
+the pick, and the sheet and the cropper are still outside the Flutter tree.

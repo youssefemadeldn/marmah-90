@@ -92,3 +92,20 @@ Available, nothing to add"), the walk opened that day, and `POST /admin/bookings
 the slot card did not show the customer's name within 25 seconds. The booking exists on the server and the
 board did not draw it - recorded here because it is the same day-and-board disagreement the player walks hit
 after midnight, not because it is media.
+
+## Run 50041987291: the same walk, with G-ADMIN-10 green beside it
+
+Run `50041987291` (job "Admin app on the emulator", job id 154266446732, head `3426ae8`) walked
+`admin-G-MEDIA-02` green again: six steps, `flutter drive` exit 0, 6 screenshots, and this time the job's
+summary is `walks: every admin walk passed (13 of 13)` - the G-ADMIN-10 failure recorded above is gone,
+because the seed now tops up the Cairo date the walk reads.
+
+The numbers are the same shape as the run above and worth recording again because they are per-run:
+`reset-gallery` signed in and found "the gallery holds 0 picture(s) before the reset"; the walk then logged
+`gallery before: count 0, tiles 0`, `after upload 1: count 1, tiles 1`, `after upload 2: count 2, tiles 2`,
+`after upload 3: count 3, tiles 3`, with the strict assertions holding - three new objects, three new tiles,
+three different URLs.
+
+`G-MEDIA-02-06-gallery-three.png` from `emulator-admin-50041987291-1` was looked at again: the pictures
+block with "3 من 12", three distinct tiles - pink, blue and green - each with its own remove control, the
+add button beneath, and the cover drawn in the header.
