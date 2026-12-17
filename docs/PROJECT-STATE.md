@@ -253,3 +253,30 @@ Recorded so nobody reopens a question that was settled and then moved.
 **The walks, and what they closed.** Every goal the two apps have is now green on a real emulator against staging: seventeen of seventeen player goals and ten of ten admin goals, in one run. Getting there turned up six things worth knowing, five of them in the walks themselves and one in the app: a booking card that named its club only in English on an Arabic screen, which the payload now answers in both languages. The walks that book now arrive with their own account instead of the shared one, tap again when a tap is swallowed, look past today when a day has no bookable slot left, and cancel the booking they made so a club's day is left as it was found.
 
 **What is still open.** Two things, both outside the code. The admin signing in on the device with the emailed temporary password needs a real mail sender on staging, since the temporary password travels by email only. And the push goal cannot pass on the emulator image, where Firebase answers `AUTHENTICATION_FAILED` at token retrieval; it needs a real device or a Firebase project that accepts the emulator. Everything else in phase D is verified on staging.
+
+---
+
+## 9. The board the walks filled, and the cleanup that empties it
+
+**What happened.** On 17 December 2026 the admin walk that books a slot for a walk-in customer, G-ADMIN-10,
+failed twice in a row with "no slot on this board offers book" (runs 50091057214, 50097512503). It was not
+the walk. The database had twenty-one slots on today and fourteen on the 18th, and the 18th already carried
+four confirmed bookings: the walk opened that board, found four cards, and every one of them was taken.
+
+**Why.** A walk that confirms a booking leaves it behind, on purpose and by design: G-MEDIA-04 confirms one
+so the second account has a photo to see on a booked slot, and its own header says the hold is left to
+expire. Nothing cancelled them. Staging's board is shared by every run, so the bookings accumulate run after
+run until a day has no bookable slot left on it, and the first walk that needs one fails looking for a state
+the board does not have.
+
+**The answer, in two halves.** A walk should not depend on a previous run having tidied up, so G-ADMIN-10 now
+looks forward from tomorrow to the first day that has a slot it can book, up to a week, and fails only if the
+whole week is empty. And staging should not fill with our bookings, so `scripts/cleanup-walk-data.sh` runs
+always at the end of both emulator jobs: it cancels the bookings and deletes the slots whose ids the walks
+themselves printed (`== harness: created booking <id>`, `== harness: created slot <id>`), and it reports what
+it cleared and what it left. It never touches a row the harness did not name, and it never deletes an
+account: it says how many walk accounts it left alone instead.
+
+**What this costs the next person if it is forgotten.** A day with no bookable slot looks exactly like an app
+bug, and it is not one. If a walk that needs an Available slot starts failing on a day that should have
+plenty, read the board's bookings before the app's code.

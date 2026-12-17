@@ -763,6 +763,18 @@ Future<void> confirmHold(WidgetTester tester) async {
     reason: 'confirming did not land on My bookings (waited 45s for '
         '${MyBookingsKeys.upcomingTab})',
   );
+  // The booking this walk just made, in the same shape the admin harness uses for the slots it adds, so
+  // scripts/cleanup-walk-data.sh can cancel exactly this one and nothing else. A walk that confirms a
+  // booking and leaves it is what filled staging's board until a day had nothing bookable on it.
+  final card = find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey<String> &&
+        (w.key as ValueKey<String>).value.startsWith('myBookings.card.'),
+  );
+  if (card.evaluate().isNotEmpty) {
+    final key = (tester.widget(card.first).key as ValueKey<String>).value;
+    debugPrint('== harness: created booking ${key.substring('myBookings.card.'.length)}');
+  }
 }
 
 /// Cancels the booking this walk just made, through the app.
