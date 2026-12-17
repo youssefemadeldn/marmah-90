@@ -53,16 +53,28 @@ call() {
   curl "${args[@]}" 2>/dev/null
 }
 
-json() { jq -r "$1" <"$TMP/body.json" 2>/dev/null; }
+# All arguments go to jq, so a caller can pass --arg and a filter.
+json() { jq -r "$@" <"$TMP/body.json" 2>/dev/null; }
 
+# The auth routes carry their own rate limit, and a walk that signs in twice in a minute can meet it
+# (429) on staging while other walks are signing in too. So a 429 is waited out rather than reported as
+# a refusal: three tries, twenty seconds apart.
 login() {
-  local email="$1" password="$2" status
-  status=$(call POST "$API/auth/login" '' "$(jq -nc --arg e "$email" --arg p "$password" '{email:$e,password:$p}')")
-  if [ "$status" != "200" ]; then
-    fail "sign in as $email answered $status"
-    return 1
-  fi
-  json '.data.accessToken'
+  local email="$1" password="$2" status attempt
+  for attempt in 1 2 3; do
+    status=$(call POST "$API/auth/login" '' "$(jq -nc --arg e "$email" --arg p "$password" '{email:$e,password:$p}')")
+    if [ "$status" = "200" ]; then
+      json '.data.accessToken'
+      return 0
+    fi
+    if [ "$status" != "429" ]; then
+      fail "sign in as $email answered $status"
+      return 1
+    fi
+    [ "$attempt" -lt 3 ] && sleep 20
+  done
+  fail "sign in as $email kept answering 429 (the auth rate limit), so this walk could not start"
+  return 1
 }
 
 printf '== G-MEDIA-05: a club cannot write another club'"'"'s picture\n'
