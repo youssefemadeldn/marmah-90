@@ -39,9 +39,22 @@ failed=0
 if [ "$booking_count" -gt 0 ]; then
   token=''
   if [ "$account_count" -gt 0 ] && [ -n "${MARMAH_STAGING_ADMIN_EMAIL:-}" ] && [ -n "${MARMAH_STAGING_ADMIN_PASSWORD:-}" ]; then
-    token=$(jq -cn --arg e "$MARMAH_STAGING_ADMIN_EMAIL" --arg p "$MARMAH_STAGING_ADMIN_PASSWORD" '{email:$e,password:$p}' \
-      | curl -fsS --max-time 20 -H 'Content-Type: application/json' --data-binary @- "$API/auth/login" \
-      | jq -er '.data.accessToken | select(type == "string" and length > 0)') || token=''
+    login_body=$(mktemp) || login_body=''
+    if [ -n "$login_body" ]; then
+      for attempt in 1 2 3; do
+        status=$(jq -cn --arg e "$MARMAH_STAGING_ADMIN_EMAIL" --arg p "$MARMAH_STAGING_ADMIN_PASSWORD" '{email:$e,password:$p}' \
+          | curl -sS --max-time 20 -o "$login_body" -w '%{http_code}' -H 'Content-Type: application/json' \
+            --data-binary @- "$API/auth/login") || status=000
+        if [ "$status" = 200 ]; then
+          token=$(jq -er '.data.accessToken | select(type == "string" and length > 0)' "$login_body") || token=''
+          break
+        fi
+        say "admin sign-in attempt $attempt: HTTP $status"
+        [ "$status" = 429 ] && [ "$attempt" -lt 3 ] || break
+        sleep 20
+      done
+      rm -f "$login_body"
+    fi
   fi
   verified_ids=''
   if [ -n "$token" ]; then

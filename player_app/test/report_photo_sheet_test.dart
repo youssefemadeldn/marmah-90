@@ -2,7 +2,11 @@
 // report names the picture the card was drawing. The sheet is tested against an injected sender, so
 // what it sends is a fact and not a network's opinion; the walk is what proves the server hides it.
 // ignore_for_file: depend_on_referenced_packages
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/painting.dart' show ImageInfo, NetworkImage, OneFrameImageStreamCompleter, PaintingBinding;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,14 +17,15 @@ import 'package:timezone/data/latest.dart' as tzdata;
 
 import 'package:player_app/core/di/injection_container.dart';
 import 'package:player_app/core/helpers/snack_bar_helper.dart';
+import 'package:player_app/core/helpers/media_helper.dart';
 import 'package:player_app/core/keys.dart';
 import 'package:player_app/core/l10n/app_delegates.dart';
 import 'package:player_app/features/slots/domain/entities/slot.dart';
 import 'package:player_app/features/slots/presentation/pages/home_screen/report_photo_sheet.dart';
 import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart';
 
-final _start = DateTime(2026, 12, 18, 18);
-final _end = DateTime(2026, 12, 18, 19, 30);
+final _start = DateTime.now().add(const Duration(days: 1));
+final _end = _start.add(const Duration(minutes: 90));
 
 /// A booked card drawing another player's photo, which is the shape the goal starts from.
 final _bookedWithPhoto = Slot(
@@ -94,6 +99,17 @@ void main() {
   tearDown(() async => getIt.reset());
 
   testWidgets('the card offers a long-press target only where it draws a photo', (tester) async {
+    // Exercise a rendered image, not the errorBuilder returned for test HTTP requests.
+    final provider = NetworkImage(absoluteMediaUrl(_bookedWithPhoto.bookedByAvatarUrl)!);
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(const ui.Color(0xffffffff), ui.BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(8, 8);
+    picture.dispose();
+    final cache = PaintingBinding.instance.imageCache;
+    cache.putIfAbsent(provider, () => OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image))));
+    addTearDown(() => cache.evict(provider));
+
     var pressed = 0;
     await _pump(
       tester,
