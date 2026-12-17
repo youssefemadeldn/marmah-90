@@ -30,9 +30,14 @@ public static class SlotMapper
         };
     }
 
-    public static SlotProfileDto ToProfile(Slot slot, DateTime nowUtc, MediaUrlResolver? media = null)
+    /// <summary>[hiddenOwnerIds] are the accounts whose picture this viewer has reported: the card draws no
+    /// photo for them. Reporting hides one person's picture from the reporter and changes nothing for
+    /// anybody else, so the set is the viewer's and is passed in, never read here.</summary>
+    public static SlotProfileDto ToProfile(
+        Slot slot, DateTime nowUtc, MediaUrlResolver? media = null, IReadOnlyCollection<Guid>? hiddenOwnerIds = null)
     {
         var active = ActiveBooking(slot, nowUtc);
+        var hidden = active?.User is not null && hiddenOwnerIds is not null && hiddenOwnerIds.Contains(active.User.Id);
         return new()
         {
             Id = slot.Id,
@@ -42,7 +47,9 @@ public static class SlotMapper
             Status = StatusOf(slot, nowUtc),
             BookedByName = active is null ? null
                 : active.User?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
-            BookedByAvatarUrl = media is null ? active?.User?.AvatarUrl : media.Resolve(active?.User?.AvatarUrl),
+            BookedByAvatarUrl = hidden
+                ? null
+                : media is null ? active?.User?.AvatarUrl : media.Resolve(active?.User?.AvatarUrl),
         };
     }
 

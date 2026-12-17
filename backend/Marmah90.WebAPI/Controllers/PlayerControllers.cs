@@ -6,6 +6,7 @@ using Marmah90.Services.Services.DeviceService;
 using Marmah90.Services.Services.DeviceService.Dtos;
 using Marmah90.Services.Services.SettingsService;
 using Marmah90.Services.Services.SettingsService.Dtos;
+using Marmah90.Services.Services.MediaService;
 using Marmah90.Services.Services.SlotService;
 using Marmah90.Services.Services.SlotService.Dtos;
 using Marmah90.Services.Services.UserService;
@@ -91,11 +92,22 @@ public class SlotsController(ISlotService slotService) : ApiControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetByDate([FromQuery] DateOnly date)
-        => new ResultActionResult<IReadOnlyList<SlotProfileDto>>(await slotService.GetSlotsAsync(date));
+        // The caller is the viewer: a picture they reported is left out of their payload, and only theirs.
+        => new ResultActionResult<IReadOnlyList<SlotProfileDto>>(await slotService.GetSlotsAsync(date, User.GetUserId()));
 
     [HttpGet("days")]
     public async Task<IActionResult> GetDays([FromQuery] DateOnly from, [FromQuery] DateOnly to)
         => new ResultActionResult<IReadOnlyList<SlotDayDto>>(await slotService.GetDaysAsync(from, to));
+}
+
+[Authorize]
+[Route("api/v{version:apiVersion}/media/reports")]
+public class MediaReportsController(IMediaReportService reports) : ApiControllerBase
+{
+    /// <summary>Report a person's picture. The reporter is the caller; the body cannot name anyone else.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Report(ReportMediaDto dto)
+        => new ResultActionResult<MediaReportDto>(await reports.ReportAsync(User.GetUserId(), dto));
 }
 
 [Authorize]

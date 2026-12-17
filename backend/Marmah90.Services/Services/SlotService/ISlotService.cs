@@ -6,7 +6,9 @@ namespace Marmah90.Services.Services.SlotService;
 public interface ISlotService
 {
     // Player
-    Task<ServiceResult<IReadOnlyList<SlotProfileDto>>> GetSlotsAsync(DateOnly date);
+    /// <summary>[viewerId] is who is reading: a person's photo they have reported is left out of the
+    /// payload for them alone. Null reads for nobody in particular.</summary>
+    Task<ServiceResult<IReadOnlyList<SlotProfileDto>>> GetSlotsAsync(DateOnly date, Guid? viewerId = null);
     Task<ServiceResult<IReadOnlyList<SlotDayDto>>> GetDaysAsync(DateOnly from, DateOnly to);
 
     // Admin

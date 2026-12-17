@@ -30,6 +30,7 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClu
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+    public DbSet<MediaReport> MediaReports => Set<MediaReport>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,6 +62,18 @@ public class Marmah90DbContext(DbContextOptions<Marmah90DbContext> options, IClu
             e.Property(x => x.ContentType).HasMaxLength(40);
             e.HasIndex(x => x.Key).IsUnique();
             e.HasIndex(x => new { x.OwnerType, x.OwnerId, x.Surface, x.Status });
+        });
+
+        // A report belongs to two people and no club, the way AppUser has no club: the filter would hide a
+        // player's own reports from them the moment they looked at a different club.
+        modelBuilder.Entity<MediaReport>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.Property(x => x.Outcome).HasMaxLength(500);
+            // One report per person per picture: tapping twice is the same report, not a second one.
+            e.HasIndex(x => new { x.MediaAssetId, x.ReporterUserId }).IsUnique();
+            e.HasIndex(x => x.ReportedUserId);
+            e.HasOne(x => x.MediaAsset).WithMany().HasForeignKey(x => x.MediaAssetId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

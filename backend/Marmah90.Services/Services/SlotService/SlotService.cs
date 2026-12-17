@@ -6,6 +6,7 @@ using Marmah90.Repository.Specifications.BookingSpecifications;
 using Marmah90.Repository.Specifications.SlotSpecifications;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
+using Marmah90.Services.Services.MediaService;
 using Marmah90.Services.Infrastructure;
 using Marmah90.Services.Resources;
 using Marmah90.Services.Services.SlotService.Dtos;
@@ -21,12 +22,13 @@ public class SlotService(
     ISlotEvents slotEvents,
     ILogger<SlotService> logger,
     IStringLocalizer<SharedResource> localizer,
-    MediaUrlResolver mediaUrlResolver) : ISlotService
+    MediaUrlResolver mediaUrlResolver,
+    IMediaReportService mediaReportService) : ISlotService
 {
     private const int GenerateMarginDays = 7;
     private const int MaxGenerateRangeDays = 120;
 
-    public async Task<ServiceResult<IReadOnlyList<SlotProfileDto>>> GetSlotsAsync(DateOnly date)
+    public async Task<ServiceResult<IReadOnlyList<SlotProfileDto>>> GetSlotsAsync(DateOnly date, Guid? viewerId = null)
     {
         var settings = await unitOfWork.GetPitchSettingsAsync(clubContext.ClubId);
         var now = clock.UtcNow;
@@ -39,7 +41,12 @@ public class SlotService(
         await EnsureWithinGeneratedWindowAsync(pitch.Id, settings, date, date, now);
 
         var slots = await unitOfWork.Repository<Slot, Guid>().ListAllWithSpecAsync(new SlotWithSpecs(date, date, pitch.Id));
-        IReadOnlyList<SlotProfileDto> result = slots.Select(s => SlotMapper.ToProfile(s, now, mediaUrlResolver)).ToList();
+        // Read once for the whole day, not once per card: the viewer's reported accounts are the same set
+        // for every slot on the board.
+        var hidden = viewerId is null ? null : await mediaReportService.HiddenOwnerIdsAsync(viewerId.Value);
+        IReadOnlyList<SlotProfileDto> result = slots
+            .Select(s => SlotMapper.ToProfile(s, now, mediaUrlResolver, hidden))
+            .ToList();
         return ServiceResult<IReadOnlyList<SlotProfileDto>>.Ok(result);
     }
 

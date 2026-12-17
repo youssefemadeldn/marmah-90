@@ -16,7 +16,7 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216155409_AddClubCoverUrl";
+    public override string LastMigrationId => "20261217145636_AddMediaReports";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -505,6 +505,54 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                 b.ToTable("MediaAssets");
             });
 
+        modelBuilder.Entity("Marmah90.Data.Entities.MediaReport", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid>("MediaAssetId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)");
+
+                b.Property<int>("Reason")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ReportedUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid>("ReporterUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<Guid?>("ReviewedByUserId")
+                    .HasColumnType("uuid");
+
+                b.Property<Guid?>("SlotId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ReportedUserId");
+
+                b.HasIndex("MediaAssetId", "ReporterUserId")
+                    .IsUnique();
+
+                b.ToTable("MediaReports");
+            });
+
         modelBuilder.Entity("Marmah90.Data.Entities.PasswordResetToken", b =>
             {
                 b.Property<Guid>("Id")
@@ -907,6 +955,17 @@ partial class Marmah90DbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
 
                 b.Navigation("User");
+            });
+
+        modelBuilder.Entity("Marmah90.Data.Entities.MediaReport", b =>
+            {
+                b.HasOne("Marmah90.Data.Entities.MediaAsset", "MediaAsset")
+                    .WithMany()
+                    .HasForeignKey("MediaAssetId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("MediaAsset");
             });
 
         modelBuilder.Entity("Marmah90.Data.Entities.PasswordResetToken", b =>

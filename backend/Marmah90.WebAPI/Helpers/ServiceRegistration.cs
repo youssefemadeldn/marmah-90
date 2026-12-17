@@ -54,6 +54,7 @@ public static class ServiceRegistration
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IVenueHistoryService, VenueHistoryService>();
         services.AddScoped<IMediaService, MediaService>();
+        services.AddScoped<IMediaReportService, MediaReportService>();
 
         // Infrastructure
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.Section));
