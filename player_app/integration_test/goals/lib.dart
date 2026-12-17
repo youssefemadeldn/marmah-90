@@ -291,6 +291,29 @@ class WalkAccount {
   final String password;
 }
 
+/// Signs the current account out and lands on the sign-in screen.
+///
+/// Lifted out of G-MEDIA-04 when G-MEDIA-10 needed the same move twice. The log out row is the last one
+/// on Profile and the list is lazy, so it is not in the tree until the list has been scrolled to it;
+/// tapping a row the list has not built does nothing, and ensureVisible on an empty finder throws
+/// "Bad state: No element" (run 49888794865).
+Future<void> signOutPlayer(WidgetTester tester) async {
+  await openProfile(tester);
+  final logout = find.byKey(ProfileKeys.logoutButton);
+  final from = tester.getCenter(find.byKey(ProfileKeys.notificationsTile));
+  for (var attempt = 0; attempt < 8 && logout.evaluate().isEmpty; attempt++) {
+    await tester.dragFrom(from, const Offset(0, -240));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+  expect(logout, findsOneWidget, reason: 'Profile shows no log out row after scrolling to it');
+  await tapVisible(tester, logout);
+  final asked = await pumpUntil(tester, () => onScreen(DialogKeys.confirmButton));
+  expect(asked, isTrue, reason: 'signing out did not ask for confirmation');
+  await tester.tap(find.byKey(DialogKeys.confirmButton));
+  final out = await pumpUntil(tester, () => onScreen(LoginKeys.emailField));
+  expect(out, isTrue, reason: 'the app did not come back to the sign-in screen');
+}
+
 /// Closes the soft keyboard.
 ///
 /// The sign-in and register screens open with the keyboard up, and it covers the

@@ -51,7 +51,8 @@ case "$ROLE" in
       "player_app integration_test/goals/g_player_33_test.dart player-G-PLAYER-33 $PLAYER_PKG" \
       "player_app integration_test/goals/g_player_34_test.dart player-G-PLAYER-34 $PLAYER_PKG" \
       "player_app integration_test/goals/g_media_03_test.dart player-G-MEDIA-03 $PLAYER_PKG" \
-      "player_app integration_test/goals/g_media_04_test.dart player-G-MEDIA-04 $PLAYER_PKG"
+      "player_app integration_test/goals/g_media_04_test.dart player-G-MEDIA-04 $PLAYER_PKG" \
+      "player_app integration_test/goals/g_media_10_test.dart player-G-MEDIA-10 $PLAYER_PKG"
     ;;
   player-media-before)
     printf '%s\n' \
