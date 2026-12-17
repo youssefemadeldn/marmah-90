@@ -83,16 +83,16 @@ Future<Uint8List> stampNonce({
   final frame = await codec.getNextFrame();
   final picture = frame.image;
   final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder);
-  canvas.drawImage(picture, Offset.zero, Paint());
+  final canvas = ui.Canvas(recorder);
+  canvas.drawImage(picture, ui.Offset.zero, ui.Paint());
   for (var i = 0; i < 4; i++) {
     final shift = i * 5;
     final red = ((nonce >> shift) & 0x1F) * 8;
     final green = (nonce >> (shift + 1)) & 0xFF;
     final blue = (nonce >> (shift + 2)) & 0xFF;
     canvas.drawRect(
-      Rect.fromLTWH(i * 2.0, 0, 2, 2),
-      Paint()..color = Color.fromARGB(255, red % 256, green % 256, blue % 256),
+      ui.Rect.fromLTWH(i * 2.0, 0, 2, 2),
+      ui.Paint()..color = ui.Color.fromARGB(255, red % 256, green % 256, blue % 256),
     );
   }
   final stamped = await recorder.endRecording().toImage(picture.width, picture.height);
