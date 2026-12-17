@@ -233,6 +233,46 @@ public class MediaServiceTests
     }
 
     [Fact]
+    public async Task A_picture_taken_down_longer_ago_than_the_grace_period_loses_its_object_and_its_row()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var key = h.Put($"clubs/{LaunchTenant.ClubId:N}-cover-{Harness.Hash(Png)[..16]}.png", Png);
+        (await h.Service.CommitClubCoverAsync(key, actor)).Success.Should().BeTrue();
+        (await h.Service.RemoveClubCoverAsync(actor)).Success.Should().BeTrue();
+        // The removal itself must not touch the object: that is what makes it undoable.
+        h.Store.Deleted.Should().BeEmpty();
+
+        h.Host.Clock.Advance(TimeSpan.FromDays(MediaService.GracePeriodDays + 1));
+        var purged = await h.Service.PurgeRemovedAsync();
+
+        purged.Should().Be(1);
+        h.Store.Deleted.Should().Contain(key);
+        h.Store.Objects.Should().NotContainKey(key);
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Key == key))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_picture_taken_down_inside_the_grace_period_stays_and_a_live_one_is_never_touched()
+    {
+        await using var h = new Harness();
+        var actor = Guid.NewGuid();
+        var removedKey = h.Put($"clubs/{LaunchTenant.ClubId:N}-cover-{Harness.Hash(Png)[..16]}.png", Png);
+        (await h.Service.CommitClubCoverAsync(removedKey, actor)).Success.Should().BeTrue();
+        (await h.Service.RemoveClubCoverAsync(actor)).Success.Should().BeTrue();
+        var liveKey = h.Put($"clubs/{LaunchTenant.ClubId:N}-logo-{Harness.Hash(Png)[..16]}.png", Png);
+        (await h.Service.CommitClubLogoAsync(liveKey, actor)).Success.Should().BeTrue();
+
+        h.Host.Clock.Advance(TimeSpan.FromDays(1));
+        var purged = await h.Service.PurgeRemovedAsync();
+
+        purged.Should().Be(0);
+        h.Store.Deleted.Should().BeEmpty();
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Key == removedKey))).Should().Be(1);
+        (await h.Db(db => db.MediaAssets.CountAsync(a => a.Key == liveKey))).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Gallery_images_take_the_next_order_and_the_thirteenth_is_refused()
     {
         await using var h = new Harness();

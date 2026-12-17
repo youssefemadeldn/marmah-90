@@ -19,4 +19,8 @@ public interface IMediaService
     Task<ServiceResult<MediaUploadTicketDto>> PresignAvatarAsync(string? contentType, long bytes, string? sha256, Guid userId, CancellationToken ct = default);
     Task<ServiceResult<MediaAssetDto>> CommitAvatarAsync(string key, Guid userId, CancellationToken ct = default);
     Task<ServiceResult> RemoveAvatarAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>Deletes the objects of pictures taken down more than the grace period ago, and their rows.
+    /// Returns how many objects went. Run by a job, never by a request.</summary>
+    Task<int> PurgeRemovedAsync(CancellationToken ct = default);
 }

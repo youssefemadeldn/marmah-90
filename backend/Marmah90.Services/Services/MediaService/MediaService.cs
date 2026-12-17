@@ -38,6 +38,11 @@ public class MediaService(
     public const int MaxGalleryImages = 12;
     public const int MaxUploadsPerHour = 20;
 
+    /// <summary>How long a taken-down picture stays in the bucket after its row says Removed. The window
+    /// exists so a removal made by mistake can be undone: the object is still there and the row can be
+    /// put back. A job deletes the object when the window has passed.</summary>
+    public const int GracePeriodDays = 30;
+
     public Task<ServiceResult<MediaUploadTicketDto>> PresignClubLogoAsync(
         string? contentType, long bytes, string? sha256, Guid actorId, CancellationToken ct = default)
         => PresignAsync(MediaSurface.ClubLogo, contentType, bytes, sha256, actorId, ct);
@@ -246,6 +251,44 @@ public class MediaService(
         await AuditAsync(userId, null, "user.avatar.removed", new { });
         await unitOfWork.SaveChangesAsync();
         return ServiceResult.Ok("Photo removed");
+    }
+
+    /// <summary>
+    /// The end of the grace period: a picture whose row says Removed and whose RemovedAt is older than the
+    /// window loses its object and then its row. The object goes first, so a store that refuses leaves the
+    /// row in place for the next cycle rather than a row pointing at nothing. Called by a job.
+    /// </summary>
+    public async Task<int> PurgeRemovedAsync(CancellationToken ct = default)
+    {
+        var cutoff = clock.UtcNow.AddDays(-GracePeriodDays);
+        var repo = unitOfWork.Repository<MediaAsset, Guid>();
+        var due = (await repo.ListAllAsync())
+            .Where(a => a.Status == MediaStatus.Removed && a.RemovedAt is not null && a.RemovedAt <= cutoff)
+            .ToList();
+        if (due.Count == 0) return 0;
+
+        var purged = 0;
+        foreach (var stale in due)
+        {
+            // Through the tracked set, the same way RemoveAsync does it: the list above is AsNoTracking.
+            var asset = await repo.GetByIdAsync(stale.Id);
+            if (asset is null) continue;
+            try
+            {
+                await mediaStore.DeleteAsync(asset.Key, ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Grace period could not delete {Key}; the row stays for the next cycle", asset.Key);
+                continue;
+            }
+            repo.Delete(asset);
+            purged++;
+        }
+
+        if (purged > 0) await unitOfWork.SaveChangesAsync();
+        logger.LogInformation("Grace period deleted {Purged} taken-down pictures", purged);
+        return purged;
     }
 
     /// <summary>

@@ -101,6 +101,7 @@ public static class ServiceRegistration
         services.AddHostedService<ReminderService>();
         services.AddHostedService<AnnouncementDispatchService>();
         services.AddHostedService<SlotGenerationService>();
+        services.AddHostedService<MediaGracePeriodService>();
 
         return services;
     }

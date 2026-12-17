@@ -6,6 +6,7 @@ using Marmah90.Services.Abstractions;
 using Marmah90.Services.Helper;
 using Marmah90.Services.Services.AnnouncementService;
 using Marmah90.Services.Services.BookingService;
+using Marmah90.Services.Services.MediaService;
 using Marmah90.Services.Services.SlotService;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -138,6 +139,35 @@ public class SlotGenerationService(IServiceScopeFactory scopeFactory, ILogger<Sl
             catch (Exception ex)
             {
                 logger.LogError(ex, "{Job} cycle failed", nameof(SlotGenerationService));
+            }
+        }
+        while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken));
+    }
+}
+
+// The other end of a takedown. A picture the portal removed keeps its object for the grace period so the
+// removal can be undone; once the window has passed this job deletes the object and the row. Runs every
+// six hours and at start, so a deploy does not leave a due picture waiting for the next tick.
+public class MediaGracePeriodService(IServiceScopeFactory scopeFactory, ILogger<MediaGracePeriodService> logger)
+    : BackgroundService
+{
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        do
+        {
+            try
+            {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                // Every club's pictures, so cross-tenant: a club-scoped context would see one club's rows.
+                scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+                await scope.ServiceProvider.GetRequiredService<IMediaService>().PurgeRemovedAsync(stoppingToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "{Job} cycle failed", nameof(MediaGracePeriodService));
             }
         }
         while (!stoppingToken.IsCancellationRequested && await timer.WaitForNextTickAsync(stoppingToken));
