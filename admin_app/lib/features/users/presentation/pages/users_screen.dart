@@ -1,12 +1,14 @@
 import '../../../../../core/helpers/format_helper.dart';
 import '../../../../../core/keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/constants/spacing_constants.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/helpers/dialog_helper.dart';
 import '../../../../core/helpers/launch_helper.dart';
+import '../../../../core/helpers/media_helper.dart';
 import '../../../../core/helpers/snack_bar_helper.dart';
 import '../../../../core/l10n/l10n_extension.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -130,6 +132,8 @@ class _UserCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                _MemberAvatar(user: user),
+                SizedBox(width: AppSpacing.s12),
                 Expanded(child: Text(user.fullName, style: AppTextStyles.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (user.isBlocked) Text(l10n.blocked, style: AppTextStyles.labelSmall.copyWith(color: AppColors.error)),
               ],
@@ -158,4 +162,57 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The member's picture, or their initials where there is none.
+///
+/// G-MEDIA-04 asks for the same thing on both screens: "the account screen and the users list draw the
+/// photo, initials where there is none". The account screen had this; the users list drew no picture at all,
+/// so the goal was half built. The key is per member rather than per card (`users.avatar.<id>`) because the
+/// question a walk asks is about this person's picture, not about which row it sits in.
+class _MemberAvatar extends StatelessWidget {
+  final AppUser user;
+  const _MemberAvatar({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = absoluteMediaUrl(user.avatarUrl);
+    return ClipOval(
+      key: UsersKeys.avatar(user.id),
+      child: SizedBox(
+        width: 40.r,
+        height: 40.r,
+        child: photo == null
+            ? _initialsTile(user)
+            : Image.network(
+                photo,
+                key: UsersKeys.avatarPhoto(user.id),
+                fit: BoxFit.cover,
+                // A picture that will not load leaves the initials rather than an empty circle: the list is
+                // a list of people, and a hole where a face should be says less than their letters.
+                errorBuilder: (_, _, _) => _initialsTile(user),
+              ),
+      ),
+    );
+  }
+
+  Widget _initialsTile(AppUser user) => Container(
+        color: AppColors.primaryContainer,
+        alignment: Alignment.center,
+        child: Text(
+          _initialsOf(user),
+          key: UsersKeys.avatarInitials(user.id),
+          style: AppTextStyles.labelSmall.copyWith(color: AppColors.onPrimaryContainer),
+        ),
+      );
+}
+
+/// The letters the card draws when there is no photo, from the name and falling back to the email. The same
+/// rule the account screen uses for its own circle.
+String _initialsOf(AppUser user) {
+  final src = user.fullName.trim().isNotEmpty ? user.fullName.trim() : user.email.trim();
+  if (src.isEmpty) return '?';
+  final parts = src.split(RegExp(r'[\s@.]+')).where((e) => e.isNotEmpty).toList();
+  final first = parts.first.characters.first;
+  return (parts.length > 1 ? first + parts[1].characters.first : first).toUpperCase();
 }

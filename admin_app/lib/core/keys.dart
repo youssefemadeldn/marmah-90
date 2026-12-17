@@ -215,6 +215,14 @@ class UsersKeys {
   /// One per user card: `users.callButton.<user id>`, `users.blockButton.<user id>`.
   static ValueKey<String> callButton(String userId) =>
       ValueKey('users.callButton.$userId');
+
+  /// The picture on a user card, or the initials that stand in for it, keyed per member rather than per
+  /// row: `users.avatar.<user id>`, and inside it exactly one of `users.avatarPhoto.<user id>` or
+  /// `users.avatarInitials.<user id>`. G-MEDIA-04's pass is "the photo, initials where there is none", so a
+  /// walk has to be able to say which of the two it is looking at without matching widget types.
+  static ValueKey<String> avatar(String userId) => ValueKey('users.avatar.$userId');
+  static ValueKey<String> avatarPhoto(String userId) => ValueKey('users.avatarPhoto.$userId');
+  static ValueKey<String> avatarInitials(String userId) => ValueKey('users.avatarInitials.$userId');
   static ValueKey<String> blockButton(String userId) =>
       ValueKey('users.blockButton.$userId');
 
@@ -294,6 +302,10 @@ class AccountKeys {
   static const Key announcementsTile = Key('account.announcementsTile');
   static const Key avatarUploadButton = Key('account.avatarUploadButton');
   static const Key avatarProgress = Key('account.avatarProgress');
+
+  /// The two states of the account's circle: the photo, or the initials that stand in for it.
+  static const Key avatarPhoto = Key('account.avatarPhoto');
+  static const Key avatarInitials = Key('account.avatarInitials');
   static const Key languageSelector = Key('account.languageSelector');
   static const Key logoutButton = Key('account.logoutButton');
 

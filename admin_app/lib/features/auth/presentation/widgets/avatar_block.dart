@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,6 +32,11 @@ class AvatarBlock extends StatefulWidget {
 }
 
 class _AvatarBlockState extends State<AvatarBlock> {
+  /// Walk builds only: `--dart-define=WALK_PICKER_ASSET=...` replaces the system picker and the cropper with
+  /// a bundled picture, because neither is inside the Flutter tree and a walk cannot drive them. The button
+  /// and the upload are real, so a walk proves the plumbing and the screen, never the picker itself.
+  static const String _walkPickerAsset = String.fromEnvironment('WALK_PICKER_ASSET');
+
   late String? _avatarUrl = widget.initialAvatarUrl;
   bool _uploading = false;
   double _progress = 0;
@@ -59,6 +65,14 @@ class _AvatarBlockState extends State<AvatarBlock> {
 
   Future<void> _pick() async {
     final l10n = context.l10n;
+    if (_walkPickerAsset.isNotEmpty) {
+      // The bundled picture goes through the same downscale and the same presign, upload and commit as a
+      // picked one; only the picking is stubbed.
+      final data = await rootBundle.load(_walkPickerAsset);
+      final bytes = await downscaleBytesToWebp(bytes: data.buffer.asUint8List(), target: avatarTarget);
+      await _uploadBytes(bytes);
+      return;
+    }
     try {
       final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (picked == null) return;
@@ -82,6 +96,17 @@ class _AvatarBlockState extends State<AvatarBlock> {
   }
 
   Future<void> _upload(String path) async {
+    final Uint8List bytes;
+    try {
+      bytes = await downscaleToWebp(path: path, target: avatarTarget);
+    } catch (_) {
+      if (mounted) setState(() => _message = context.l10n.accountPhotoFailed);
+      return;
+    }
+    await _uploadBytes(bytes);
+  }
+
+  Future<void> _uploadBytes(Uint8List bytes) async {
     final l10n = context.l10n;
     setState(() {
       _uploading = true;
@@ -89,7 +114,6 @@ class _AvatarBlockState extends State<AvatarBlock> {
       _message = null;
     });
     try {
-      final Uint8List bytes = await downscaleToWebp(path: path, target: avatarTarget);
       final ticket = await _api.presignAvatar(
         contentType: 'image/webp',
         bytes: bytes.length,
@@ -140,16 +164,18 @@ class _AvatarBlockState extends State<AvatarBlock> {
                         alignment: Alignment.center,
                         child: Text(
                           widget.initials,
+                          key: AccountKeys.avatarInitials,
                           style: AppTextStyles.headlineMedium.copyWith(color: AppColors.onPrimaryContainer),
                         ),
                       )
                     : Image.network(
                         photo,
+                        key: AccountKeys.avatarPhoto,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => Container(
                           color: AppColors.primaryContainer,
                           alignment: Alignment.center,
-                          child: Text(widget.initials, style: AppTextStyles.headlineMedium),
+                          child: Text(widget.initials, key: AccountKeys.avatarInitials, style: AppTextStyles.headlineMedium),
                         ),
                       ),
               ),

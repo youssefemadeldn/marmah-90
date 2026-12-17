@@ -116,6 +116,18 @@ final _adminBooking = AdminBooking(
 
 const _user = AppUser(id: 'u1', fullName: 'Ahmed', phone: '0100', email: 'ahmed@example.test', isBlocked: false, bookingsCount: 2);
 
+/// The same list with one member who has a picture, so the guard can hold both states of the card: the photo
+/// where there is one and the initials where there is not, which is exactly what G-MEDIA-04 asks for.
+const _userWithPhoto = AppUser(
+  id: 'u2',
+  fullName: 'Mona Ali',
+  phone: '0101',
+  email: 'mona@example.test',
+  isBlocked: false,
+  bookingsCount: 1,
+  avatarUrl: 'https://pub-test.r2.dev/users/u2-avatar.webp',
+);
+
 final _scheduledAnnouncement = Announcement(
   id: 'a-sched',
   title: 'Closed tonight',
@@ -236,7 +248,7 @@ class _FakeBookings implements BookingsRepository {
 
 class _FakeUsers implements UsersRepository {
   @override
-  Future<Either<Failure, UsersPage>> list({String? query, required int page}) async => Right(UsersPage([_user], hasMore: false));
+  Future<Either<Failure, UsersPage>> list({String? query, required int page}) async => Right(UsersPage([_user, _userWithPhoto], hasMore: false));
 
   @override
   Future<Either<Failure, AppUser>> setBlocked(String id, bool isBlocked) async => Right(_user);
@@ -447,6 +459,12 @@ void main() {
     _expectAll(UsersKeys.all, 'users');
     expect(find.byKey(UsersKeys.callButton('u1')), findsOneWidget, reason: 'users is missing the key for a user\'s call button');
     expect(find.byKey(UsersKeys.blockButton('u1')), findsOneWidget, reason: 'users is missing the key for a user\'s block button');
+    // The card draws the member's picture, or their initials where there is none: one of the two, never both,
+    // and the walk that proves G-MEDIA-04 says which one it found.
+    expect(find.byKey(UsersKeys.avatarInitials('u1')), findsOneWidget, reason: 'a member with no picture does not draw initials');
+    expect(find.byKey(UsersKeys.avatarPhoto('u1')), findsNothing, reason: 'a member with no picture draws a photo');
+    expect(find.byKey(UsersKeys.avatarPhoto('u2')), findsOneWidget, reason: 'a member with a picture does not draw it');
+    expect(find.byKey(UsersKeys.avatarInitials('u2')), findsNothing, reason: 'a member with a picture still draws initials');
   });
 
   testWidgets('settings form', (tester) async {
@@ -479,6 +497,8 @@ void main() {
     _expectAll(const [ClubMediaKeys.logoUploadButton], 'account');
     // The staff account's own photo: the button that changes it.
     _expectAll(const [AccountKeys.avatarUploadButton], 'account');
+    // The circle's two states: an account with no photo draws its initials.
+    _expectAll(const [AccountKeys.avatarInitials], 'account');
   });
 
   testWidgets('announcement composer', (tester) async {

@@ -13,5 +13,6 @@ class UserResponse {
         email: json['email'] as String,
         isBlocked: json['isBlocked'] as bool,
         bookingsCount: json['bookingsCount'] as int? ?? 0,
+        avatarUrl: json['avatarUrl'] as String?,
       );
 }
