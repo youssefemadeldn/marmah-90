@@ -15,7 +15,8 @@ import 'dart:io' show Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show FlutterError, debugPrint;
-import 'package:flutter/widgets.dart' show FocusManager, Key, Scrollable, ValueKey;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/widgets.dart' show FocusManager, Key, Scrollable, ScrollableState, ValueKey;
 import 'package:material_ui/material_ui.dart' show BackButton;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,8 @@ import 'package:player_app/features/slots/domain/entities/slot.dart'
 import 'package:player_app/features/bookings/presentation/pages/hold_screen.dart' show HoldScreen;
 import 'package:player_app/features/bookings/presentation/widgets/booking_card.dart'
     show BookingCard;
+import 'package:player_app/features/slots/presentation/cubit/slots_cubit/slots_cubit.dart';
+import 'package:player_app/features/slots/presentation/cubit/slots_cubit/slots_state.dart';
 import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart'
     show SlotCard;
 import 'package:player_app/core/monitoring/monitoring_service.dart'
@@ -620,18 +623,21 @@ Future<Finder> availableSlotCard(WidgetTester tester, {void Function(DateTime da
   );
 }
 
-/// Puts the board back on [day], the way a person taps that day in the strip. Returns whether the day's
-/// cards were built afterwards; a day outside the strip cannot be reached and says so.
+/// Puts the board back on [day] and waits for that day's response, not the
+/// previous day's cards, which stay mounted while the request is in flight.
 Future<bool> selectDay(WidgetTester tester, DateTime day) async {
   final tab = find.byKey(HomeKeys.dayTab(day));
   if (tab.evaluate().isEmpty) return false;
+  final cubit = tester.element(tab).read<SlotsCubit>();
+  await tester.ensureVisible(tab);
   await tester.tap(tab);
   await tester.pump();
-  return pumpUntil(
-    tester,
-    () => byKeyPrefix('home.slotCard.').evaluate().isNotEmpty,
-    timeout: const Duration(seconds: 30),
-  );
+  return pumpUntil(tester, () {
+    final state = cubit.state;
+    return state is SlotsLoaded &&
+        !state.refreshingSlots &&
+        isoDate(state.selected) == isoDate(day);
+  }, timeout: const Duration(seconds: 30));
 }
 
 /// The bookable card on the board that is showing right now, or null when there is none.
@@ -699,13 +705,25 @@ Future<Finder?> availableCardOnThisBoard(WidgetTester tester) async {
 /// slot it had just released, because the board came back at the top of the day.
 Future<void> scrollBoardToSlot(WidgetTester tester, String slotId) async {
   final card = find.byKey(HomeKeys.slotCard(slotId));
-  if (card.evaluate().isNotEmpty) return;
-  for (var scrolls = 0; scrolls < 12 && card.evaluate().isEmpty; scrolls++) {
-    final list = find.byKey(HomeKeys.slotList);
-    if (list.evaluate().isEmpty) break;
-    await tester.drag(list, const Offset(0, -420));
+  final list = find.byKey(HomeKeys.slotList);
+  final scrollable = find.descendant(of: list, matching: find.byType(Scrollable));
+  if (scrollable.evaluate().isEmpty) return;
+  if (card.evaluate().isEmpty) {
+    // A retained offset can put the target above the viewport. In run 50120865123
+    // the booked card was in the early morning, but the first screenshot after
+    // looking for it showed only afternoon and evening slots on the correct day.
+    final position = tester.state<ScrollableState>(scrollable.first).position;
+    position.jumpTo(position.minScrollExtent);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    for (var scrolls = 0; scrolls < 16 && card.evaluate().isEmpty; scrolls++) {
+      await tester.drag(list, const Offset(0, -280));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+  if (card.evaluate().isNotEmpty) {
+    await tester.ensureVisible(card);
+    await tester.pump();
   }
 }
 
