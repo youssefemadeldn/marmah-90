@@ -272,10 +272,12 @@ the board does not have.
 **The answer, in two halves.** A walk should not depend on a previous run having tidied up, so G-ADMIN-10 now
 looks forward from tomorrow to the first day that has a slot it can book, up to a week, and fails only if the
 whole week is empty. And staging should not fill with our bookings, so `scripts/cleanup-walk-data.sh` runs
-always at the end of both emulator jobs: it cancels the bookings and deletes the slots whose ids the walks
-themselves printed (`== harness: created booking <id>`, `== harness: created slot <id>`), and it reports what
-it cleared and what it left. It never touches a row the harness did not name, and it never deletes an
-account: it says how many walk accounts it left alone instead.
+always at the end of the regular player and admin emulator jobs. It deletes only slots named by the harness
+and reports deletions, already-absent slots and refusals separately. The harness records the exact held booking
+ID. Cleanup searches the admin users endpoint for exact walk emails registered in that run, then cancels only
+active player bookings whose booking-detail UserId matches a verified account ID. It reports skips when that
+proof is missing and never changes accounts. The forward search remains useful when a prior run could not
+clean up or older walk bookings still occupy the board.
 
 **What this costs the next person if it is forgotten.** A day with no bookable slot looks exactly like an app
 bug, and it is not one. If a walk that needs an Available slot starts failing on a day that should have

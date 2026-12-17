@@ -1,28 +1,15 @@
 #!/usr/bin/env bash
-# Clears what the walks left on staging: the bookings they made, then the slots they added.
-#
-# Why it exists. Every walk that confirms a booking leaves it behind - G-MEDIA-04 confirms one on
-# purpose and says so in its own header - and nothing cancelled them. By 17 December 2026 the board had
-# seven confirmed bookings on today and four on the 18th, all from walk accounts, and G-ADMIN-10 could
-# not find an Available slot to book on the day it looked at (runs 50091057214, 50097512503). A day with
-# no bookable slot is not a walk problem; it is our own data filling the board.
-#
-# What it touches, and only this:
-#   - bookings whose id a walk printed as "== harness: created booking <id>";
-#   - slots whose id a walk printed as "== harness: created slot <id>" (delegated to
-#     cleanup-walk-slots.sh, which already did that part).
-# A row the harness did not name is never touched, whatever it is. It never deletes an account: the walk
-# accounts stay, and this script says how many it left alone so that is visible and not silent.
-#
-# It runs always and it never fails the run: by the time it runs the walks have been judged, and a
-# staging row that outlives one run is not worth a red build.
-
+# Staging only. Booking candidates and newly registered email addresses come from the current
+# harness evidence. The admin API must confirm the exact email and that its user ID equals
+# the booking's UserId before cancellation. Slots are handled by the existing ID-only cleanup.
 set -uo pipefail
 
-API="${STAGING_API_URL:?}"
-EVIDENCE="${WALK_EVIDENCE_GLOB:-*_app/build/emulator-evidence/*/walk.log}"
-ADMIN_EMAIL="${MARMAH_STAGING_ADMIN_EMAIL:-}"
-ADMIN_PASSWORD="${MARMAH_STAGING_ADMIN_PASSWORD:-}"
+if [ "${STAGING_API_URL:-}" != 'https://marmah-staging-api.169.58.64.110.sslip.io/api/v1' ]; then
+  echo '== walk-data cleanup: skipped; API is not the staging endpoint'
+  exit 0
+fi
+API="$STAGING_API_URL"
+EVIDENCE="${WALK_EVIDENCE_GLOB:-*_app/build/emulator-evidence/*/walk.log *_app/build/emulator-evidence/*/logcat.txt}"
 
 say() { echo "== walk-data cleanup: $*"; }
 
@@ -32,7 +19,7 @@ logs=$(cat $EVIDENCE 2>/dev/null)
 uuid='[0-9a-f]\{8\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{4\}-[0-9a-f]\{12\}'
 bookings=$(printf '%s' "$logs" | grep -o "harness: created booking $uuid" | awk '{print $NF}' | sort -u)
 slots=$(printf '%s' "$logs" | grep -o "harness: created slot $uuid" | awk '{print $NF}' | sort -u)
-accounts=$(printf '%s' "$logs" | grep -o 'walk-[a-z0-9-]*@example\.test' | sort -u)
+accounts=$(printf '%s' "$logs" | grep -oE 'harness: registered walk account walk-[a-z0-9-]+-[0-9]{13}@example\.test([[:space:]]|$)' | awk '{print $NF}' | sort -u)
 
 booking_count=$(printf '%s' "$bookings" | grep -c . || true)
 slot_count=$(printf '%s' "$slots" | grep -c . || true)
@@ -45,43 +32,54 @@ if [ "$booking_count" -eq 0 ] && [ "$slot_count" -eq 0 ]; then
   exit 0
 fi
 
-if [ -z "$ADMIN_EMAIL" ] || [ -z "$ADMIN_PASSWORD" ]; then
-  say "no admin account in the environment, so what the walks left stays behind"
-  exit 0
-fi
-
-token=$(curl -sS -X POST "$API/auth/login" -H 'Content-Type: application/json' \
-  -d "$(jq -cn --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" '{email:$e,password:$p}')" \
-  | jq -er '.data.accessToken // empty') || {
-  say "the API refused the admin sign-in, so what the walks left stays behind"
-  exit 0
-}
-if [ -z "$token" ]; then
-  say "the admin sign-in returned no token, so what the walks left stays behind"
-  exit 0
-fi
-
-# Bookings first: a slot that still carries a booking cannot be deleted.
 cancelled=0
-already_gone=0
-booking_kept=0
-while read -r booking; do
-  [ -n "$booking" ] || continue
-  status=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$API/admin/bookings/$booking" \
-    -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
-    -d '{"reason":"Walk data cleanup"}' 2>/dev/null || echo "000")
-  say "booking $booking: $status"
-  case "$status" in
-    2*) cancelled=$((cancelled + 1)) ;;
-    # Already gone is not the same as cancelled by us, and saying so is the difference between a report
-    # someone can trust and one that rounds everything to success.
-    404) already_gone=$((already_gone + 1)) ;;
-    *) booking_kept=$((booking_kept + 1)) ;;
-  esac
-done <<<"$bookings"
-
-say "cancelled $cancelled booking(s) the walks made; $already_gone were already gone; $booking_kept left behind (the API's answer is above)"
-say "left $account_count walk account(s) alone: this clears bookings and slots, never an account"
+already_absent=0
+skipped=0
+failed=0
+if [ "$booking_count" -gt 0 ]; then
+  token=''
+  if [ "$account_count" -gt 0 ] && [ -n "${MARMAH_STAGING_ADMIN_EMAIL:-}" ] && [ -n "${MARMAH_STAGING_ADMIN_PASSWORD:-}" ]; then
+    token=$(jq -cn --arg e "$MARMAH_STAGING_ADMIN_EMAIL" --arg p "$MARMAH_STAGING_ADMIN_PASSWORD" '{email:$e,password:$p}' \
+      | curl -fsS --max-time 20 -H 'Content-Type: application/json' --data-binary @- "$API/auth/login" \
+      | jq -er '.data.accessToken | select(type == "string" and length > 0)') || token=''
+  fi
+  verified_ids=''
+  if [ -n "$token" ]; then
+    while read -r email; do
+      result=$(curl -fsS --max-time 20 -G "$API/admin/users" -H "Authorization: Bearer $token" \
+        --data-urlencode "q=$email" --data-urlencode pageSize=25) || continue
+      id=$(jq -er --arg email "$email" '[.data[] | select(.email == $email) | .id] | select(length == 1) | .[0] | select(type == "string" and test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"))' <<<"$result") || continue
+      verified_ids+="$id"$'\n'
+    done <<<"$accounts"
+  fi
+  while read -r booking; do
+    [ -n "$booking" ] || continue
+    if [ -z "$verified_ids" ]; then
+      say "booking $booking: skipped; no walk account was verified by the API"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    detail=$(curl -fsS --max-time 20 "$API/admin/bookings/$booking" -H "Authorization: Bearer $token") || detail=''
+    owner=$(jq -er --arg id "$booking" '.data | select(.id == $id and .createdByAdmin == false and (.status == "Confirmed" or .status == "Held")) | .userId | select(type == "string" and length > 0)' <<<"$detail") || owner=''
+    if [ -z "$owner" ] || ! grep -Fxq -- "$owner" <<<"$verified_ids"; then
+      say "booking $booking: skipped; not active or booking ownership was not verified"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    response_file=$(mktemp) || { failed=$((failed + 1)); continue; }
+    status=$(curl -sS --max-time 20 -o "$response_file" -w '%{http_code}' -X DELETE "$API/admin/bookings/$booking" \
+      -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"reason":"Walk data cleanup"}') || status=000
+    rm -f "$response_file"
+    say "verified walk booking $booking: cancellation HTTP $status"
+    case "$status" in
+      2*) cancelled=$((cancelled + 1)) ;;
+      404) already_absent=$((already_absent + 1)) ;;
+      *) failed=$((failed + 1)) ;;
+    esac
+  done <<<"$bookings"
+fi
+say "cancelled $cancelled booking(s); $already_absent already absent; $skipped skipped; $failed cancellation(s) failed"
+say "left $account_count named walk account(s) alone; no account is ever deleted"
 
 # Then the slots, which cleanup-walk-slots.sh already knows how to find and delete.
 WALK_EVIDENCE_GLOB="$EVIDENCE" bash "$(dirname "$0")/cleanup-walk-slots.sh"

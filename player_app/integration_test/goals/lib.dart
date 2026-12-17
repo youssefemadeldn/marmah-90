@@ -24,6 +24,7 @@ import 'package:player_app/core/constants/api_constants.dart';
 import 'package:player_app/core/keys.dart';
 import 'package:player_app/features/slots/domain/entities/slot.dart'
     show SlotStatus;
+import 'package:player_app/features/bookings/presentation/pages/hold_screen.dart' show HoldScreen;
 import 'package:player_app/features/bookings/presentation/widgets/booking_card.dart'
     show BookingCard;
 import 'package:player_app/features/slots/presentation/pages/home_screen/slot_card.dart'
@@ -462,6 +463,7 @@ Future<WalkAccount> registerWalkAccount(
   // door. Every goal that registers expects the board next, so it is opened here, once, rather
   // than in each of them (run 49274851887: G-PLAYER-06 waited 30s for a board it never opened).
   await enterFirstClub(tester);
+  debugPrint('== harness: registered walk account ${account.email}');
   return account;
 }
 
@@ -767,6 +769,10 @@ Future<void> confirmHold(WidgetTester tester) async {
     reason: 'the hold screen shows no confirm button (waited 30s for '
         '${HoldKeys.confirmButton})',
   );
+  // Read the exact booking from the hold screen before confirming. The first card on
+  // My bookings may belong to another slot, or may not have loaded yet.
+  final bookingId = tester.widget<HoldScreen>(find.byType(HoldScreen)).args.bookingId;
+  debugPrint('== harness: created booking $bookingId');
   await tester.tap(find.byKey(HoldKeys.confirmButton));
   final landed = await pumpUntil(
     tester,
@@ -779,18 +785,6 @@ Future<void> confirmHold(WidgetTester tester) async {
     reason: 'confirming did not land on My bookings (waited 45s for '
         '${MyBookingsKeys.upcomingTab})',
   );
-  // The booking this walk just made, in the same shape the admin harness uses for the slots it adds, so
-  // scripts/cleanup-walk-data.sh can cancel exactly this one and nothing else. A walk that confirms a
-  // booking and leaves it is what filled staging's board until a day had nothing bookable on it.
-  final card = find.byWidgetPredicate(
-    (w) =>
-        w.key is ValueKey<String> &&
-        (w.key as ValueKey<String>).value.startsWith('myBookings.card.'),
-  );
-  if (card.evaluate().isNotEmpty) {
-    final key = (tester.widget(card.first).key as ValueKey<String>).value;
-    debugPrint('== harness: created booking ${key.substring('myBookings.card.'.length)}');
-  }
 }
 
 /// Cancels the booking this walk just made, through the app.

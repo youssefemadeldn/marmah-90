@@ -284,14 +284,8 @@ jobs:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
         run: bash scripts/cleanup-goal-state.sh
-      - name: Clear the bookings and slots the player walks left
-        # Always, and it never fails the run. The ids come from the walks' own
-        # "== harness: created booking <id>" and "== harness: created slot <id>"
-        # lines, so a row the harness did not create is never touched, and it says
-        # how many accounts it left alone rather than sweeping them. A walk that
-        # confirms a booking leaves it by design; without this, those bookings fill
-        # staging's board until a day has nothing bookable on it (G-ADMIN-10, runs
-        # 50091057214 and 50097512503).
+      - name: Report walk bookings and clear harness-created slots
+        # Booking cancellation requires a server-verified match to a walk account registered in this run.
         if: always()
         env:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
@@ -544,12 +538,8 @@ jobs:
             exit 1
           fi
           echo "no 'Crashlytics not configured' lines in the device log"
-      - name: Clear the bookings and slots the admin walks left
-        # Always, and it never fails the run: by now the walks have been judged, and
-        # a row a failed walk left behind is not worth a red build. A walk deletes its
-        # own slot as its last step, so only a failed walk leaves one. The ids come
-        # from the walks' own "== harness: created slot <id>" and "created booking
-        # <id>" lines, so a row the harness did not create is never touched.
+      - name: Report walk bookings and clear harness-created slots
+        # Only slot IDs named by the harness can be deleted.
         if: always()
         env:
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
