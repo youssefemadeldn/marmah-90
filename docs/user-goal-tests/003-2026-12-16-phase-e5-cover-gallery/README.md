@@ -63,3 +63,32 @@ network errors after three attempts, so G-MEDIA-04 was not walked there.
 `ClubCardDto` carries `coverUrl`, and the player app's club card draws it above the row when the club has
 one. A club with no pictures looks exactly as it did before this phase. That is the half of G-MEDIA-09 that
 needs the player app to draw a cover at all; the takedown itself is the next phase.
+
+## Run 49934267373: the gallery step finally counts what it uploads
+
+The earlier pass in this file was not worth having: the walk was green while changing nothing, because the
+seam uploaded the same three files every run and the key carries the hash of the bytes, so the adds were the
+same three objects reused and the count never moved. Three fixes went in after that, and this run is the
+first that exercised all of them.
+
+From the job log, in order:
+
+- `reset-gallery`: "the gallery holds 0 picture(s) before the reset", "removed 0 picture(s); the gallery now
+  holds 0". The reset runs through the club admin's own `DELETE /admin/club/gallery/{id}` and is quiet when
+  there is nothing to do.
+- `G-MEDIA-02 gallery before: count 0, tiles 0`, then `after upload 1: count 1, tiles 1`, `after upload 2:
+  count 2, tiles 2`, `after upload 3: count 3, tiles 3`. The seam's per-run bytes (`WALK_RUN_NONCE`, from the
+  workflow's run id) made three new objects instead of three reused ones.
+- The strict assertions held: the count rose by exactly three, the grid drew three more tiles, and the three
+  tiles draw three different URLs.
+- `walks: walked 12 of 12 admin walks; failed: admin-G-ADMIN-10`.
+
+The screenshot `G-MEDIA-02-06-gallery-three.png` from `emulator-admin-49934267373` was looked at, not only
+named: the club's pictures block with the gallery heading and the count "3 من 12", three distinct pictures -
+pink, blue and green - each with its own remove control, and the add button beneath them.
+
+What this run does not carry: G-ADMIN-10 went red in the same job. The seed worked ("seeding 2026-12-18, 13
+Available, nothing to add"), the walk opened that day, and `POST /admin/bookings` answered 201 Created, but
+the slot card did not show the customer's name within 25 seconds. The booking exists on the server and the
+board did not draw it - recorded here because it is the same day-and-board disagreement the player walks hit
+after midnight, not because it is media.
