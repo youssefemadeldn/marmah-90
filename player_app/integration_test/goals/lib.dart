@@ -513,7 +513,11 @@ const Duration cancelWindowLead = Duration(hours: 3);
 /// five Available slots below them were not built yet. So the walk scrolls the
 /// board the way a person does, and stops as soon as a card beyond the cancel
 /// lead is built.
-Future<Finder> availableSlotCard(WidgetTester tester) async {
+/// [onDay] is told which day the card it returns belongs to. The walk that holds a slot and then reads it
+/// from another account needs that day: the board always opens on today, and this helper moves the strip
+/// forward when today has nothing bookable, so a card found on the 18th is not on the board the next
+/// account lands on (run 50061351797: G-MEDIA-04 held a slot on the 18th and asserted it on today's board).
+Future<Finder> availableSlotCard(WidgetTester tester, {void Function(DateTime day)? onDay}) async {
   // The marketplace is the front door, and a walk can arrive here still standing on it. Open a
   // club before asking for the board rather than reporting an empty day that was never opened.
   if (onScreen(ClubsKeys.list)) {
@@ -562,13 +566,30 @@ Future<Finder> availableSlotCard(WidgetTester tester) async {
       }
     }
     final card = await availableCardOnThisBoard(tester);
-    if (card != null) return card;
+    if (card != null) {
+      onDay?.call(DateTime(day.year, day.month, day.day));
+      return card;
+    }
     tried.add('${isoDate(day)}: no bookable card');
   }
   fail(
     'the board shows no Available slot card on any of the days tried '
     '(${tried.join('; ')}), so a booking goal cannot start; every slot on '
     'those days is taken, running, closed or past',
+  );
+}
+
+/// Puts the board back on [day], the way a person taps that day in the strip. Returns whether the day's
+/// cards were built afterwards; a day outside the strip cannot be reached and says so.
+Future<bool> selectDay(WidgetTester tester, DateTime day) async {
+  final tab = find.byKey(HomeKeys.dayTab(day));
+  if (tab.evaluate().isEmpty) return false;
+  await tester.tap(tab);
+  await tester.pump();
+  return pumpUntil(
+    tester,
+    () => byKeyPrefix('home.slotCard.').evaluate().isNotEmpty,
+    timeout: const Duration(seconds: 30),
   );
 }
 

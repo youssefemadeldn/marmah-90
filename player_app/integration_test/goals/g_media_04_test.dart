@@ -66,12 +66,17 @@ void main() {
       expect(drawn, isTrue, reason: 'the first account never drew its own photo');
     });
 
+    // The day the held slot belongs to, so the second account can be put on the same board. The board
+    // always opens on today and availableSlotCard moves forward when today has nothing bookable, which is
+    // what put the held slot on another day in run 50061351797.
+    DateTime? heldDay;
+
     await walk.step(tester, 'hold', 'The first player holds a slot and confirms it', () async {
       // The photo step left the player on Profile; the board is where a slot can be held.
       await tester.tap(find.byKey(ShellKeys.homeTab));
       await tester.pump(const Duration(milliseconds: 600));
       await enterFirstClub(tester);
-      slotId = await holdSlot(tester, await availableSlotCard(tester));
+      slotId = await holdSlot(tester, await availableSlotCard(tester, onDay: (day) => heldDay = day));
       // The hold screen cannot be left with Back - the app blocks a root pop - and releasing the hold
       // would take the booking away, which is the one thing this walk needs to keep. So the booking is
       // confirmed, which is also the state a player would actually leave on the board.
@@ -116,6 +121,13 @@ void main() {
 
     await walk.step(tester, 'board-card', "The slot draws the first player's photo", () async {
       await enterFirstClub(tester);
+      // The second account's board opens on today, and the slot was held on whatever day the first
+      // account's strip had moved to. Put this board on that day before looking for the card.
+      if (heldDay != null) {
+        final sameDay = await selectDay(tester, heldDay!);
+        expect(sameDay, isTrue,
+            reason: 'the board could not be put back on ${isoDate(heldDay!)}, the day the held slot belongs to');
+      }
       await scrollBoardToSlot(tester, slotId);
       final card = find.byKey(HomeKeys.slotCard(slotId));
       expect(card, findsOneWidget, reason: 'the board does not show the slot the first player held');
