@@ -21,6 +21,10 @@ class Slot extends Equatable {
   final SlotStatus status;
   final String? bookedByName;
   final String? bookedByAvatarUrl;
+
+  /// The asset row behind the photo the card draws. Sent when a player reports the picture, so the
+  /// report names the picture that was on the card and not whatever is on that slot later.
+  final String? bookedByAvatarAssetId;
   const Slot({
     required this.id,
     required this.startsAt,
@@ -29,6 +33,7 @@ class Slot extends Equatable {
     required this.status,
     this.bookedByName,
     this.bookedByAvatarUrl,
+    this.bookedByAvatarAssetId,
   });
 
   /// Time-derived status between server refreshes: flips to inProgress / closedForBooking / past
@@ -46,5 +51,6 @@ class Slot extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, startsAt, endsAt, price, status, bookedByName, bookedByAvatarUrl];
+  List<Object?> get props =>
+      [id, startsAt, endsAt, price, status, bookedByName, bookedByAvatarUrl, bookedByAvatarAssetId];
 }

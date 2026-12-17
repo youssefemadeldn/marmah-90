@@ -88,3 +88,23 @@ reviewer does with a report, because this phase does not give them a decision to
 
 G-MEDIA-11, the downscale contract, is the phase after this one. Nothing here changes a cap, a status value
 or the takedown, and nothing in it touches production.
+
+## Amendment, 17 December 2026, after the backend was written
+
+Two things the plan did not say, found while wiring the app to it. Both are recorded here rather than
+quietly done.
+
+**1. The board had to name the picture.** The plan said a report names the asset, but the card carried only
+the URL, so the app had nothing to send. `SlotProfileDto` gains `BookedByAvatarAssetId` (nullable), filled
+from the asset row behind the pointer on the account, and withheld together with the URL: a card drawing no
+picture names none. It is additive - no field changed meaning and no consumer breaks - and it moved the
+`slots` shape fixture by exactly that one null field, which was re-captured and checked entry by entry. The
+shape guard is therefore weaker for `/slots` than its own comment claims: it now says "unchanged since this
+commit", not "unchanged since phase B". Said plainly instead of left to be discovered.
+
+**2. The club route did not pass the viewer.** The player app reads its board from
+`GET /clubs/{clubId}/slots`, and that route called `GetSlotsAsync(date)` with no caller, so the hide written
+in the first pass would never have fired on the screen the goal is about. It now passes the caller, and
+`MediaReportBoardTests` pins it over HTTP: the reporter's payload loses the picture, the owner's keeps it,
+and the legacy `/slots` route hides it too. A unit test of the service could not have caught this, which is
+why the guard is an HTTP test on the route itself.

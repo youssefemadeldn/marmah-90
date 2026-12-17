@@ -75,7 +75,9 @@ public class ClubsController(
         // it names the club it is asking about and the context follows that choice.
         clubContext.SetClub(clubId);
         clubContext.SetCrossTenant(false);
-        return new ResultActionResult<IReadOnlyList<SlotProfileDto>>(await slotService.GetSlotsAsync(date));
+        // The caller is the viewer here too: this is the route the player app reads its board from, so a
+        // picture they reported has to be left out of this payload exactly as it is on /slots.
+        return new ResultActionResult<IReadOnlyList<SlotProfileDto>>(await slotService.GetSlotsAsync(date, User.GetUserId()));
     }
 
     [HttpGet("{clubId:guid}/slots/days")]

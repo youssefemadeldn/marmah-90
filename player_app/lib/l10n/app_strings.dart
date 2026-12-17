@@ -46,6 +46,15 @@ class AppStrings {
   String get nickname => 'nickname'.tr();
   String get profilePhotoTitle => 'profilePhotoTitle'.tr();
   String get profilePhotoFailed => 'profilePhotoFailed'.tr();
+  String get reportPhotoTitle => 'reportPhotoTitle'.tr();
+  String get reportPhotoSubtitle => 'reportPhotoSubtitle'.tr();
+  String get reportReasonNotThem => 'reportReasonNotThem'.tr();
+  String get reportReasonInappropriate => 'reportReasonInappropriate'.tr();
+  String get reportReasonOther => 'reportReasonOther'.tr();
+  String get reportNoteHint => 'reportNoteHint'.tr();
+  String get reportSend => 'reportSend'.tr();
+  String get reportSent => 'reportSent'.tr();
+  String get reportPickReason => 'reportPickReason'.tr();
   String get nicknameHint => 'nicknameHint'.tr();
   String get errorNickname => 'errorNickname'.tr();
   String get playerFallback => 'playerFallback'.tr();

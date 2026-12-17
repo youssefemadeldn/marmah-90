@@ -13,7 +13,11 @@ import '../../widgets/slot_status_chip.dart';
 class SlotCard extends StatelessWidget {
   final Slot slot;
   final VoidCallback? onTap;
-  const SlotCard({super.key, required this.slot, this.onTap});
+
+  /// Offered only when the card draws another player's photo: a long-press on it reports that
+  /// picture. Null on a card with no photo, so there is nothing to long-press.
+  final VoidCallback? onReportPhoto;
+  const SlotCard({super.key, required this.slot, this.onTap, this.onReportPhoto});
 
   @override
   Widget build(BuildContext context) {
@@ -49,14 +53,18 @@ class SlotCard extends StatelessWidget {
                         // Who else is playing, the way he decided it: public, and the board card is the
                         // one place a player sees another player.
                         if (absoluteMediaUrl(slot.bookedByAvatarUrl) case final photo?) ...[
-                          ClipOval(
-                            child: Image.network(
-                              photo,
-                              key: BoardKeys.playerAvatar,
-                              width: 24.r,
-                              height: 24.r,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          GestureDetector(
+                            key: BoardKeys.playerAvatarReport,
+                            onLongPress: onReportPhoto,
+                            child: ClipOval(
+                              child: Image.network(
+                                photo,
+                                key: BoardKeys.playerAvatar,
+                                width: 24.r,
+                                height: 24.r,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                           SizedBox(width: AppSpacing.s8),

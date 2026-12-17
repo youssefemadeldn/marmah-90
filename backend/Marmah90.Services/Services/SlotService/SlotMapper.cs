@@ -32,12 +32,20 @@ public static class SlotMapper
 
     /// <summary>[hiddenOwnerIds] are the accounts whose picture this viewer has reported: the card draws no
     /// photo for them. Reporting hides one person's picture from the reporter and changes nothing for
-    /// anybody else, so the set is the viewer's and is passed in, never read here.</summary>
+    /// anybody else, so the set is the viewer's and is passed in, never read here. [avatarAssetIds] is the
+    /// asset row behind each booked player's current photo, read once for the board by the caller.</summary>
     public static SlotProfileDto ToProfile(
-        Slot slot, DateTime nowUtc, MediaUrlResolver? media = null, IReadOnlyCollection<Guid>? hiddenOwnerIds = null)
+        Slot slot, DateTime nowUtc, MediaUrlResolver? media = null, IReadOnlyCollection<Guid>? hiddenOwnerIds = null,
+        IReadOnlyDictionary<Guid, Guid>? avatarAssetIds = null)
     {
         var active = ActiveBooking(slot, nowUtc);
-        var hidden = active?.User is not null && hiddenOwnerIds is not null && hiddenOwnerIds.Contains(active.User.Id);
+        var bookedBy = active?.User;
+        var hidden = bookedBy is not null && hiddenOwnerIds is not null && hiddenOwnerIds.Contains(bookedBy.Id);
+        // The asset id travels with the URL and is withheld with it: the card names the picture it draws,
+        // and a card drawing no picture names none.
+        Guid? assetId = null;
+        if (!hidden && bookedBy is not null && avatarAssetIds is not null && avatarAssetIds.TryGetValue(bookedBy.Id, out var found))
+            assetId = found;
         return new()
         {
             Id = slot.Id,
@@ -46,10 +54,9 @@ public static class SlotMapper
             Price = slot.Price,
             Status = StatusOf(slot, nowUtc),
             BookedByName = active is null ? null
-                : active.User?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
-            BookedByAvatarUrl = hidden
-                ? null
-                : media is null ? active?.User?.AvatarUrl : media.Resolve(active?.User?.AvatarUrl),
+                : bookedBy?.Nickname ?? (active.CreatedByAdmin ? active.CustomerName : null),
+            BookedByAvatarUrl = hidden ? null : media is null ? bookedBy?.AvatarUrl : media.Resolve(bookedBy?.AvatarUrl),
+            BookedByAvatarAssetId = assetId,
         };
     }
 

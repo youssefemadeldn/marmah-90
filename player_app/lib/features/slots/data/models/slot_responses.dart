@@ -14,6 +14,7 @@ class SlotResponse {
         status: SlotStatus.parse(json['status'] as String),
         bookedByName: json['bookedByName'] as String?,
         bookedByAvatarUrl: json['bookedByAvatarUrl'] as String?,
+        bookedByAvatarAssetId: json['bookedByAvatarAssetId'] as String?,
       );
 }
 

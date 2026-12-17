@@ -28,6 +28,7 @@ import '../../cubit/slots_cubit/slots_cubit.dart';
 import '../../cubit/slots_cubit/slots_state.dart';
 import 'home_date_strip.dart';
 import 'hold_banner.dart';
+import 'report_photo_sheet.dart';
 import 'slot_card.dart';
 import 'slot_details_sheet.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -199,6 +200,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// A long-press on another player's photo. The sheet names the picture the card is drawing; when it
+  /// reports, the board refetches and the picture is gone because the server left it out. Nothing is
+  /// hidden here first: an optimistic hide would prove nothing about the read that matters.
+  Future<void> _reportPhoto(Slot slot) async {
+    if (slot.bookedByAvatarAssetId == null) return;
+    final reported = await BottomSheetHelper.showAppBottomSheet<bool>(
+      context,
+      ReportPhotoSheet(slot: slot),
+    );
+    if (reported == true && mounted) await context.read<SlotsCubit>().silentRefresh();
+  }
+
   Future<void> _onHold(HoldState state) async {
     final slots = context.read<SlotsCubit>();
     // The sheet closes itself (see SlotDetailsSheet). Never pop the root navigator from here:
@@ -281,6 +294,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     key: HomeKeys.slotCard(slot.id),
                                     slot: slot,
                                     onTap: slot.status == SlotStatus.available ? () => _openSheet(slot, state.selected) : null,
+                                    onReportPhoto: slot.bookedByAvatarAssetId == null ? null : () => _reportPhoto(slot),
                                   );
                                 },
                               ),

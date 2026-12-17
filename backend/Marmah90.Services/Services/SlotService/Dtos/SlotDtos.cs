@@ -16,6 +16,11 @@ public class SlotProfileDto
     /// Added on his instruction of 16 December: a player's photo is visible to every user type, and the
     /// board card is the one place a player sees another player.</summary>
     public string? BookedByAvatarUrl { get; init; }
+
+    /// <summary>The asset row behind that photo, so a card can name the picture it draws and a player can
+    /// report it (G-MEDIA-10). Null when there is no photo, and null for a viewer who reported it: a card
+    /// must not offer a report for a picture it is not drawing.</summary>
+    public Guid? BookedByAvatarAssetId { get; init; }
 }
 
 public class SlotDayDto

@@ -102,7 +102,23 @@ class ShellKeys {
 class BoardKeys {
   static const Key playerAvatar = Key('board.playerAvatar');
 
-  static const List<Key> all = [playerAvatar];
+  /// The same picture as a long-press target: holding it offers to report it.
+  static const Key playerAvatarReport = Key('board.playerAvatarReport');
+
+  static const List<Key> all = [playerAvatar, playerAvatarReport];
+}
+
+/// The report sheet a long-press on another player's photo opens.
+class ReportKeys {
+  static const Key sheet = Key('report.sheet');
+  static const Key note = Key('report.note');
+  static const Key submit = Key('report.submit');
+  static const Key cancel = Key('report.cancel');
+
+  /// One per reason: `report.reason.NotThem`, `report.reason.Inappropriate`, `report.reason.Other`.
+  static ValueKey<String> reason(String reason) => ValueKey('report.reason.$reason');
+
+  static const List<Key> all = [sheet, note, submit, cancel];
 }
 
 class SlotSheetKeys {

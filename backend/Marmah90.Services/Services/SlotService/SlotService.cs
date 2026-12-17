@@ -44,10 +44,47 @@ public class SlotService(
         // Read once for the whole day, not once per card: the viewer's reported accounts are the same set
         // for every slot on the board.
         var hidden = viewerId is null ? null : await mediaReportService.HiddenOwnerIdsAsync(viewerId.Value);
+        // The picture each card draws, named by its asset row, so the app can report the exact picture it
+        // showed rather than whatever happens to be on that slot later. Read once for the board.
+        var avatarAssets = await AvatarAssetIdsAsync(slots, now);
         IReadOnlyList<SlotProfileDto> result = slots
-            .Select(s => SlotMapper.ToProfile(s, now, mediaUrlResolver, hidden))
+            .Select(s => SlotMapper.ToProfile(s, now, mediaUrlResolver, hidden, avatarAssets))
             .ToList();
         return ServiceResult<IReadOnlyList<SlotProfileDto>>.Ok(result);
+    }
+
+    /// <summary>The asset row behind each booked player's current photo on this board. The pointer on the
+    /// account (AppUser.AvatarUrl) says which object is current; the asset row is found by that key, and a
+    /// pointer that matches no active row simply has no asset id. One read for the whole day, and only for
+    /// the accounts actually drawn.</summary>
+    private async Task<IReadOnlyDictionary<Guid, Guid>> AvatarAssetIdsAsync(IReadOnlyList<Slot> slots, DateTime now)
+    {
+        var drawn = slots
+            .Select(s => SlotMapper.ActiveBooking(s, now)?.User)
+            .Where(u => u is not null && !string.IsNullOrWhiteSpace(u.AvatarUrl))
+            .Select(u => u!)
+            .DistinctBy(u => u.Id)
+            .ToList();
+        if (drawn.Count == 0) return new Dictionary<Guid, Guid>();
+
+        var owners = drawn.Select(u => u.Id).ToHashSet();
+        var assets = (await unitOfWork.Repository<MediaAsset, Guid>().ListAllAsync())
+            .Where(a => a.OwnerType == MediaOwnerType.User
+                        && a.Surface == MediaSurface.UserAvatar
+                        && a.Status == MediaStatus.Active
+                        && owners.Contains(a.OwnerId))
+            .ToList();
+
+        var map = new Dictionary<Guid, Guid>();
+        foreach (var user in drawn)
+        {
+            var pointer = user.AvatarUrl!.Trim();
+            var asset = assets.FirstOrDefault(a =>
+                a.OwnerId == user.Id
+                && (pointer == a.Key || pointer.EndsWith("/" + a.Key, StringComparison.Ordinal)));
+            if (asset is not null) map[user.Id] = asset.Id;
+        }
+        return map;
     }
 
     public async Task<ServiceResult<IReadOnlyList<SlotDayDto>>> GetDaysAsync(DateOnly from, DateOnly to)

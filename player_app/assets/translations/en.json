@@ -198,5 +198,14 @@
   "clubsTitle": "Clubs",
   "clubsEmpty": "No club is taking bookings right now.",
   "profilePhotoTitle": "Your photo",
-  "profilePhotoFailed": "The photo was not uploaded. Please try again."
+  "profilePhotoFailed": "The photo was not uploaded. Please try again.",
+  "reportPhotoTitle": "Report this photo",
+  "reportPhotoSubtitle": "It will stop showing on your board. The person is not told who reported it.",
+  "reportReasonNotThem": "It is not this person",
+  "reportReasonInappropriate": "Inappropriate photo",
+  "reportReasonOther": "Something else",
+  "reportNoteHint": "Anything else we should know? (optional)",
+  "reportSend": "Report",
+  "reportSent": "Thanks. That photo will not show on your board.",
+  "reportPickReason": "Pick a reason first."
 }

@@ -4,9 +4,13 @@ using Marmah90.Data.Tenancy;
 using Marmah90.Repository.Interfaces;
 using Marmah90.Services.Abstractions;
 using Marmah90.Services.Resources;
+using Marmah90.Services.Services.BookingService;
+using Marmah90.Services.Services.BookingService.Dtos;
 using Marmah90.Services.Services.MediaService;
 using Marmah90.Services.Services.SlotService;
+using Marmah90.Services.Services.SlotService.Dtos;
 using Marmah90.WebAPI.Tests.Common;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -62,6 +66,21 @@ public class MediaReportTests
             await repo.AddAsync(asset);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
             return asset.Id;
+        }
+
+        /// <summary>Gives an account a photo the way the app does: an asset row plus the pointer on the user.
+        /// Returns the asset id, which is what a card names and what a report names.</summary>
+        public async Task<Guid> GivePhotoAsync(Guid ownerId)
+        {
+            var assetId = await AddPhotoAsync(ownerId);
+            await using var scope = Host.Root.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<IClubContext>().SetCrossTenant(true);
+            var db = scope.ServiceProvider.GetRequiredService<Marmah90.Data.Contexts.Marmah90DbContext>();
+            var key = await db.MediaAssets.Where(a => a.Id == assetId).Select(a => a.Key).SingleAsync();
+            var user = await db.Users.SingleAsync(u => u.Id == ownerId);
+            user.AvatarUrl = key;
+            await db.SaveChangesAsync();
+            return assetId;
         }
 
         public async Task<List<MediaReport>> ReportsAsync()
@@ -169,5 +188,48 @@ public class MediaReportTests
         report.Success.Should().BeFalse();
         report.StatusCode.Should().Be(422);
         (await h.ReportsAsync()).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_board_leaves_that_picture_out_for_the_reporter_and_keeps_it_for_everyone_else()
+    {
+        await using var h = new Harness();
+        var owner = await h.Host.AddUserAsync("Owner", nickname: "Zizo");
+        var reporter = await h.Host.AddUserAsync("Reporter");
+        var onlooker = await h.Host.AddUserAsync("Onlooker");
+        var assetId = await h.GivePhotoAsync(owner.Id);
+
+        var slots = await h.Host.GenerateTodayAsync();
+        var slot = slots.First(s => s.StartsAt > h.Host.Clock.UtcNow);
+        var held = await h.Host.Run(sp => sp.GetRequiredService<IBookingService>()
+            .HoldAsync(owner.Id, new HoldBookingDto { SlotId = slot.Id }));
+        held.Success.Should().BeTrue();
+
+        Task<SlotProfileDto> Card(Guid viewer) => h.Host.Run(async sp =>
+            (await sp.GetRequiredService<ISlotService>().GetSlotsAsync(slot.BusinessDate, viewer))
+            .Data!.Single(s => s.Id == slot.Id));
+
+        var before = await Card(reporter.Id);
+        before.BookedByAvatarUrl.Should().NotBeNull("the card names the picture it draws");
+        before.BookedByAvatarAssetId.Should().Be(assetId, "a report names the picture that was on the card");
+
+        var report = await h.Service.ReportAsync(reporter.Id, new ReportMediaDto
+        {
+            MediaAssetId = assetId, Reason = "NotThem", SlotId = slot.Id,
+        });
+        report.Success.Should().BeTrue();
+
+        var after = await Card(reporter.Id);
+        after.BookedByAvatarUrl.Should().BeNull("the reporter asked not to see that picture");
+        after.BookedByAvatarAssetId.Should().BeNull("a card drawing no picture names none");
+        after.BookedByName.Should().Be("Zizo", "the card is otherwise unchanged: the person is still on it");
+        after.Status.Should().Be(before.Status);
+
+        var other = await Card(onlooker.Id);
+        other.BookedByAvatarUrl.Should().Be(before.BookedByAvatarUrl, "a report is not a takedown");
+        other.BookedByAvatarAssetId.Should().Be(assetId);
+
+        var ownerOwn = await Card(owner.Id);
+        ownerOwn.BookedByAvatarUrl.Should().NotBeNull("the person who uploaded it still sees it");
     }
 }

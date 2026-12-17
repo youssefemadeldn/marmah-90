@@ -96,6 +96,9 @@ public sealed class ApiShapeHost : WebApplicationFactory<Program>
         scope.ServiceProvider.GetRequiredService<Marmah90DbContext>().Database.EnsureCreated();
     }
 
+    /// <summary>A token for an account a test added itself, so a test can act as a third person.</summary>
+    public string TokenFor(AppUser user) => TokenService().CreateAccessToken(user);
+
     /// <summary>Writes the fixed data set and mints the two tokens.</summary>
     public void Seed()
     {

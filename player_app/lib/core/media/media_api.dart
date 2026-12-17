@@ -81,6 +81,25 @@ class MediaApi {
         fromJson: (json) => unwrapServiceResult(json, (data) => MediaAsset.fromJson(data as Map<String, dynamic>)),
       );
 
+  /// Reports another player's picture. The reporter comes from the token, never from this body; the
+  /// answer carries the report, and the board the app reads next leaves that picture out.
+  Future<Either<Failure, Unit>> reportPhoto({
+    required String mediaAssetId,
+    required String reason,
+    String? note,
+    String? slotId,
+  }) =>
+      _api.post<Unit>(
+        path: '/media/reports',
+        body: {
+          'mediaAssetId': mediaAssetId,
+          'reason': reason,
+          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+          if (slotId != null) 'slotId': slotId,
+        },
+        fromJson: (json) => unwrapServiceResult(json, (_) => unit),
+      );
+
   Future<Either<Failure, MyProfile>> myProfile() => _api.get<MyProfile>(
         path: '/me',
         fromJson: (json) => unwrapServiceResult(json, (data) => MyProfile.fromJson(data as Map<String, dynamic>)),

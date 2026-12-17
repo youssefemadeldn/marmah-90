@@ -198,5 +198,14 @@
   "clubsTitle": "النوادي",
   "clubsEmpty": "لا يوجد نادٍ يستقبل حجوزات الآن.",
   "profilePhotoTitle": "صورتك",
-  "profilePhotoFailed": "لم يتم رفع الصورة. حاول مرة أخرى."
+  "profilePhotoFailed": "لم يتم رفع الصورة. حاول مرة أخرى.",
+  "reportPhotoTitle": "الإبلاغ عن هذه الصورة",
+  "reportPhotoSubtitle": "ستختفي من شاشتك أنت. لن يُخبر الشخص من أبلغ عنها.",
+  "reportReasonNotThem": "الصورة ليست لهذا الشخص",
+  "reportReasonInappropriate": "صورة غير لائقة",
+  "reportReasonOther": "شيء آخر",
+  "reportNoteHint": "هل هناك ما تريد إضافته؟ (اختياري)",
+  "reportSend": "إبلاغ",
+  "reportSent": "شكرًا. لن تظهر هذه الصورة على شاشتك.",
+  "reportPickReason": "اختر سببًا أولًا."
 }
