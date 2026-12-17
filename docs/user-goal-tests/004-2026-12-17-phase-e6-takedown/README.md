@@ -85,4 +85,59 @@ step is unwalked and why rather than calling an API request the portal.
 
 ## Run record
 
-To be written when the two dispatches and the portal step have run.
+### Before: run 50051765882, dispatch `media_phase=before`, head `a780a10`
+
+- Admin job (154299955077): `walks: every admin-media-before walk passed (1 of 1)`, `flutter drive` exit 0,
+  3 screenshots. The walk logged `the block drew a cover before this step: true`, so the restore path was
+  not needed and the half observed the cover it asserts, then
+  `the cover block draws https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-cover-faed4c0d0cc5cdd0.webp`.
+- Player job (154299954955): green, `1 of 1`. The club card drew its cover on the first load, so the
+  re-entry the walk allows for was not used.
+- The run's overall conclusion is `failure`, and the only red in it is the push job, which is not part of
+  this pair: it could not get a Firebase token (`AUTHENTICATION_FAILED`), so `player-G-PLAYER-20` found no
+  notification. That is an environment result and is recorded here rather than left to be read as media.
+
+### The takedown, in the portal
+
+Driven in a cloud browser against the staging portal as the staging super admin, signed in from the saved
+session. The club page's pictures section listed the club's pictures with their state; the drawn cover's
+Remove opened a confirm that names the picture and says it stops rendering in both apps immediately and the
+file is deleted after 30 days. After confirming, the section redrew with that row reading `Taken down` and
+no cover left drawn. Screenshot of the section right after the removal:
+`cloud-browser-20261217-123504.png`.
+
+Checked against the database, not only the screen:
+
+- `Clubs.CoverUrl` is null for `Kafr El Regalt Club` (`3f7c1a52-9b4e-4d3a-8c11-6a0b5e2d7001`);
+- the newest `ClubCover` row is `Status = 1` (Removed) with `RemovedAt` and `RemovedByUserId` set;
+- an audit row `club.media.takedown` at `2026-12-17 12:34:55.853427+00`.
+
+The object was not deleted: the row's key is still the one the present half drew, and the grace-period job
+owns the deletion.
+
+### After: run 50054134352, dispatch `media_phase=after`, head `a780a10`
+
+- Admin job (154307934194): `walks: every admin-media-after walk passed (1 of 1)`, 2 screenshots.
+  `G-MEDIA-09-absent-02-cover-absent.png` shows the cover block drawing its empty placeholder, the cover's
+  remove control gone, and the club's logo still drawn in the header and in the logo block - the goal is
+  about the cover, and the logo is untouched.
+- Player job (154307934030): `walks: every player-media-after walk passed (1 of 1)`, 2 screenshots, and the
+  log line `G-MEDIA-09 absent: 0 club card(s) still draw a cover: []`.
+  `G-MEDIA-09-absent-01-signed-in.png` shows the club list with both clubs drawing their logos and no cover
+  banner on either.
+- Same environment red in the push job as in the before run.
+
+Both screenshots were looked at, not only named.
+
+### What is now left on staging
+
+Exactly what the section above predicted: the club has no cover, the cover's row is Removed with who and
+when, the object is still in the bucket until the purge job's next cycle, the takedown audit row is there,
+and the logo and gallery are untouched.
+
+### Restoring the cover
+
+The staging club is left without a cover by the pair. The next `media_phase=before` dispatch restores it
+through the admin present half's ensure step, and that dispatch is also the proof that the restore path
+works - a present half that only observed would fail on this board. Until it has run, the club has no
+cover and the next `before` dispatch is the thing that puts one back.

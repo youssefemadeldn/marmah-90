@@ -92,7 +92,8 @@ Future<Uint8List> stampNonce({
     final blue = (nonce >> (shift + 2)) & 0xFF;
     canvas.drawRect(
       ui.Rect.fromLTWH(i * 2.0, 0, 2, 2),
-      ui.Paint()..color = ui.Color.fromARGB(255, red % 256, green % 256, blue % 256),
+      // The colour is image data stamped into the uploaded bytes, not a theme colour.
+      ui.Paint()..color = ui.Color.fromARGB(255, red % 256, green % 256, blue % 256), // non-ui-colour
     );
   }
   final stamped = await recorder.endRecording().toImage(picture.width, picture.height);
