@@ -237,11 +237,11 @@ jobs:
             -no-boot-anim -camera-back none
           # scripts/run-walks.sh walks the role's whole list and fails the job at
           # the end if any walk failed, so one red walk no longer hides the rest.
+          # One line, because the emulator action runs each line of `script` in its own shell: a role
+          # set on one line is gone by the next (run 50050179025, admin-G-MEDIA-09-present: the walk
+          # step ran `run-walks.sh ""` and the role was rejected before a single walk started).
           script: |
-            role=player
-            if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=player-media-before; fi
-            if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=player-media-after; fi
-            bash scripts/run-walks.sh "$role"
+            bash scripts/run-walks.sh "$(case "${{ github.event.inputs.media_phase }}" in before) echo player-media-before;; after) echo player-media-after;; *) echo player;; esac)"
       - name: Check monitoring and push initialised
         if: always()
         run: |
@@ -501,11 +501,9 @@ jobs:
             -no-boot-anim -camera-back none
           # The emulator action runs each line of `script` as its own shell
           # command, so every walk is one line and a failed line stops the rest.
+          # One line for the same reason as the player job above.
           script: |
-            role=admin
-            if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=admin-media-before; fi
-            if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=admin-media-after; fi
-            bash scripts/run-walks.sh "$role"
+            bash scripts/run-walks.sh "$(case "${{ github.event.inputs.media_phase }}" in before) echo admin-media-before;; after) echo admin-media-after;; *) echo admin;; esac)"
       - name: Check monitoring initialised
         if: always()
         run: |

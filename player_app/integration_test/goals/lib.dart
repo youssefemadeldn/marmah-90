@@ -466,8 +466,18 @@ Future<void> openProfile(WidgetTester tester) async {
 /// tap never reached it, and the confirmation the goal expects never appeared).
 /// This scrolls the control into view first, then taps it.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  // A control the list has not built cannot be scrolled to, and ensureVisible throws on an empty
+  // finder, so the wait comes first.
+  final arrived = await pumpUntil(tester, () => finder.evaluate().isNotEmpty, timeout: const Duration(seconds: 10));
+  expect(arrived, isTrue, reason: 'the control never came into the tree, so there was nothing to tap');
   await tester.ensureVisible(finder);
   await tester.pump(const Duration(milliseconds: 200));
+  // Scrolling a lazy list disposes what it scrolls past, so the control can be out of the tree for a
+  // frame or two after the scroll. Tapping then fails on an empty finder even though the control is on
+  // screen - run 50041987291, G-MEDIA-04's second account: the screenshot at the failure shows the
+  // register button drawn and the tap found no widget with its key.
+  final rebuilt = await pumpUntil(tester, () => finder.evaluate().isNotEmpty, timeout: const Duration(seconds: 10));
+  expect(rebuilt, isTrue, reason: 'the control was scrolled to and then left the tree');
   await tester.tap(finder);
   await tester.pump();
 }
