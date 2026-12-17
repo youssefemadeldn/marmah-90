@@ -83,6 +83,12 @@ on:
         description: 'Run the takedown pair instead of the ordinary lists: before, after, or empty'
         required: false
         default: ''
+      # One walk-list role, for reproducing a single walk on a quiet board: "player-g-player-08" runs only
+      # that walk in the player job. Empty runs the app's ordinary list.
+      walk_only:
+        description: 'Run only this walk-list role (e.g. player-g-player-08), or empty'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -101,6 +107,10 @@ env:
   # Set only by a workflow_dispatch run that asks for it; empty on a push or a
   # pull request, so an ordinary walk keeps its Arabic UI.
   WALK_LOCALE: ${{ github.event.inputs.locale }}
+  # Which list each app's job runs: the app's own, one role the dispatch names, or a takedown phase.
+  # scripts/walk-role.sh turns these into a walk-list role, in one place, for the build and the walk.
+  MEDIA_PHASE: ${{ github.event.inputs.media_phase }}
+  WALK_ONLY: ${{ github.event.inputs.walk_only }}
   # The walk seam's per-run nonce. The upload key carries the hash of the picture's
   # bytes, so a later run uploading the same three pictures lands on the same objects
   # and its adds are no-ops (run 49897091154: the gallery count stayed at 3 through
@@ -214,11 +224,7 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: |
-          role=player
-          if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=player-media-before; fi
-          if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=player-media-after; fi
-          bash scripts/build-walk-apks.sh "$role" "${WALK_LOCALE:-}"
+        run: bash scripts/build-walk-apks.sh "$(bash scripts/walk-role.sh player)" "${WALK_LOCALE:-}"
       - name: "Emulator: smoke test, then the goal walks"
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -237,11 +243,10 @@ jobs:
             -no-boot-anim -camera-back none
           # scripts/run-walks.sh walks the role's whole list and fails the job at
           # the end if any walk failed, so one red walk no longer hides the rest.
-          # One line, because the emulator action runs each line of `script` in its own shell: a role
-          # set on one line is gone by the next (run 50050179025, admin-G-MEDIA-09-present: the walk
-          # step ran `run-walks.sh ""` and the role was rejected before a single walk started).
+          # One line, because the emulator action runs each line of `script` in its own shell: a role set on
+          # one line is gone by the next (run 50050179025 called run-walks.sh with an empty role).
           script: |
-            bash scripts/run-walks.sh "$(case "${{ github.event.inputs.media_phase }}" in before) echo player-media-before;; after) echo player-media-after;; *) echo player;; esac)"
+            bash scripts/run-walks.sh "$(bash scripts/walk-role.sh player)"
       - name: Check monitoring and push initialised
         if: always()
         run: |
@@ -470,11 +475,7 @@ jobs:
           MARMAH_STAGING_PLAYER_PASSWORD: ${{ secrets.MARMAH_STAGING_PLAYER_PASSWORD }}
           MARMAH_STAGING_ADMIN_EMAIL: ${{ secrets.MARMAH_STAGING_ADMIN_EMAIL }}
           MARMAH_STAGING_ADMIN_PASSWORD: ${{ secrets.MARMAH_STAGING_ADMIN_PASSWORD }}
-        run: |
-          role=admin
-          if [ "${{ github.event.inputs.media_phase }}" = "before" ]; then role=admin-media-before; fi
-          if [ "${{ github.event.inputs.media_phase }}" = "after" ]; then role=admin-media-after; fi
-          bash scripts/build-walk-apks.sh "$role" "${WALK_LOCALE:-}"
+        run: bash scripts/build-walk-apks.sh "$(bash scripts/walk-role.sh admin)" "${WALK_LOCALE:-}"
       # The board G-ADMIN-10 books from is seeded inside scripts/run-walks.sh, immediately before that
       # walk, and on the day the walk reads. A seed at this point in the job cannot do it: it counts the
       # board it is seeding and the slots it adds past midnight land on the next business date (run
@@ -503,7 +504,7 @@ jobs:
           # command, so every walk is one line and a failed line stops the rest.
           # One line for the same reason as the player job above.
           script: |
-            bash scripts/run-walks.sh "$(case "${{ github.event.inputs.media_phase }}" in before) echo admin-media-before;; after) echo admin-media-after;; *) echo admin;; esac)"
+            bash scripts/run-walks.sh "$(bash scripts/walk-role.sh admin)"
       - name: Check monitoring initialised
         if: always()
         run: |
