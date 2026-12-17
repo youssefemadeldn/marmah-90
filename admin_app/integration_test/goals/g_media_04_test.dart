@@ -20,6 +20,7 @@
 
 import 'package:admin_app/core/keys.dart';
 import 'package:flutter/foundation.dart' show ValueKey, debugPrint;
+import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -133,6 +134,9 @@ void main() {
       // photo. Run 50006093960 showed the first four members of the list all without one, which is why the
       // search is here rather than a scroll.
       await tester.enterText(find.byKey(UsersKeys.searchField), playerEmail);
+      // The list searches on submit, not on every keystroke: entering the text alone left the unfiltered
+      // list on screen for the whole minute in run 50013669024.
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       final found = await pumpUntil(
         tester,
         () => _memberIds(tester).length == 1,
