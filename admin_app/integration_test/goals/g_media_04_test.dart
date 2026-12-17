@@ -48,6 +48,8 @@ void main() {
     assertStagingBuild();
     final email = requireAccount('ADMIN_EMAIL', TestAccounts.adminEmail);
     final password = requireAccount('ADMIN_PASSWORD', TestAccounts.adminPassword);
+    // The player account is the club's member known to have a photo: the player-photo walk gives it one.
+    final playerEmail = requireAccount('PLAYER_EMAIL', TestAccounts.playerEmail);
     await binding.convertFlutterSurfaceToImage();
 
     final walk = Walk(binding, 'G-MEDIA-04');
@@ -111,7 +113,7 @@ void main() {
       );
       expect(loaded, isTrue, reason: 'the users list drew no member cards');
 
-      var withPhoto = 0;
+      // Every card draws exactly one of the two, never both and never neither.
       var withInitials = 0;
       for (final id in _memberIds(tester)) {
         final photo = find.byKey(UsersKeys.avatarPhoto(id)).evaluate().length;
@@ -121,17 +123,25 @@ void main() {
           1,
           reason: 'member $id draws $photo photos and $initials initials; the card draws exactly one of the two',
         );
-        if (photo == 1) {
-          withPhoto++;
-        } else {
-          withInitials++;
-        }
+        if (initials == 1) withInitials++;
       }
-      debugPrint('G-MEDIA-04 users list: $withPhoto with a photo, $withInitials with initials');
-      // Both states have to be on the screen for this step to mean anything: the club's members include
-      // accounts with a photo and accounts without one.
-      expect(withPhoto, greaterThan(0), reason: 'no member on the list draws a photo, so the photo half is unproven');
+      debugPrint('G-MEDIA-04 users list, unfiltered: $withInitials of ${_memberIds(tester).length} draw initials');
       expect(withInitials, greaterThan(0), reason: 'no member on the list draws initials, so the fallback is unproven');
+
+      // The photo half, found by the screen's own search rather than by scrolling and hoping: the player
+      // account is the one the player-photo walk gives a picture to, so its card is the club's member with a
+      // photo. Run 50006093960 showed the first four members of the list all without one, which is why the
+      // search is here rather than a scroll.
+      await tester.enterText(find.byKey(UsersKeys.searchField), playerEmail);
+      final found = await pumpUntil(
+        tester,
+        () => _memberIds(tester).length == 1,
+        timeout: const Duration(seconds: 60),
+      );
+      expect(found, isTrue, reason: 'searching for the player account did not leave exactly one member card');
+      final id = _memberIds(tester).single;
+      expect(find.byKey(UsersKeys.avatarPhoto(id)), findsOneWidget, reason: 'the member who has a photo does not draw it');
+      expect(find.byKey(UsersKeys.avatarInitials(id)), findsNothing, reason: 'the member who has a photo still draws initials');
     });
   });
 }
