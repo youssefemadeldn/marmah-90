@@ -147,6 +147,10 @@ jobs:
   player:
     name: Player app on the emulator
     needs: staging-guard
+    # A single-walk dispatch names one app's role. The other app's job skips rather than failing on a role
+    # that was never its own (run 50077637294: walk_only=player-g-player-08 made the admin job fail on
+    # walk-role.sh's refusal, which was the right refusal in the wrong place).
+    if: ${{ github.event.inputs.walk_only == '' || startsWith(github.event.inputs.walk_only, 'player') }}
     runs-on: ubuntu-latest
     concurrency:
       group: emulator-player-staging
@@ -195,6 +199,10 @@ jobs:
           printf '%s' "$GS_STAGING" \
             | bash scripts/write-monitoring-config.sh player_app staging com.marmah90.player.staging
       - name: Seed the state G-PLAYER-14 needs
+        # Only when the ordinary list or that walk itself is running: a single-walk reproduction of
+        # another goal does not need G-PLAYER-14's board state, and the seed cost six minutes of the
+        # reproduction's own run (run 50077637294).
+        if: ${{ github.event.inputs.walk_only == '' || contains(github.event.inputs.walk_only, 'player-14') }}
         # This runs before the build, not after: the seed puts the account it
         # makes into $GITHUB_ENV, and the build is what carries that account
         # into the walk as a dart define. Building first left G-PLAYER-14
@@ -414,6 +422,8 @@ jobs:
   admin:
     name: Admin app on the emulator
     needs: staging-guard
+    # Same rule as the player job above: a dispatch that names the player's walk does not run this one.
+    if: ${{ github.event.inputs.walk_only == '' || startsWith(github.event.inputs.walk_only, 'admin') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
