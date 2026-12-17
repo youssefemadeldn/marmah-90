@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:player_app/core/di/injection_container.dart';
 import 'package:player_app/core/helpers/snack_bar_helper.dart';
@@ -71,6 +72,10 @@ Widget _sheet({required PhotoReportSender send}) => Center(
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    // EasyLocalization reads the saved locale out of shared_preferences before it will start, and the
+    // plugin has no implementation in a widget test (Build APKs on 63a7aca: MissingPluginException on
+    // plugins.flutter.io/shared_preferences, in this file's setUpAll).
+    SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
     await rootBundle.loadString('assets/translations/en.json');
     await initializeDateFormatting('en');
