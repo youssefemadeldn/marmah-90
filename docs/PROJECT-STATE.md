@@ -121,6 +121,8 @@ E6, the takedown, is in progress. Built and tested: the platform can list a club
 
 The development workflow in the agents-workspace repo now applies to every phase, completely, on his ruling of 16 December. E1 was built before it was read, so it was retro-fitted afterwards: `PHASE-E1-IMPLEMENTATION-PLAN.md` is the plan as it was delivered, `PHASE-E1-RETROFIT.md` says what E1 had and what it did not, and `docs/user-goal-tests/001-2026-12-16-phase-e1-logo/` is the walk, with the two layers that were never captured reported as not checked rather than passed. The goals file he accepted on 16 December is the standard from E3 onward. His instruction also replaces the workflow's production pull request step: there is no production PR, work merges to staging and production waits for his word.
 
+E7, the refusals, is walked: G-MEDIA-05 to 08 hold on staging, driven with real tokens by `scripts/walk-refusals.sh` and recorded in `docs/user-goal-tests/005-2026-12-17-phase-e7-refusals/`. Another club's prefix and another person's prefix are both refused with `MEDIA_KEY_NOT_OWNED`, an HTML payload is refused at commit with the object removed from the bucket, the three caps refuse with `MEDIA_TOO_LARGE`, and the twenty-first upload in an hour is refused with `MEDIA_RATE_LIMITED`. The route table is pinned by a test so "no media route names a user" is checked rather than remembered, and both apps now answer the five media codes in the app's own language instead of showing the server's English sentence.
+
 One deliberate stopgap: the public route for images is the bucket's own Cloudflare URL, which is rate limited and not meant for real traffic, because he decided against buying a domain for now. Moving to a custom domain later is one setting.
 
 ---
