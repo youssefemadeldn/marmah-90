@@ -41,13 +41,27 @@ if [ -n "${START_LOCALE:-}" ]; then
   LOCALE_DEFINES+=("--dart-define=START_LOCALE=$START_LOCALE")
 fi
 
+# Stage the large fixture only for this walk, not ordinary APK or store builds.
+PICKER_ASSET=assets/walk/walk-photo.png
+case "$APP_DIR:$TARGET" in
+  player_app:integration_test/goals/g_media_11_test.dart)
+    PICKER_ASSET=assets/walk/g-media-11-4000.jpg
+    if [ -e "$PICKER_ASSET" ]; then
+      echo "== build: temporary fixture path already exists" >&2
+      exit 1
+    fi
+    trap 'rm -f -- "$PICKER_ASSET"' EXIT
+    cp ../scripts/fixtures/g-media-11-4000.jpg "$PICKER_ASSET"
+    ;;
+esac
+
 attempt=1
 while : ; do
   echo "== build: attempt $attempt of $ATTEMPTS: $APP_DIR $TARGET"
   status=0
   flutter build apk --debug --flavor staging --target "$TARGET" \
     --dart-define=ENVIRONMENT=staging \
-    --dart-define=WALK_PICKER_ASSET=assets/walk/walk-photo.png \
+    --dart-define="WALK_PICKER_ASSET=$PICKER_ASSET" \
     --dart-define=WALK_RUN_NONCE="${WALK_RUN_NONCE:-local}" \
     --dart-define=GIT_SHA="${GITHUB_SHA:-local}" \
     --dart-define=PLAYER_EMAIL="${MARMAH_STAGING_PLAYER_EMAIL:-}" \

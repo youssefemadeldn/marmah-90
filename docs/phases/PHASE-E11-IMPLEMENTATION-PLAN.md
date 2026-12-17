@@ -32,7 +32,7 @@ square true if it is not.
 
 ## The fixture
 
-One bundled picture, `player_app/assets/walk/walk-photo-4000.jpg`: 4,000 px on the long edge, 4:3, with a valid
+One test picture, `scripts/fixtures/g-media-11-4000.jpg` (staged into the player assets only for the focused walk): 4,000 px on the long edge, 4:3, with a valid
 EXIF GPS directory containing a synthetic location. The fixture contains no real location or person. The
 input dimensions and the GPS directory must be checked on the fixture itself before the walk.
 
@@ -47,7 +47,7 @@ picture instead of the system picker, and G-MEDIA-04 already walks that path. G-
 slots it creates, so the check that follows knows exactly which object to fetch.
 
 ```
-== harness: uploaded avatar <asset url> <bytes>
+== harness: G-MEDIA-11 committed avatar <asset url>
 ```
 
 The walk itself asserts what a walk can: the picture went up, the account draws it. It does not assert
@@ -66,9 +66,9 @@ fetch the URL the walk printed, then answer four questions from the bytes.
 | under 120 KB | the byte count of the object, strictly under 120,000 bytes |
 | no EXIF location | no EXIF or XMP metadata chunk or corresponding WebP flags; no byte substring heuristic |
 
-It exits non-zero and names the condition that failed. A second script runs it after the walks job with the
-URL the walk printed, in the same `if: always()` spirit as the cleanup: it reports, and it fails the job
-only when it has an object to judge and that object breaks the contract.
+It exits non-zero and names the condition that failed. The dedicated `player-g-media-11` workflow runs it after a successful device walk. Missing or
+ambiguous upload evidence, a fetch failure, or bytes that break the contract fail the check. A fetch failure
+is recorded separately from a failed byte check.
 
 This is the part of the goal no walk can prove, so it is not dressed up as a walk. It is a check on the
 bucket, and the walk document says which half came from where.

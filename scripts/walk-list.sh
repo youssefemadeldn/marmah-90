@@ -71,6 +71,10 @@ case "$ROLE" in
       "admin_app integration_test/goals/g_media_09_absent_test.dart admin-G-MEDIA-09-absent $ADMIN_PKG"
     ;;
   # One walk on its own, for reproducing a single failure on a quiet board (the dispatch input walk_only).
+  player-g-media-11)
+    printf '%s\n' \
+      "player_app integration_test/goals/g_media_11_test.dart player-G-MEDIA-11 $PLAYER_PKG"
+    ;;
   player-g-player-08)
     printf '%s\n' \
       "player_app integration_test/goals/g_player_08_test.dart player-G-PLAYER-08 $PLAYER_PKG"

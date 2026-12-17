@@ -71,9 +71,23 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--url')
     inputs.add_argument('--file', type=argparse.FileType('rb'))
+    inputs.add_argument('--walk-log', nargs='+', type=argparse.FileType('r'))
     args = parser.parse_args()
     try:
-        data = fetch(args.url) if args.url else args.file.read(MAX_BYTES)
+        if args.walk_log:
+            urls = {
+                url
+                for log in args.walk_log
+                for line in log
+                for url in re.findall(r'== harness: G-MEDIA-11 committed avatar (https://[^\s]+)', line)
+            }
+            if len(urls) != 1:
+                raise ValueError(f'expected one committed avatar URL in the walk evidence, found {len(urls)}')
+            data = fetch(urls.pop())
+        elif args.url:
+            data = fetch(args.url)
+        else:
+            data = args.file.read(MAX_BYTES)
         length = check(data)
     except (OSError, ValueError) as exc:
         print(f'FAIL: {exc}', file=sys.stderr)

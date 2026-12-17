@@ -257,6 +257,12 @@ jobs:
           # one line is gone by the next (run 50050179025 called run-walks.sh with an empty role).
           script: |
             bash scripts/run-walks.sh "$(bash scripts/walk-role.sh player)"
+      - name: Verify G-MEDIA-11 from the stored WebP object
+        if: ${{ success() && github.event.inputs.walk_only == 'player-g-media-11' }}
+        run: >-
+          python3 scripts/check-media-object.py --walk-log
+          player_app/build/emulator-evidence/player-G-MEDIA-11/walk.log
+          player_app/build/emulator-evidence/player-G-MEDIA-11/logcat.txt
       - name: Check monitoring and push initialised
         if: always()
         run: |
