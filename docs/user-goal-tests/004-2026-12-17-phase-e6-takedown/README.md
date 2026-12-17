@@ -150,6 +150,11 @@ the ensure step works. The admin job (154316807630) walked it on exactly that bo
 
 The database agrees: `Clubs.CoverUrl` for the staging club is that URL again.
 
+The player job (154316808010) walked the same restored board and passed: `G-MEDIA-09 present: 1 club
+card(s) draw a cover: [3f7c1a52-9b4e-4d3a-8c11-6a0b5e2d7001]`, which is the club the admin half had just
+given a cover to. It did not need the re-entry the walk allows for, so the admin half's restore had reached
+the player's own fetch by the time it loaded.
+
 So present, absent, present is repeatable without a person restoring anything, and the restore is the same
 code path a club admin uses. The cover now on staging is the one this run uploaded; the one the takedown
 removed is a different object under a different key, still in the bucket until the grace-period job's next
