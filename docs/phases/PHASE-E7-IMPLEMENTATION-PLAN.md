@@ -26,12 +26,16 @@ is a property of the route table, not of a handler, and nothing pins it today.
 
 ## What this phase adds
 
-**1. The refusal reaches the screen.** Neither app maps a media code to anything: a refusal arrives as a
-`Failure` with an `errorCode` and both apps draw their generic "could not upload" text. That is the gap a
-person feels - a 16 MB cover and a 20th upload in an hour read the same. Each app gets one small mapper from
-the four media codes to a sentence it can act on (too large and which cap; too many in an hour, try later;
-that file is not a picture; that upload does not belong to this account), in both languages, and the blocks
-that upload use it. No new screen and no new key: the existing error line carries the words.
+**1. The refusal reaches the screen in the app's language.** Both apps already have one mapper,
+`failureToMessage`, and for a 422 it shows the server's own message, so a refusal does reach the screen
+today. The gap is the words: `MediaService`'s messages are English, and both apps are Arabic-first, so an
+Arabic screen answers an Arabic-speaking admin with "That is 20 uploads in the last hour. Try again later."
+Each app's mapper gains the four media codes - `MEDIA_TOO_LARGE`, `MEDIA_QUOTA_EXCEEDED`,
+`MEDIA_RATE_LIMITED`, `MEDIA_UNSUPPORTED_TYPE` (and `MEDIA_KEY_NOT_OWNED`, which a person should never see) -
+so the sentence comes from the app in both languages and does not depend on the server's English. The code
+wins over the server's message only for these five; everything else keeps the server's words, because the
+server's message is often the only place a specific refusal is explained. No new screen and no new key: the
+existing error line carries the words.
 
 **2. A test that pins the route table.** A test walks the API's route table and fails if any route on a
 media surface takes a user id, so "there is no route that sets someone else's photo" is checked rather than
