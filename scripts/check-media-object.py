@@ -20,7 +20,7 @@ def fetch(url):
     parts = urlsplit(url)
     if (parts.scheme, parts.netloc) != ('https', STAGING_BUCKET) or parts.query or parts.fragment or not re.fullmatch(r'/users/[0-9a-f]{32}-avatar-[0-9a-f]{16}\.webp', parts.path):
         raise ValueError('object URL is not a staged avatar in the approved bucket')
-    with build_opener(NoRedirect).open(Request(url), timeout=20) as response:
+    with build_opener(NoRedirect).open(Request(url, headers={'User-Agent': 'Marmah90-Staging-Media-Check/1.0'}), timeout=20) as response:
         content_type = response.headers.get_content_type()
         if content_type != 'image/webp':
             raise ValueError(f'expected image/webp from the bucket, got {content_type}')

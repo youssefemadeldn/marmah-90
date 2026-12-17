@@ -47,29 +47,18 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
     final l10n = context.l10n;
     if (_walkPickerAsset.isNotEmpty) {
       final data = await rootBundle.load(_walkPickerAsset);
-      await _uploadBytes(data.buffer.asUint8List());
+      await _uploadBytes(Uint8List.sublistView(data));
       return;
     }
     try {
-      // No separate crop screen in this app: image_cropper's Android module is compiled against an
-      // older SDK than the player app's dependency graph allows, so the picker resizes to 512 and the
-      // circle draws it with a cover fit. Recorded as a deviation in the phase plan.
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 95,
-      );
+      // Keep the selected file at its original resolution. Both the picker and
+      // the walk fixture go through the same deterministic center crop below.
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
       if (picked == null) return;
-      await _upload(picked.path);
+      await _uploadBytes(await picked.readAsBytes());
     } catch (_) {
       if (mounted) setState(() => _message = l10n.profilePhotoFailed);
     }
-  }
-
-  Future<void> _upload(String path) async {
-    final Uint8List bytes = await downscaleToWebp(path: path, target: avatarTarget);
-    await _uploadBytes(bytes);
   }
 
   Future<void> _uploadBytes(Uint8List raw) async {
@@ -80,7 +69,7 @@ class _PlayerAvatarBlockState extends State<PlayerAvatarBlock> {
       _message = null;
     });
     try {
-      final Uint8List bytes = await downscaleBytesToWebp(bytes: raw, target: avatarTarget);
+      final Uint8List bytes = await downscaleAvatarToWebp(raw);
       final ticket = await _api.presignAvatar(
         contentType: 'image/webp',
         bytes: bytes.length,
