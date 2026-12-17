@@ -53,17 +53,22 @@ class SlotCard extends StatelessWidget {
                         // Who else is playing, the way he decided it: public, and the board card is the
                         // one place a player sees another player.
                         if (absoluteMediaUrl(slot.bookedByAvatarUrl) case final photo?) ...[
+                          // The size sits on the target, not on the picture: a photo that is still loading,
+                          // or that failed, must not shrink the circle to nothing. A zero-sized target cannot
+                          // be long-pressed, and that is exactly what the report sheet needs it for.
                           GestureDetector(
                             key: BoardKeys.playerAvatarReport,
                             onLongPress: onReportPhoto,
-                            child: ClipOval(
-                              child: Image.network(
-                                photo,
-                                key: BoardKeys.playerAvatar,
-                                width: 24.r,
-                                height: 24.r,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            child: SizedBox(
+                              width: 24.r,
+                              height: 24.r,
+                              child: ClipOval(
+                                child: Image.network(
+                                  photo,
+                                  key: BoardKeys.playerAvatar,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ),
