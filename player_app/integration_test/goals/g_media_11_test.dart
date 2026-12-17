@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:player_app/core/keys.dart';
+import 'package:player_app/features/profile/presentation/widgets/avatar_block.dart';
 
 import 'lib.dart';
 
@@ -20,7 +21,7 @@ void main() {
     final walk = Walk(binding, 'G-MEDIA-11');
     final button = find.byKey(ProfileKeys.avatarButton);
     final photo = find.descendant(
-      of: find.ancestor(of: button, matching: find.byType(Stack)).first,
+      of: find.byType(PlayerAvatarBlock),
       matching: find.byType(Image),
     );
 
