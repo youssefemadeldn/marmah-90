@@ -57,11 +57,23 @@ void main() {
       () async {
         await launchApp();
         await signInAdmin(tester, email: email, password: password);
-        final tomorrow = FormatHelper.pitchNowDate().add(
-          const Duration(days: 1),
+        // The first day from tomorrow that still has an Available slot. Staging's board is shared and
+        // the walks that run before this one leave confirmed bookings behind, so "tomorrow" alone is not
+        // a promise: on 17 December 2026 tomorrow had four slots and every one of them was taken, and the
+        // walk failed looking for a state the board did not have (runs 50091057214, 50097512503).
+        final first = FormatHelper.pitchNowDate().add(const Duration(days: 1));
+        String? found;
+        for (var ahead = 0; ahead < 7 && found == null; ahead++) {
+          await openDay(tester, first.add(Duration(days: ahead)));
+          found = await tryTapSlotAction(tester, 'book');
+        }
+        expect(
+          found,
+          isNotNull,
+          reason: 'no Available slot to book on any of the seven days from $first: '
+              'the board had nothing in that state all week',
         );
-        await openDay(tester, tomorrow);
-        slotId = await tapSlotAction(tester, 'book');
+        slotId = found!;
         expect(
           onScreen(AddBookingKeys.customerNameField),
           isTrue,

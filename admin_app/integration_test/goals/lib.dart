@@ -393,6 +393,32 @@ Future<void> openSlotMenu(WidgetTester tester, String slotId) async {
 /// one offers "cancelBooking". So a walk asks for the action it needs and takes
 /// the first built slot that offers it, rather than guessing at a slot id or
 /// reading the status chip's copy.
+/// The same search as [tapSlotAction], but a board with nothing in that state answers null instead of
+/// failing. G-ADMIN-10 needs it because staging's board is shared: the walks that run before it leave
+/// confirmed bookings behind, so the first day it looks at can have no Available slot left.
+Future<String?> tryTapSlotAction(
+  WidgetTester tester,
+  String action, {
+  String? onlySlotId,
+}) async {
+  final ids = onlySlotId != null ? [onlySlotId] : builtSlotIds(tester);
+  for (final id in ids) {
+    final menu = find.byKey(ScheduleKeys.slotMenu(id));
+    if (menu.evaluate().isEmpty) continue;
+    await openSlotMenu(tester, id);
+    final item = find.byKey(ScheduleKeys.slotMenuItem(id, action));
+    if (item.evaluate().isNotEmpty) {
+      await tester.tap(item);
+      await settle(tester);
+      return id;
+    }
+    // Not this slot: close the menu and look at the next one.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+  }
+  return null;
+}
+
 Future<String> tapSlotAction(
   WidgetTester tester,
   String action, {
