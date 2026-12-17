@@ -48,12 +48,18 @@ void main() {
       },
     );
 
+    // The day the held slot belongs to. availableSlotCard moves the strip forward when today has nothing
+    // bookable, and every fresh board opens on today, so a slot held on another day is not on the board
+    // the release lands on (run 50077637294: the walk held on 2026-12-18, the board came back on
+    // 2026-12-17 and the card read null).
+    DateTime? heldDay;
+
     await walk.step(
       tester,
       'hold',
       'Player holds a slot and sits on the hold screen',
       () async {
-        slotId = await holdSlot(tester, await availableSlotCard(tester));
+        slotId = await holdSlot(tester, await availableSlotCard(tester, onDay: (day) => heldDay = day));
       },
     );
 
@@ -87,6 +93,12 @@ void main() {
         // the club list and found no card at all, so the club is opened again first. enterFirstClub
         // returns immediately when a board is already up.
         await enterFirstClub(tester);
+        // A fresh board opens on today; put it back on the day the hold was made on before looking.
+        if (heldDay != null) {
+          final sameDay = await selectDay(tester, heldDay!);
+          expect(sameDay, isTrue,
+              reason: 'the board could not be put back on ${isoDate(heldDay!)}, the day the held slot belongs to');
+        }
         // The board comes back at the top of the day and the card may be below the fold, so the
         // walk scrolls to it before it reads a status the tree cannot see.
         await scrollBoardToSlot(tester, slotId);
