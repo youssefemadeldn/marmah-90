@@ -63,6 +63,7 @@ fi
 
 # Bookings first: a slot that still carries a booking cannot be deleted.
 cancelled=0
+already_gone=0
 booking_kept=0
 while read -r booking; do
   [ -n "$booking" ] || continue
@@ -71,12 +72,15 @@ while read -r booking; do
     -d '{"reason":"Walk data cleanup"}' 2>/dev/null || echo "000")
   say "booking $booking: $status"
   case "$status" in
-    2*|404) cancelled=$((cancelled + 1)) ;;
+    2*) cancelled=$((cancelled + 1)) ;;
+    # Already gone is not the same as cancelled by us, and saying so is the difference between a report
+    # someone can trust and one that rounds everything to success.
+    404) already_gone=$((already_gone + 1)) ;;
     *) booking_kept=$((booking_kept + 1)) ;;
   esac
 done <<<"$bookings"
 
-say "cancelled $cancelled booking(s) the walks made; $booking_kept left behind (the API's answer is above)"
+say "cancelled $cancelled booking(s) the walks made; $already_gone were already gone; $booking_kept left behind (the API's answer is above)"
 say "left $account_count walk account(s) alone: this clears bookings and slots, never an account"
 
 # Then the slots, which cleanup-walk-slots.sh already knows how to find and delete.

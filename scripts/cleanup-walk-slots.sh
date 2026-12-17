@@ -54,6 +54,7 @@ if [ -z "$token" ]; then
 fi
 
 removed=0
+already_gone=0
 kept=0
 while read -r slot; do
   [ -n "$slot" ] || continue
@@ -61,10 +62,13 @@ while read -r slot; do
     -H "Authorization: Bearer $token" 2>/dev/null || echo "000")
   say "slot $slot: $status"
   case "$status" in
-    2*|404) removed=$((removed + 1)) ;;
+    2*) removed=$((removed + 1)) ;;
+    # A walk deletes its own slot as its last step, so 404 is the usual answer for a walk that got that
+    # far. It is not the same as this script having deleted it.
+    404) already_gone=$((already_gone + 1)) ;;
     *) kept=$((kept + 1)) ;;
   esac
 done <<<"$ids"
 
-say "deleted $removed slot(s) the walks created; $kept left behind (the API's answer is above)"
+say "deleted $removed slot(s) the walks created; $already_gone were already gone; $kept left behind (the API's answer is above)"
 exit 0
