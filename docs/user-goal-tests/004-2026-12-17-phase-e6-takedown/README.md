@@ -135,9 +135,22 @@ Exactly what the section above predicted: the club has no cover, the cover's row
 when, the object is still in the bucket until the purge job's next cycle, the takedown audit row is there,
 and the logo and gallery are untouched.
 
-### Restoring the cover
+### Restoring the cover: run 50056707513, dispatch `media_phase=before`, head `f22c591`
 
-The staging club is left without a cover by the pair. The next `media_phase=before` dispatch restores it
-through the admin present half's ensure step, and that dispatch is also the proof that the restore path
-works - a present half that only observed would fail on this board. Until it has run, the club has no
-cover and the next `before` dispatch is the thing that puts one back.
+The pair leaves the club with no cover, so the next `before` dispatch is both the restore and the proof that
+the ensure step works. The admin job (154316807630) walked it on exactly that board:
+
+- `G-MEDIA-09 present: the block drew a cover before this step: false` - the block drew none, which is the
+  state the after run left;
+- `G-MEDIA-09 present: restored the cover to
+  https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-cover-110ad39ea335d308.webp`
+  - uploaded through the club admin's own control, with the seam standing in for the picker;
+- `G-MEDIA-09 present: the cover block draws .../cover-110ad39ea335d308.webp` - the drawn cover, asserted;
+- `walks: every admin-media-before walk passed (1 of 1)`.
+
+The database agrees: `Clubs.CoverUrl` for the staging club is that URL again.
+
+So present, absent, present is repeatable without a person restoring anything, and the restore is the same
+code path a club admin uses. The cover now on staging is the one this run uploaded; the one the takedown
+removed is a different object under a different key, still in the bucket until the grace-period job's next
+cycle.
