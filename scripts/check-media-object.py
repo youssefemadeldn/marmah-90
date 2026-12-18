@@ -71,7 +71,7 @@ def main():
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument('--url')
     inputs.add_argument('--file', type=argparse.FileType('rb'))
-    inputs.add_argument('--walk-log', nargs='+', type=argparse.FileType('r'))
+    inputs.add_argument('--walk-log', nargs='+', type=argparse.FileType('r', encoding='utf-8', errors='replace'))
     args = parser.parse_args()
     try:
         if args.walk_log:
