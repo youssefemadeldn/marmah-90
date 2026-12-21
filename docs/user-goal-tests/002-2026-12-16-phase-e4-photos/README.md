@@ -216,3 +216,27 @@ asset is one; that is the seam's picture, not a person's.
 
 What this run does not prove: the system picker and the cropper, exactly as before - the seam replaces only
 the pick, and the sheet and the cropper are still outside the Flutter tree.
+
+## The picker and the cropper on a real device, by him (recorded 21 December 2026)
+
+Every section above ends the same way: the system picker and the cropper sit outside the Flutter tree, so
+the walks replace them with a bundled picture, and neither is proven by a walk. That check has now been
+made, by Emad, on a real device: he picked a real photo through the system picker and put it through the
+crop, and it passed. Recorded here on his word; it is his check, not a run of ours.
+
+What that settles: the one layer no walk in this repository can reach. The pick-and-crop step of
+G-MEDIA-03, and the same step in G-MEDIA-04, are proven on a device by the person who owns the product,
+and the next reader should not list them as unproven.
+
+What it does not change:
+
+- **The walks still run on the seam, and that stays the automated evidence.** His check is manual and
+  will not run again on every push; the seam layer is what a red build can fail on. Neither one replaces
+  the other, and this document keeps them apart as before.
+- **It is not a per-app claim.** He did not say which app or which surface he used, so this record says
+  the pick-and-crop step passed on a device, not that each app was checked separately. If a per-app
+  statement is ever needed, that is the sentence to correct, not this one.
+- **Where the crop happens is unchanged.** The admin app crops with the system cropper. The player app
+  has no crop screen - the pick comes in at full size and the app center-crops to a square before the
+  encode (phase E11, `c3f4547`) - so on that screen "cropped" means the app did it, not a cropper the
+  person drove.

@@ -2,7 +2,8 @@
 
 **Status: the staging player walk and its automated R2 check passed.**
 
-The staging-only picker seam uses a 4000×3000 JPEG with synthetic GPS in a valid EXIF directory. It exercises device-side processing, upload and commit, not the phone's photo picker. The independent checker downloads the committed R2 object. The app's circular portrait alone cannot prove that the object is square.
+The staging-only picker seam uses a 4000×3000 JPEG with synthetic GPS in a valid EXIF directory. It exercises device-side processing, upload and commit, not the phone's photo picker - that pick, with
+the crop, was checked by him on a real device and passed (recorded in walk 002, 21 December 2026). The independent checker downloads the committed R2 object. The app's circular portrait alone cannot prove that the object is square.
 
 ## Baseline
 
