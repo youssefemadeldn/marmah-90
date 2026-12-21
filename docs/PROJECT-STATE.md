@@ -290,3 +290,51 @@ plenty, read the board's bookings before the app's code.
 - **G-MEDIA-11:** The original 4,000×3,000 fixture uploaded as 682×512 WebP. On the client crop fix, the next object was measured at **512×512 pixels, WebP, 4,932 bytes, and no EXIF or XMP**. The app center-crops before encoding and steps down from quality 80 to a floor of 40 only if needed to meet the strict 120,000-byte upload target. See walk 007 for the baseline, screenshot, and independent bucket check. The first crop verification job was red on log decoding; the object from that run was verified independently. [Focused rerun 50191522724](https://github.com/youssefemadeldn/marmah-90/actions/runs/50191522724) passed the player walk and its automatic R2 check with the same measurements. The unrelated Play-services push job remained red.
 - **The system picker and the crop, on a device:** checked by him on a real device and passed, recorded 21 December 2026. This closes the one layer no walk can reach for the photo flow. It is a manual check by the product owner, not a repeatable test, and his report did not split it by app; walk 002 carries the detail and that caveat.
 - No production changes or store submissions.
+
+## 11. The staging media host, and what the rows still say
+
+**What changed.** The staging API's `Storage__R2__PublicBaseUrl` moved from the bucket's `r2.dev` address to
+`https://marmah-media-staging.vetlinkapp.com` on 21 December 2026. One environment variable and a deploy; no
+row was rewritten, no code changed. Deployment `j8gcj5j4pavgmlvt78kb2ryj`, and `/health` answered ok
+afterwards.
+
+**What the rows said before and after.** Untouched, which is the point:
+
+- `Clubs.LogoUrl` still `https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-9b519e9012127fec.webp`
+- `AspNetUsers.AvatarUrl` still `https://pub-d34c1d4d648a4f5aacfdddcf1f380a15.r2.dev/users/9c427bec5f9e4090b97d23d8d11e7854-avatar-297822d9dca23056.webp`
+- the gallery rows hold keys, not URLs, and did not change either
+
+**What the API answers now, and the same object fetched through it.** All four classes, 200 `image/webp`,
+byte-identical to the same key on `r2.dev` (same size, same sha256):
+
+| Surface | URL | Bytes |
+| --- | --- | --- |
+| logo | `.../clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-9b519e9012127fec.webp` | 792 |
+| cover | `.../clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-cover-ed456191762d4aec.webp` | 830 |
+| gallery | `.../clubs/3f7c1a529b4e4d3a8c116a0b5e2d7001-gallery-fa7a1c3d0b008ee5.webp` | 1072 |
+| player avatar | `.../users/9c427bec5f9e4090b97d23d8d11e7854-avatar-297822d9dca23056.webp` | 768 |
+
+**Two shapes in the rows now, and both read the same.** A picture committed *after* the flip is stored with
+the new host, because the commit answer and the resolver read the same setting: the cover row now holds
+`https://marmah-media-staging.vetlinkapp.com/...`. A picture committed *before* it still holds an `r2.dev`
+address and is rewritten at read. Neither needs a migration, and that is the whole reason the resolver exists.
+
+**The apps, looked at, not assumed.** Run `50741799100`, ordinary lists on head `1afa05e`: player 20 of 20
+green, admin 13 of 13 green, and the push job red as usual on the emulator image.
+
+- `admin-G-MEDIA-01-05-stub-upload.png`: the club header, the account circle and the logo block all drawing
+  pictures uploaded during that walk.
+- `admin-G-MEDIA-02-05-cover-upload.png` and `admin-G-MEDIA-02-06-gallery-three.png`: the cover drawn, and
+  three gallery pictures drawn with the count at "3 of 12".
+- `player-G-MEDIA-04-06-board-card.png`: a booked slot drawing the booker's round avatar beside the nickname.
+
+Not captured in this run: the player app's club-card cover, which no walk screenshot shows. The payload it
+draws from is proven above; the screen itself is not, and this line is here so nobody reads the list as
+covering it.
+
+**Production, read and not touched.** The production API (`marmah-90-api`) has no storage settings at all - no
+bucket, no public base - so production media is unconfigured rather than pointed somewhere wrong.
+`marmah-media.vetlinkapp.com` resolves through Cloudflare and answers a missing key with the same `Not Found`
+page the staging bucket host answers, which is what a bucket-attached custom domain looks like; it does not
+say which bucket, and the staging key is absent from it. Whether production's custom domain is wired up
+stays his to confirm.
